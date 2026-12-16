@@ -1,0 +1,786 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="2700" viewBox="0 0 1500 2700" font-family="Segoe UI, Arial, sans-serif">
+<defs>
+  <pattern id="h45" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#f2f2f2"/><line x1="0" y1="0" x2="0" y2="6" stroke="#444" stroke-width="0.8"/></pattern>
+  <pattern id="h135" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="6" height="6" fill="#f2f2f2"/><line x1="0" y1="0" x2="0" y2="6" stroke="#444" stroke-width="0.8"/></pattern>
+  <pattern id="ceil" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#777" stroke-width="1"/></pattern>
+  <pattern id="metal" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#d8dde3"/><line x1="0" y1="0" x2="0" y2="4" stroke="#667" stroke-width="0.6"/></pattern>
+  <pattern id="led" width="20" height="20" patternUnits="userSpaceOnUse" x="100" y="130"><rect width="20" height="20" fill="#f4f7fb" stroke="#dfe5ee" stroke-width="0.6"/><rect x="5" y="5" width="10" height="10" fill="#fff" stroke="#c8d0dc" stroke-width="0.6"/></pattern>
+  <marker id="ar" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#1f4e8c"/></marker>
+  <style>
+    .o{fill:none;stroke:#111;stroke-width:1.6}
+    .t{fill:none;stroke:#111;stroke-width:0.8}
+    .hid{fill:none;stroke:#555;stroke-width:0.9;stroke-dasharray:6 4}
+    .cl{fill:none;stroke:#b33;stroke-width:0.7;stroke-dasharray:14 3 2 3}
+    .d{fill:none;stroke:#1f4e8c;stroke-width:0.8}
+    .dm{fill:none;stroke:#1f4e8c;stroke-width:0.8;marker-start:url(#ar);marker-end:url(#ar)}
+    .dt{fill:#1f4e8c;font-size:13px}
+    .lbl{fill:#111;font-size:12px}
+    .ttl{fill:#111;font-size:16px;font-weight:600}
+    .sm{fill:#333;font-size:11px}
+    .ld{fill:none;stroke:#111;stroke-width:0.7}
+    .wr{fill:none;stroke:#d62828;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+    .wb{fill:none;stroke:#111;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+    .wg{fill:none;stroke:#2a9d3a;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+    .wbr{fill:none;stroke:#8b5a2b;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+    .wbl{fill:none;stroke:#1f5fbf;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+    .wy{fill:none;stroke:#e9c46a;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+    .wgy{fill:none;stroke:#2a9d3a;stroke-width:2.6;stroke-dasharray:4 4;stroke-linejoin:round}
+    .cab{fill:none;stroke:#777;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+  </style>
+</defs>
+<rect width="1500" height="2700" fill="#fff"/>
+<rect x="10" y="10" width="1480" height="990" fill="none" stroke="#111" stroke-width="2"/>
+<text x="420" y="24" class="ttl" text-anchor="middle" >Ansicht Lichtseite (von unten)</text>
+<rect x="100" y="130" width="640" height="160" fill="url(#led)"/>
+<rect x="59" y="105" width="722" height="210" class="hid" rx="3"/>
+<rect x="230" y="158" width="380" height="104" class="hid"/>
+<path d="M272.67,194 H292.67 A16,16 0 0 1 308.67,210 V210 A16,16 0 0 1 292.67,226 H272.67 A16,16 0 0 1 256.67,210 V210 A16,16 0 0 1 272.67,194 Z" class="hid"/>
+<circle cx="272.67" cy="210" r="10" fill="none" stroke="#555" stroke-width="0.9"/>
+<circle cx="292.67" cy="210" r="4.5" fill="none" stroke="#555" stroke-width="0.9"/>
+<path d="M527.33,194 H547.33 A16,16 0 0 1 563.33,210 V210 A16,16 0 0 1 547.33,226 H527.33 A16,16 0 0 1 511.33,210 V210 A16,16 0 0 1 527.33,194 Z" class="hid"/>
+<circle cx="527.33" cy="210" r="10" fill="none" stroke="#555" stroke-width="0.9"/>
+<circle cx="547.33" cy="210" r="4.5" fill="none" stroke="#555" stroke-width="0.9"/>
+<path d="M54,84 H786 A16,16 0 0 1 802,100 V320 A16,16 0 0 1 786,336 H54 A16,16 0 0 1 38,320 V100 A16,16 0 0 1 54,84 Z M98,122 H742 A6,6 0 0 1 748,128 V292 A6,6 0 0 1 742,298 H98 A6,6 0 0 1 92,292 V128 A6,6 0 0 1 98,122 Z" fill="#2b2b2b" fill-opacity="0.12" fill-rule="evenodd" stroke="#111" stroke-width="1.6"/>
+<circle cx="234" cy="326" r="3.4" fill="#fff" stroke="#111" stroke-width="1"/>
+<circle cx="234" cy="94" r="3.4" fill="#fff" stroke="#111" stroke-width="1"/>
+<circle cx="420" cy="326" r="3.4" fill="#fff" stroke="#111" stroke-width="1"/>
+<circle cx="420" cy="94" r="3.4" fill="#fff" stroke="#111" stroke-width="1"/>
+<circle cx="606" cy="326" r="3.4" fill="#fff" stroke="#111" stroke-width="1"/>
+<circle cx="606" cy="94" r="3.4" fill="#fff" stroke="#111" stroke-width="1"/>
+<circle cx="50" cy="324" r="3.4" fill="#fff" stroke="#111" stroke-width="1"/>
+<circle cx="50" cy="96" r="3.4" fill="#fff" stroke="#111" stroke-width="1"/>
+<circle cx="790" cy="324" r="3.4" fill="#fff" stroke="#111" stroke-width="1"/>
+<circle cx="790" cy="96" r="3.4" fill="#fff" stroke="#111" stroke-width="1"/>
+<circle cx="48" cy="210" r="3.4" fill="#fff" stroke="#111" stroke-width="1"/>
+<circle cx="792" cy="210" r="3.4" fill="#fff" stroke="#111" stroke-width="1"/>
+<line x1="24" y1="210" x2="816" y2="210" class="cl"/>
+<line x1="420" y1="76" x2="420" y2="344" class="cl"/>
+<line x1="420" y1="68" x2="420" y2="80" stroke="#111" stroke-width="2.4"/>
+<line x1="420" y1="340" x2="420" y2="352" stroke="#111" stroke-width="2.4"/>
+<path d="M420,72 h18" class="ld" marker-end="url(#ar)"/>
+<path d="M420,348 h18" class="ld" marker-end="url(#ar)"/>
+<text x="442" y="77" class="ttl" text-anchor="start" >A</text>
+<text x="442" y="353" class="ttl" text-anchor="start" >A</text>
+<line x1="38" y1="340" x2="38" y2="385" class="d"/>
+<line x1="802" y1="340" x2="802" y2="385" class="d"/>
+<line x1="38" y1="380" x2="802" y2="380" class="dm"/>
+<text x="420" y="375" class="dt" text-anchor="middle" >382</text>
+<line x1="92" y1="120" x2="92" y2="57" class="d"/>
+<line x1="748" y1="120" x2="748" y2="57" class="d"/>
+<line x1="92" y1="62" x2="748" y2="62" class="dm"/>
+<text x="650" y="57" class="dt" text-anchor="middle" >Öffnung 328</text>
+<line x1="100" y1="128" x2="100" y2="39" class="d"/>
+<line x1="740" y1="128" x2="740" y2="39" class="d"/>
+<line x1="100" y1="44" x2="740" y2="44" class="dm"/>
+<text x="650" y="39" class="dt" text-anchor="middle" >LED-Feld 320</text>
+<line x1="34" y1="84" x2="17" y2="84" class="d"/>
+<line x1="34" y1="336" x2="17" y2="336" class="d"/>
+<line x1="22" y1="84" x2="22" y2="336" class="dm"/>
+<text x="16" y="210" class="dt" text-anchor="middle" transform="rotate(-90 16 210)">126</text>
+<line x1="48" y1="94" x2="30" y2="50" class="ld"/>
+<text x="33" y="46" class="sm" text-anchor="start" >12× Ø3,4</text>
+<line x1="300" y1="190" x2="250" y2="405" class="ld"/>
+<text x="250" y="418" class="lbl" text-anchor="middle" >⑳ Netzteil (verdeckt)</text>
+<line x1="547.33" y1="226" x2="540" y2="405" class="ld"/>
+<text x="540" y="418" class="lbl" text-anchor="middle" >⑪ 2× Schlüsselloch, Deckenschrauben Abstand 127,3 (Detail C)</text>
+<line x1="778" y1="306" x2="720" y2="425" class="ld"/>
+<text x="720" y="438" class="lbl" text-anchor="middle" >③ Diffusor (verdeckt)</text>
+<text x="1150" y="40" class="ttl" text-anchor="middle" >Schnitt A–A (1,3×)</text>
+<rect x="968" y="71.6" width="364" height="10.4" fill="url(#ceil)"/>
+<line x1="968" y1="82" x2="1332" y2="82" stroke="#111" stroke-width="1.6"/>
+<text x="962" y="84" class="lbl" text-anchor="end" >Decke</text>
+<path d="M1022.6,82 L1277.4,82 L1277.4,284.8 L1313.8,284.8 L1313.8,305.6 L1287.8,305.6 L1287.8,297.8 L1269.6,297.8 L1269.6,89.8 L1030.4,89.8 L1030.4,297.8 L1012.2,297.8 L1012.2,305.6 L986.2,305.6 L986.2,284.8 L1022.6,284.8 Z" fill="url(#h45)" stroke="#111" stroke-width="1.4"/>
+<rect x="1016.75" y="291.82" width="9.1" height="5.98" fill="#fff" stroke="#111" stroke-width="0.8"/>
+<rect x="995.95" y="287.4" width="6.5" height="18.2" fill="#fff" stroke="#111" stroke-width="0.8"/>
+<circle cx="1021.3" cy="294.94" r="4" fill="#333"/>
+<rect x="1044.7" y="89.8" width="23.4" height="145.6" class="t"/>
+<rect x="1056.4" y="89.8" width="20.8" height="106.6" class="t"/>
+<rect x="1274.15" y="291.82" width="9.1" height="5.98" fill="#fff" stroke="#111" stroke-width="0.8"/>
+<rect x="1297.55" y="287.4" width="6.5" height="18.2" fill="#fff" stroke="#111" stroke-width="0.8"/>
+<circle cx="1278.7" cy="294.94" r="4" fill="#333"/>
+<rect x="1231.9" y="89.8" width="23.4" height="145.6" class="t"/>
+<rect x="1222.8" y="89.8" width="20.8" height="106.6" class="t"/>
+<rect x="1024.68" y="102.54" width="5.72" height="42.12" fill="#fff" stroke="#111" stroke-width="0.8"/>
+<rect x="1269.6" y="102.54" width="5.72" height="42.12" fill="#fff" stroke="#111" stroke-width="0.8"/>
+<line x1="1274.8" y1="123.6" x2="1400" y2="150" class="ld"/>
+<text x="1403" y="154" class="sm" text-anchor="start" >Prägung</text>
+<rect x="1046" y="196.4" width="208" height="10.4" fill="#ddd" stroke="#111" stroke-width="0.8"/>
+<rect x="1082.4" y="100.2" width="135.2" height="96.2" fill="#6c757d" stroke="#111" stroke-width="1"/>
+<text x="1150" y="152.2" class="lbl" text-anchor="middle" fill="#fff">⑳</text>
+<rect x="1035.6" y="235.4" width="228.8" height="5.2" fill="url(#metal)" stroke="#111" stroke-width="0.8"/>
+<rect x="1046" y="240.6" width="208" height="5.2" fill="#3c8d4f" stroke="#111" stroke-width="0.8"/>
+<rect x="1013.5" y="297.8" width="273" height="7.8" fill="#dbe9f7" stroke="#111" stroke-width="0.9"/>
+<rect x="1003.62" y="305.6" width="31.98" height="10.4" fill="url(#h135)" stroke="#111" stroke-width="1.1"/>
+<rect x="986.2" y="305.6" width="8.58" height="10.4" fill="url(#h135)" stroke="#111" stroke-width="1.1"/>
+<rect x="995.3" y="290" width="7.8" height="26" fill="#bbb" stroke="#111" stroke-width="0.6"/>
+<rect x="992.05" y="316" width="14.3" height="7.8" fill="#bbb" stroke="#111" stroke-width="0.6"/>
+<rect x="1264.4" y="305.6" width="31.98" height="10.4" fill="url(#h135)" stroke="#111" stroke-width="1.1"/>
+<rect x="1305.22" y="305.6" width="8.58" height="10.4" fill="url(#h135)" stroke="#111" stroke-width="1.1"/>
+<rect x="1296.9" y="290" width="7.8" height="26" fill="#bbb" stroke="#111" stroke-width="0.6"/>
+<rect x="1293.65" y="316" width="14.3" height="7.8" fill="#bbb" stroke="#111" stroke-width="0.6"/>
+<line x1="1150" y1="66" x2="1150" y2="329" class="cl"/>
+<circle cx="1287.8" cy="297.8" r="30" fill="none" stroke="#111" stroke-width="0.9" stroke-dasharray="4 3"/>
+<text x="1317.8" y="273.8" class="ttl" text-anchor="start" >B</text>
+<line x1="1345" y1="82" x2="1390" y2="82" class="d"/>
+<line x1="1345" y1="316" x2="1390" y2="316" class="d"/>
+<line x1="1385" y1="82" x2="1385" y2="316" class="dm"/>
+<text x="1391" y="203" class="dt" text-anchor="start" >90</text>
+<line x1="1072" y1="245.8" x2="1072" y2="297.8" class="dm"/>
+<text x="1078" y="275.8" class="dt" text-anchor="start" >20</text>
+<line x1="1003" y1="82" x2="960" y2="82" class="d"/>
+<line x1="1003" y1="235.4" x2="960" y2="235.4" class="d"/>
+<line x1="965" y1="82" x2="965" y2="235.4" class="dm"/>
+<text x="959" y="158.7" class="dt" text-anchor="middle" transform="rotate(-90 959 158.7)">59</text>
+<line x1="1118.8" y1="134" x2="905" y2="140" class="ld"/>
+<text x="902" y="144" class="lbl" text-anchor="end" >⑳ Netzteil</text>
+<line x1="1072" y1="201.6" x2="905" y2="180" class="ld"/>
+<text x="902" y="184" class="lbl" text-anchor="end" >㉒ Klemmbügel</text>
+<line x1="1056.4" y1="238" x2="905" y2="215" class="ld"/>
+<text x="902" y="219" class="lbl" text-anchor="end" >④ Alu 2</text>
+<line x1="1092.8" y1="243.2" x2="905" y2="245" class="ld"/>
+<text x="902" y="249" class="lbl" text-anchor="end" >⑤ Matrix flexibel</text>
+<line x1="1098" y1="301.7" x2="905" y2="290" class="ld"/>
+<text x="902" y="294" class="lbl" text-anchor="end" >③ Diffusor 3</text>
+<text x="1310" y="352" class="ttl" text-anchor="middle" >Detail B (4:1)</text>
+<path d="M1242,380 L1266,380 L1266,444 L1378,444 L1378,508 L1298,508 L1298,484 L1242,484 Z" fill="url(#h45)" stroke="#111" stroke-width="1.4"/>
+<rect x="1256" y="465.6" width="28" height="18.4" fill="#fff" stroke="#111" stroke-width="1"/>
+<ellipse cx="1270" cy="474.8" rx="12" ry="9" fill="#444"/>
+<rect x="1328" y="452" width="20" height="56" fill="#fff" stroke="#111" stroke-width="1"/>
+<rect x="1210" y="484" width="84" height="24" fill="#dbe9f7" stroke="#111" stroke-width="1"/>
+<rect x="1226" y="508" width="98.4" height="32" fill="url(#h135)" stroke="#111" stroke-width="1.1"/>
+<rect x="1351.6" y="508" width="26.4" height="32" fill="url(#h135)" stroke="#111" stroke-width="1.1"/>
+<rect x="1326" y="460" width="24" height="80" fill="#bbb" stroke="#111" stroke-width="0.9"/>
+<line x1="1326" y1="468" x2="1350" y2="476" stroke="#666" stroke-width="0.8"/>
+<line x1="1326" y1="484" x2="1350" y2="492" stroke="#666" stroke-width="0.8"/>
+<line x1="1326" y1="500" x2="1350" y2="508" stroke="#666" stroke-width="0.8"/>
+<line x1="1326" y1="516" x2="1350" y2="524" stroke="#666" stroke-width="0.8"/>
+<line x1="1326" y1="532" x2="1350" y2="540" stroke="#666" stroke-width="0.8"/>
+<rect x="1316" y="540" width="44" height="24" fill="#bbb" stroke="#111" stroke-width="0.9"/>
+<rect x="1331.6" y="548" width="12.8" height="16" fill="#888"/>
+<path d="M1242,380 l6,-6 l6,6 l6,-6 l6,6" fill="none" stroke="#111" stroke-width="0.8"/>
+<line x1="1380" y1="444" x2="1405" y2="444" class="d"/>
+<line x1="1380" y1="508" x2="1405" y2="508" class="d"/>
+<line x1="1400" y1="444" x2="1400" y2="508" class="dm"/>
+<text x="1406" y="480" class="dt" text-anchor="start" >8</text>
+<line x1="1380" y1="508" x2="1405" y2="508" class="d"/>
+<line x1="1380" y1="540" x2="1405" y2="540" class="d"/>
+<line x1="1400" y1="508" x2="1400" y2="540" class="dm"/>
+<text x="1406" y="528" class="dt" text-anchor="start" >4</text>
+<line x1="1258" y1="472" x2="1218" y2="420" class="ld"/>
+<text x="1221" y="417" class="sm" text-anchor="start" >⑥ Ø3</text>
+<line x1="1226" y1="496" x2="1212" y2="470" class="ld"/>
+<text x="1215" y="467" class="sm" text-anchor="start" >③</text>
+<line x1="1358" y1="552" x2="1425" y2="585" class="ld"/>
+<text x="1428" y="589" class="sm" text-anchor="start" >⑦</text>
+<line x1="1274" y1="524" x2="1240" y2="590" class="ld"/>
+<text x="1243" y="594" class="sm" text-anchor="start" >②</text>
+<line x1="1314" y1="428" x2="1425" y2="470" class="ld"/>
+<text x="1428" y="474" class="sm" text-anchor="start" >①</text>
+<text x="1310" y="610" class="sm" text-anchor="middle" >Nut 3,5 × 2,3 · Tasche 3 tief · Vorbohrung Ø2,5 × 7</text>
+<text x="420" y="455" class="ttl" text-anchor="middle" >Seitenansicht (montiert)</text>
+<rect x="20" y="468" width="800" height="12" fill="url(#ceil)"/>
+<line x1="20" y1="480" x2="820" y2="480" stroke="#111" stroke-width="1.6"/>
+<text x="100" y="474" class="lbl" text-anchor="start" >Decke</text>
+<rect x="66" y="480" width="708" height="156" class="o" fill="#fafafa"/>
+<rect x="38" y="636" width="764" height="16" class="o" fill="#fafafa"/>
+<rect x="38" y="652" width="764" height="8" class="o" fill="#fafafa"/>
+<rect x="784.5" y="660" width="11" height="6" fill="#bbb" stroke="#111" stroke-width="0.6"/>
+<rect x="600.5" y="660" width="11" height="6" fill="#bbb" stroke="#111" stroke-width="0.6"/>
+<rect x="414.5" y="660" width="11" height="6" fill="#bbb" stroke="#111" stroke-width="0.6"/>
+<rect x="228.5" y="660" width="11" height="6" fill="#bbb" stroke="#111" stroke-width="0.6"/>
+<rect x="44.5" y="660" width="11" height="6" fill="#bbb" stroke="#111" stroke-width="0.6"/>
+<circle cx="420" cy="512" r="17.8" fill="none" stroke="#111" stroke-width="0.9"/>
+<circle cx="420" cy="512" r="16.2" fill="none" stroke="#555" stroke-width="0.9" stroke-dasharray="4 3"/>
+<circle cx="420" cy="512" r="2" fill="#111"/>
+<line x1="408" y1="524" x2="330" y2="600" class="ld"/>
+<text x="327" y="604" class="sm" text-anchor="end" >Prägung Ø16,2 mittig – bei Bedarf aufbohren</text>
+<line x1="34" y1="480" x2="27" y2="480" class="d"/>
+<line x1="34" y1="660" x2="27" y2="660" class="d"/>
+<line x1="32" y1="480" x2="32" y2="660" class="dm"/>
+<text x="26" y="570" class="dt" text-anchor="middle" transform="rotate(-90 26 570)">90</text>
+<line x1="66" y1="534" x2="66" y2="687" class="d"/>
+<line x1="420" y1="534" x2="420" y2="687" class="d"/>
+<line x1="66" y1="682" x2="420" y2="682" class="dm"/>
+<text x="243" y="677" class="dt" text-anchor="middle" >177</text>
+<line x1="442" y1="480" x2="805" y2="480" class="d"/>
+<line x1="442" y1="512" x2="805" y2="512" class="d"/>
+<line x1="800" y1="480" x2="800" y2="512" class="dm"/>
+<text x="806" y="500" class="dt" text-anchor="start" >16</text>
+<line x1="38" y1="670" x2="38" y2="709" class="d"/>
+<line x1="802" y1="670" x2="802" y2="709" class="d"/>
+<line x1="38" y1="704" x2="802" y2="704" class="dm"/>
+<text x="420" y="699" class="dt" text-anchor="middle" >382</text>
+<text x="990" y="380" class="ttl" text-anchor="middle" >Stirnseite links</text>
+<rect x="850" y="390" width="280" height="10" fill="url(#ceil)"/>
+<line x1="850" y1="400" x2="1130" y2="400" stroke="#111" stroke-width="1.6"/>
+<rect x="892" y="400" width="196" height="156" class="o" fill="#fafafa"/>
+<rect x="864" y="556" width="252" height="16" class="o" fill="#fafafa"/>
+<rect x="864" y="572" width="252" height="8" class="o" fill="#fafafa"/>
+<circle cx="990" cy="432" r="17.8" fill="none" stroke="#111" stroke-width="0.9"/>
+<circle cx="990" cy="432" r="16.2" fill="none" stroke="#555" stroke-width="0.9" stroke-dasharray="4 3"/>
+<circle cx="990" cy="432" r="2" fill="#111"/>
+<line x1="870" y1="432" x2="1110" y2="432" class="cl"/>
+<line x1="990" y1="394" x2="990" y2="562" class="cl"/>
+<line x1="892" y1="400" x2="867" y2="400" class="d"/>
+<line x1="892" y1="432" x2="867" y2="432" class="d"/>
+<line x1="872" y1="400" x2="872" y2="432" class="dm"/>
+<text x="866" y="416" class="dt" text-anchor="middle" transform="rotate(-90 866 416)">16</text>
+<line x1="1002" y1="444" x2="1010" y2="505" class="ld"/>
+<text x="1013" y="509" class="sm" text-anchor="start" >Prägung Ø16,2 mittig</text>
+<text x="990" y="600" class="sm" text-anchor="middle" >Stirnseite rechts gleich</text>
+<text x="1230" y="640" class="ttl" text-anchor="middle" >Detail C – Schlüsselloch (4:1)</text>
+<path d="M1050,680 H1090 A32,32 0 0 1 1122,712 V712 A32,32 0 0 1 1090,744 H1050 A32,32 0 0 1 1018,712 V712 A32,32 0 0 1 1050,680 Z" class="hid"/>
+<path d="M1050,692 H1090 A20,20 0 0 1 1110,712 V712 A20,20 0 0 1 1090,732 H1050 A20,20 0 0 1 1030,712 V712 A20,20 0 0 1 1050,692 Z" class="hid"/>
+<path d="M1067.86,703 L1090,703 A9,9 0 0 1 1090,721 L1067.86,721 A20,20 0 1 1 1067.86,703 Z" fill="#fff" stroke="#111" stroke-width="1.2"/>
+<circle cx="1090" cy="712" r="2" fill="#111"/>
+<line x1="1002" y1="712" x2="1138" y2="712" class="cl"/>
+<line x1="1050" y1="692" x2="1050" y2="671" class="d"/>
+<line x1="1090" y1="692" x2="1090" y2="671" class="d"/>
+<line x1="1050" y1="676" x2="1090" y2="676" class="dm"/>
+<text x="1070" y="671" class="dt" text-anchor="middle" >10</text>
+<text x="1074" y="782" class="sm" text-anchor="middle" >Ø10 · Schlitz 4,5</text>
+<path d="M1106,756 h-36" class="ld" marker-end="url(#ar)"/>
+<text x="1114" y="760" class="sm" text-anchor="start" >Lampe schieben</text>
+<rect x="1226" y="666" width="168" height="24" fill="url(#ceil)"/>
+<line x1="1226" y1="690" x2="1394" y2="690" stroke="#111" stroke-width="1.4"/>
+<path d="M1234,690 L1270,690 L1270,712 L1350,712 L1350,698 L1339,698 L1339,690 L1386,690 L1386,702 L1362,702 L1362,718 L1258,718 L1258,702 L1234,702 Z" fill="url(#h45)" stroke="#111" stroke-width="1.2"/>
+<rect x="1322" y="666" width="16" height="32" fill="#bbb" stroke="#111" stroke-width="0.8"/>
+<rect x="1314" y="698" width="32" height="11.2" fill="#bbb" stroke="#111" stroke-width="0.8"/>
+<line x1="1386" y1="690" x2="1407" y2="690" class="d"/>
+<line x1="1386" y1="698" x2="1407" y2="698" class="d"/>
+<line x1="1402" y1="690" x2="1402" y2="698" class="dm"/>
+<text x="1408" y="698" class="dt" text-anchor="start" >2</text>
+<line x1="1350" y1="698" x2="1429" y2="698" class="d"/>
+<line x1="1350" y1="712" x2="1429" y2="712" class="d"/>
+<line x1="1424" y1="698" x2="1424" y2="712" class="dm"/>
+<text x="1430" y="709" class="dt" text-anchor="start" >5,5</text>
+<text x="1330" y="760" class="sm" text-anchor="middle" >Schnitt längs · Restwand innen 1,5</text>
+<text x="40" y="735" class="ttl" text-anchor="start" >Hinweise</text>
+<text x="40" y="760" class="lbl" text-anchor="start" >1. Deckenmontage, Lichtseite nach unten, Netzteil ⑳ innen. Wand 3 mm, Radien 6 / 8, ISO 2768-m, Maße in mm.</text>
+<text x="40" y="780" class="lbl" text-anchor="start" >2. Je eine Prägung Ø16,2 mittig an allen 4 Seiten (0,8 mm Restwand): eine für ⑨, eine für ⑩ mit Stufenbohrer öffnen.</text>
+<text x="40" y="800" class="lbl" text-anchor="start" >3. Matrix 8×32 ist flexibel: mit Wärmeleitkleber ㉓ auf Alu-Platte ④ kleben (Lötpunkte in den Fenstern), flach beschweren, 24 h aushärten. Anschlüsse oben: Einspeisung Mitte, JST an den Enden.</text>
+<text x="40" y="820" class="lbl" text-anchor="start" >4. Alle Schrauben direkt ins Harz (M3 selbstschneidend, Senkkopf, Senkung 90° Ø6,3, Vorbohrung Ø2,5) – keine Einsätze. Netzteil mit 2 Bügeln ㉒.</text>
+<text x="40" y="840" class="lbl" text-anchor="start" >5. Decke: 2 Schlüssellöcher (Detail C, nach innen geschlossen). Lampe fertig montiert einhängen und 10 mm schieben.</text>
+<text x="40" y="860" class="lbl" text-anchor="start" >6. Vor dem Öffnen Netzstecker ziehen. 230-V-Klemmen nur WAGO 221 (fingersicher). Abstand LED → Diffusor 20.</text>
+<rect x="900" y="820" width="580" height="165" fill="#fff" stroke="#111" stroke-width="1.6"/>
+<line x1="900" y1="875" x2="1480" y2="875" stroke="#111"/>
+<text x="916" y="857.4" font-size="22" font-weight="700" fill="#111">BalkonLampe – Gehäuse</text>
+<line x1="1190" y1="875" x2="1190" y2="930" stroke="#111"/>
+<text x="916" y="894.8" class="sm" text-anchor="start" >Benennung</text>
+<text x="916" y="917.9" class="lbl" text-anchor="start" >Deckenleuchte 8×32 LED</text>
+<text x="1206" y="894.8" class="sm" text-anchor="start" >Material</text>
+<text x="1206" y="917.9" class="lbl" text-anchor="start" >9000HE Resin (JLC3DP), UV-Klarlack</text>
+<line x1="900" y1="930" x2="1480" y2="930" stroke="#111"/>
+<line x1="1190" y1="930" x2="1190" y2="985" stroke="#111"/>
+<text x="916" y="949.8" class="sm" text-anchor="start" >Maßstab</text>
+<text x="916" y="972.9" class="lbl" text-anchor="start" >Ansichten 2 px/mm, Schnitt 1,3×, Detail 4:1</text>
+<text x="1206" y="949.8" class="sm" text-anchor="start" >Datum / Blatt</text>
+<text x="1206" y="972.9" class="lbl" text-anchor="start" >04.12.2026 · 1/3</text>
+<rect x="10" y="1010" width="1480" height="900" fill="none" stroke="#111" stroke-width="2"/>
+<text x="560" y="1050" class="ttl" text-anchor="middle" >Innenansicht – Blende, Diffusor, Platte abgenommen</text>
+<path d="M102.5,1102.5 H1017.5 A20,20 0 0 1 1037.5,1122.5 V1397.5 A20,20 0 0 1 1017.5,1417.5 H102.5 A20,20 0 0 1 82.5,1397.5 V1122.5 A20,20 0 0 1 102.5,1102.5 Z" fill="#f4f4f4" stroke="#111" stroke-width="1.4"/>
+<path d="M112.5,1127.5 H1007.5 A5,5 0 0 1 1012.5,1132.5 V1387.5 A5,5 0 0 1 1007.5,1392.5 H112.5 A5,5 0 0 1 107.5,1387.5 V1132.5 A5,5 0 0 1 112.5,1127.5 Z" fill="none" stroke="#111" stroke-width="0.8"/>
+<path d="M120.88,1131.88 H999.12 A9,9 0 0 1 1008.12,1140.88 V1379.12 A9,9 0 0 1 999.12,1388.12 H120.88 A9,9 0 0 1 111.88,1379.12 V1140.88 A9,9 0 0 1 120.88,1131.88 Z" fill="none" stroke="#888" stroke-width="0.6"/>
+<path d="M122.62,1140.62 H997.38 A2,2 0 0 1 999.38,1142.62 V1377.38 A2,2 0 0 1 997.38,1379.38 H122.62 A2,2 0 0 1 120.62,1377.38 V1142.62 A2,2 0 0 1 122.62,1140.62 Z" fill="none" stroke="#888" stroke-width="0.6"/>
+<path d="M132.5,1145 H987.5 A7.5,7.5 0 0 1 995,1152.5 V1367.5 A7.5,7.5 0 0 1 987.5,1375 H132.5 A7.5,7.5 0 0 1 125,1367.5 V1152.5 A7.5,7.5 0 0 1 132.5,1145 Z" fill="#e3e3e3" stroke="#111" stroke-width="1.4"/>
+<circle cx="327.5" cy="1405" r="5" fill="#d9b84a" stroke="#111" stroke-width="0.6"/>
+<circle cx="327.5" cy="1115" r="5" fill="#d9b84a" stroke="#111" stroke-width="0.6"/>
+<circle cx="560" cy="1405" r="5" fill="#d9b84a" stroke="#111" stroke-width="0.6"/>
+<circle cx="560" cy="1115" r="5" fill="#d9b84a" stroke="#111" stroke-width="0.6"/>
+<circle cx="792.5" cy="1405" r="5" fill="#d9b84a" stroke="#111" stroke-width="0.6"/>
+<circle cx="792.5" cy="1115" r="5" fill="#d9b84a" stroke="#111" stroke-width="0.6"/>
+<circle cx="97.5" cy="1402.5" r="5" fill="#d9b84a" stroke="#111" stroke-width="0.6"/>
+<circle cx="97.5" cy="1117.5" r="5" fill="#d9b84a" stroke="#111" stroke-width="0.6"/>
+<circle cx="1022.5" cy="1402.5" r="5" fill="#d9b84a" stroke="#111" stroke-width="0.6"/>
+<circle cx="1022.5" cy="1117.5" r="5" fill="#d9b84a" stroke="#111" stroke-width="0.6"/>
+<circle cx="95" cy="1260" r="5" fill="#d9b84a" stroke="#111" stroke-width="0.6"/>
+<circle cx="1025" cy="1260" r="5" fill="#d9b84a" stroke="#111" stroke-width="0.6"/>
+<path d="M130,1150 L990,1150 L990,1245 L975,1245 L975,1275 L990,1275 L990,1370 L130,1370 L130,1275 L145,1275 L145,1245 L130,1245 Z" class="hid"/>
+<rect x="227.5" y="1180" width="60" height="60" class="hid"/>
+<rect x="227.5" y="1280" width="60" height="60" class="hid"/>
+<rect x="530" y="1180" width="60" height="60" class="hid"/>
+<rect x="530" y="1280" width="60" height="60" class="hid"/>
+<rect x="832.5" y="1180" width="60" height="60" class="hid"/>
+<rect x="832.5" y="1280" width="60" height="60" class="hid"/>
+<circle cx="145" cy="1350" r="11.25" fill="#cfcfcf" stroke="#111" stroke-width="0.8"/>
+<circle cx="145" cy="1350" r="5" fill="#d9b84a" stroke="#111" stroke-width="0.6"/>
+<circle cx="145" cy="1170" r="11.25" fill="#cfcfcf" stroke="#111" stroke-width="0.8"/>
+<circle cx="145" cy="1170" r="5" fill="#d9b84a" stroke="#111" stroke-width="0.6"/>
+<circle cx="975" cy="1350" r="11.25" fill="#cfcfcf" stroke="#111" stroke-width="0.8"/>
+<circle cx="975" cy="1350" r="5" fill="#d9b84a" stroke="#111" stroke-width="0.6"/>
+<circle cx="975" cy="1170" r="11.25" fill="#cfcfcf" stroke="#111" stroke-width="0.8"/>
+<circle cx="975" cy="1170" r="5" fill="#d9b84a" stroke="#111" stroke-width="0.6"/>
+<rect x="322.5" y="1195" width="475" height="130" fill="#6c757d" stroke="#111" rx="4"/>
+<path d="M375.83,1240 H400.83 A20,20 0 0 1 420.83,1260 V1260 A20,20 0 0 1 400.83,1280 H375.83 A20,20 0 0 1 355.83,1260 V1260 A20,20 0 0 1 375.83,1240 Z" fill="none" stroke="#ddd" stroke-width="0.9" stroke-dasharray="5 4"/>
+<path d="M694.17,1240 H719.17 A20,20 0 0 1 739.17,1260 V1260 A20,20 0 0 1 719.17,1280 H694.17 A20,20 0 0 1 674.17,1260 V1260 A20,20 0 0 1 694.17,1240 Z" fill="none" stroke="#ddd" stroke-width="0.9" stroke-dasharray="5 4"/>
+<text x="560" y="1250" class="lbl" text-anchor="middle" fill="#fff" font-weight="600">⑳ MeanWell LPV-100-5</text>
+<text x="560" y="1272.5" class="sm" text-anchor="middle" fill="#fff">5 V · 12 A · 190×52×37 mm</text>
+<rect x="435" y="1160" width="25" height="200" fill="#3a3a3a" fill-opacity="0.9" stroke="#111" stroke-width="0.6"/>
+<rect x="660" y="1160" width="25" height="200" fill="#3a3a3a" fill-opacity="0.9" stroke="#111" stroke-width="0.6"/>
+<circle cx="447.5" cy="1340" r="10" fill="#cfcfcf" stroke="#111" stroke-width="0.6"/>
+<circle cx="447.5" cy="1340" r="6.5" fill="#999" stroke="#111" stroke-width="0.6"/>
+<circle cx="447.5" cy="1180" r="10" fill="#cfcfcf" stroke="#111" stroke-width="0.6"/>
+<circle cx="447.5" cy="1180" r="6.5" fill="#999" stroke="#111" stroke-width="0.6"/>
+<circle cx="672.5" cy="1340" r="10" fill="#cfcfcf" stroke="#111" stroke-width="0.6"/>
+<circle cx="672.5" cy="1340" r="6.5" fill="#999" stroke="#111" stroke-width="0.6"/>
+<circle cx="672.5" cy="1180" r="10" fill="#cfcfcf" stroke="#111" stroke-width="0.6"/>
+<circle cx="672.5" cy="1180" r="6.5" fill="#999" stroke="#111" stroke-width="0.6"/>
+<rect x="125" y="1232.5" width="12.5" height="55" fill="#333"/>
+<rect x="982.5" y="1240" width="12.5" height="40" fill="#333"/>
+<rect x="67.5" y="1237.5" width="50" height="45" class="hid"/>
+<rect x="1002.5" y="1242.5" width="37.5" height="35" class="hid"/>
+<path d="M67.5,1260 L40,1260 L40,1100" class="cab"/>
+<text x="46" y="1110" class="sm" text-anchor="start" >K3 230 V</text>
+<rect x="185" y="1177.5" width="46.5" height="32.5" fill="#e8eef2" stroke="#555" rx="2"/>
+<rect x="190" y="1196.25" width="36.5" height="10" fill="#f28c28"/>
+<rect x="190" y="1181.25" width="36.5" height="10" fill="#f28c28"/>
+<text x="235" y="1185" class="sm" text-anchor="start" >L</text>
+<rect x="185" y="1217.5" width="46.5" height="32.5" fill="#e8eef2" stroke="#555" rx="2"/>
+<rect x="190" y="1236.25" width="36.5" height="10" fill="#f28c28"/>
+<rect x="190" y="1221.25" width="36.5" height="10" fill="#f28c28"/>
+<text x="235" y="1225" class="sm" text-anchor="start" >N</text>
+<rect x="185" y="1257.5" width="46.5" height="32.5" fill="#e8eef2" stroke="#555" rx="2"/>
+<rect x="190" y="1276.25" width="36.5" height="10" fill="#f28c28"/>
+<rect x="190" y="1261.25" width="36.5" height="10" fill="#f28c28"/>
+<text x="235" y="1265" class="sm" text-anchor="start" >PE</text>
+<path d="M137.5,1260 L172.5,1260" class="cab"/>
+<path d="M172.5,1256.25 L177.5,1256.25 L177.5,1193.75 L185,1193.75" class="wbr"/>
+<path d="M172.5,1260 L181.25,1260 L181.25,1233.75 L185,1233.75" class="wbl"/>
+<path d="M172.5,1263.75 L185,1263.75" class="wy"/>
+<path d="M172.5,1263.75 L185,1263.75" class="wgy"/>
+<path d="M322.5,1260 L290,1260" class="cab"/>
+<path d="M290,1256.25 L272.5,1256.25 L272.5,1193.75 L231.5,1193.75" class="wbr"/>
+<path d="M290,1263.75 L260,1263.75 L260,1233.75 L231.5,1233.75" class="wbl"/>
+<rect x="539.75" y="1138.25" width="40.5" height="6" fill="#fff" stroke="#111" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="539.75" y="1375.75" width="40.5" height="6" fill="#fff" stroke="#111" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="995.75" y="1239.75" width="6" height="40.5" fill="#fff" stroke="#111" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="126.25" y="1170" width="163.75" height="127.5" fill="none" stroke="#d62828" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="218.75" y="1312.5" class="sm" text-anchor="middle" fill="#d62828">230-V-Bereich</text>
+<path d="M797.5,1260 L807.5,1260" class="cab"/>
+<rect x="885" y="1193.5" width="77.75" height="46.5" fill="#e8eef2" stroke="#555" rx="2"/>
+<rect x="887.5" y="1198.5" width="11.5" height="36.5" fill="#f28c28"/>
+<rect x="902.75" y="1198.5" width="11.5" height="36.5" fill="#f28c28"/>
+<rect x="918" y="1198.5" width="11.5" height="36.5" fill="#f28c28"/>
+<rect x="933.25" y="1198.5" width="11.5" height="36.5" fill="#f28c28"/>
+<rect x="948.5" y="1198.5" width="11.5" height="36.5" fill="#f28c28"/>
+<rect x="885" y="1280" width="77.75" height="46.5" fill="#e8eef2" stroke="#555" rx="2"/>
+<rect x="887.5" y="1285" width="11.5" height="36.5" fill="#f28c28"/>
+<rect x="902.75" y="1285" width="11.5" height="36.5" fill="#f28c28"/>
+<rect x="918" y="1285" width="11.5" height="36.5" fill="#f28c28"/>
+<rect x="933.25" y="1285" width="11.5" height="36.5" fill="#f28c28"/>
+<rect x="948.5" y="1285" width="11.5" height="36.5" fill="#f28c28"/>
+<rect x="800" y="1180.5" width="52.5" height="44.5" fill="#2f3e46" rx="1"/>
+<rect x="805" y="1185.5" width="42.5" height="34.5" fill="#c0c7cc"/>
+<rect x="800" y="1320" width="75" height="40" fill="#1b6b3a" stroke="#111" stroke-width="0.6"/>
+<text x="837.5" y="1343.75" class="sm" text-anchor="middle" fill="#fff" font-size="9">74AHCT125</text>
+<rect x="877.5" y="1337" width="20" height="6" fill="#e9d3a0" stroke="#111" stroke-width="0.6"/>
+<rect x="580" y="1165" width="40" height="25" fill="#1d4e89" rx="1.5"/>
+<rect x="580" y="1165" width="6.25" height="25" fill="#9ec5ff"/>
+<path d="M807.5,1256.25 L870,1256.25 L870,1217.5 L885,1217.5" class="wr"/>
+<path d="M807.5,1263.75 L862.5,1263.75 L862.5,1302.5 L885,1302.5" class="wb"/>
+<path d="M852.5,1200 L885,1200" class="wr"/>
+<path d="M852.5,1205 L878.75,1205 L878.75,1310 L885,1310" class="wb"/>
+<path d="M910,1193.5 L910,1160 L565,1160 L565,1197.5" class="wr"/>
+<path d="M885,1317.5 L882,1317.5 L882,1152.5 L555,1152.5 L555,1197.5" class="wb"/>
+<path d="M600,1165 L600,1160" class="wr"/>
+<path d="M585,1165 L585,1157.5 L555,1157.5" class="wb"/>
+<path d="M875,1340 L877.5,1340" class="wg"/>
+<path d="M897.5,1340 L972.5,1340 L972.5,1177.5 L887.5,1177.5 L887.5,1197.5" class="wg"/>
+<path d="M885,1320 L887.5,1320" class="wb"/>
+<path d="M962.75,1290 L977.5,1290 L977.5,1183.75 L892.5,1183.75 L892.5,1197.5" class="wb"/>
+<path d="M807.5,1225 C777.5,1265 760,1287.5 800,1327.5" class="wg"/>
+<path d="M815,1225 C785,1265 760,1296.5 800,1336.5" class="wr"/>
+<path d="M822.5,1225 C792.5,1265 760,1305.5 800,1345.5" class="wb"/>
+<line x1="890" y1="1197.5" x2="1052" y2="1080" class="ld"/>
+<text x="1055" y="1084" class="lbl" text-anchor="start" >⑤ JST-Eingang: DIN + GND (Fenster)</text>
+<line x1="820" y1="1185" x2="1052" y2="1110" class="ld"/>
+<text x="1055" y="1114" class="lbl" text-anchor="start" >⑫ XIAO ESP32-S3</text>
+<line x1="865" y1="1200" x2="1052" y2="1140" class="ld"/>
+<text x="1055" y="1144" class="lbl" text-anchor="start" >W11/W12 → 5V-Pin</text>
+<line x1="955" y1="1210" x2="1052" y2="1180" class="ld"/>
+<text x="1055" y="1184" class="lbl" text-anchor="start" >⑰ WAGO +5V</text>
+<line x1="987.5" y1="1275" x2="1052" y2="1220" class="ld"/>
+<text x="1055" y="1224" class="lbl" text-anchor="start" >⑩ Belüftung M16 (Beispiel)</text>
+<line x1="955" y1="1310" x2="1052" y2="1260" class="ld"/>
+<text x="1055" y="1264" class="lbl" text-anchor="start" >⑰ WAGO GND</text>
+<line x1="837.5" y1="1355" x2="1052" y2="1340" class="ld"/>
+<text x="1055" y="1344" class="lbl" text-anchor="start" >⑬ Pegelwandler (optional)</text>
+<line x1="887.5" y1="1340" x2="1052" y2="1380" class="ld"/>
+<text x="1055" y="1384" class="lbl" text-anchor="start" >⑭ 330 Ω (optional)</text>
+<line x1="207.5" y1="1177.5" x2="200" y2="1090" class="ld"/>
+<text x="200" y="1086" class="lbl" text-anchor="middle" >⑲ WAGO L / N / PE</text>
+<line x1="122.5" y1="1240" x2="90" y2="1450" class="ld"/>
+<text x="90" y="1463" class="lbl" text-anchor="middle" >⑨ M16 (Beispiel)</text>
+<line x1="672.5" y1="1345" x2="640" y2="1470" class="ld"/>
+<text x="640" y="1483" class="lbl" text-anchor="middle" >㉒ Klemmbügel auf Säulen</text>
+<line x1="560" y1="1378.75" x2="240" y2="1470" class="ld"/>
+<text x="240" y="1483" class="lbl" text-anchor="middle" >Prägungen mittig: nur benötigte aufbohren</text>
+<line x1="400.83" y1="1280" x2="380" y2="1450" class="ld"/>
+<text x="380" y="1463" class="lbl" text-anchor="middle" >⑪ Schlüsselloch unter dem Netzteil</text>
+<line x1="560" y1="1197.5" x2="520" y2="1080" class="ld"/>
+<text x="520" y="1076" class="lbl" text-anchor="middle" >⑤ Einspeisung Mitte (Fenster)</text>
+<line x1="600" y1="1177.5" x2="650" y2="1080" class="ld"/>
+<text x="650" y="1076" class="lbl" text-anchor="middle" >⑮ Elko</text>
+<text x="40" y="1530" class="ttl" text-anchor="start" >Verdrahtung</text>
+<rect x="190" y="1544" width="680" height="336" fill="none" stroke="#777" stroke-width="1" stroke-dasharray="8 4"/>
+<text x="200" y="1560" class="sm" text-anchor="start" >im Gehäuse</text>
+<rect x="40" y="1560" width="110" height="44" fill="#fff" stroke="#111"/>
+<text x="95" y="1578" class="lbl" text-anchor="middle" >230 V Steckdose</text>
+<text x="95" y="1594" class="sm" text-anchor="middle" >IP44</text>
+<rect x="186" y="1560" width="8" height="62" fill="#555"/>
+<text x="190" y="1636" class="sm" text-anchor="middle" >⑨</text>
+<text x="95" y="1622" class="sm" text-anchor="middle" >K3 3×1,0</text>
+<path d="M150,1574 L240,1574" class="wbr"/>
+<path d="M150,1586 L220,1586 L220,1594 L240,1594" class="wbl"/>
+<path d="M150,1598 L210,1598 L210,1614 L240,1614" class="wy"/>
+<path d="M150,1598 L210,1598 L210,1614 L240,1614" class="wgy"/>
+<rect x="240" y="1566" width="40" height="16" fill="#f6d2b0" stroke="#111"/>
+<text x="260" y="1578" class="sm" text-anchor="middle" >⑲ L</text>
+<rect x="240" y="1586" width="40" height="16" fill="#f6d2b0" stroke="#111"/>
+<text x="260" y="1598" class="sm" text-anchor="middle" >⑲ N</text>
+<rect x="240" y="1606" width="40" height="16" fill="#f6d2b0" stroke="#111"/>
+<text x="260" y="1618" class="sm" text-anchor="middle" >⑲ PE</text>
+<text x="240" y="1636" class="sm" text-anchor="start" >PE nur isoliert</text>
+<rect x="330" y="1560" width="120" height="80" fill="#e9ecef" stroke="#111"/>
+<text x="390" y="1590" class="lbl" text-anchor="middle" font-weight="600">⑳ LPV-100-5</text>
+<text x="390" y="1606" class="sm" text-anchor="middle" >230 V → 5 V 12 A</text>
+<path d="M280,1574 L330,1574" class="wbr"/>
+<path d="M280,1594 L330,1594" class="wbl"/>
+<text x="305" y="1556" class="sm" text-anchor="middle" fill="#d62828">230 V</text>
+<path d="M450,1580 L740,1580" class="wr"/>
+<path d="M450,1620 L740,1620" class="wb"/>
+<text x="580" y="1574" class="sm" text-anchor="middle" >⑰ +5V</text>
+<text x="580" y="1634" class="sm" text-anchor="middle" >⑰ GND</text>
+<rect x="740" y="1560" width="120" height="120" fill="#e6f2e8" stroke="#111"/>
+<text x="800" y="1554" class="lbl" text-anchor="middle" >⑤ Matrix 8×32</text>
+<text x="746" y="1584" class="sm" text-anchor="start" >+5V Mitte</text>
+<text x="746" y="1624" class="sm" text-anchor="start" >GND Mitte</text>
+<text x="746" y="1644" class="sm" text-anchor="start" >DIN (JST)</text>
+<text x="746" y="1669" class="sm" text-anchor="start" >GND (JST)</text>
+<path d="M702,1620 L702,1665 L740,1665" class="wb"/>
+<text x="746" y="1702" class="sm" text-anchor="start" >JST-Ausgang am anderen Ende:</text>
+<text x="746" y="1716" class="sm" text-anchor="start" >isolieren, nicht anschließen</text>
+<path d="M725,1580 V1596 M725,1604 V1620" stroke="#111" stroke-width="1.2"/>
+<line x1="717" y1="1596" x2="733" y2="1596" stroke="#111" stroke-width="2"/>
+<path d="M717,1605 Q725,1600 733,1605" fill="none" stroke="#111" stroke-width="2"/>
+<text x="652" y="1564" class="sm" text-anchor="middle" >⑮ 1000 µF</text>
+<path d="M518,1580 L518,1680" class="wr"/>
+<path d="M532,1620 L532,1680" class="wb"/>
+<text x="506" y="1668" class="sm" text-anchor="end" >an 5V-Pin / GND-Pin</text>
+<rect x="480" y="1680" width="90" height="75" fill="#dfe7f3" stroke="#111"/>
+<text x="525" y="1716" class="lbl" text-anchor="middle" >⑫ XIAO</text>
+<text x="525" y="1731" class="sm" text-anchor="middle" >ESP32-S3</text>
+<text x="566" y="1699" class="sm" text-anchor="end" >5V</text>
+<text x="566" y="1719" class="sm" text-anchor="end" >GND</text>
+<text x="566" y="1739" class="sm" text-anchor="end" >D0</text>
+<rect x="600" y="1680" width="70" height="75" fill="#e6efe8" stroke="#111"/>
+<text x="635" y="1674" class="sm" text-anchor="middle" >⑬ Modul (optional)</text>
+<text x="604" y="1699" class="sm" text-anchor="start" >VCC</text>
+<text x="604" y="1719" class="sm" text-anchor="start" >GND</text>
+<text x="604" y="1739" class="sm" text-anchor="start" >A1</text>
+<text x="666" y="1699" class="sm" text-anchor="end" >Y1</text>
+<path d="M570,1695 L600,1695" class="wr"/>
+<path d="M570,1715 L600,1715" class="wb"/>
+<path d="M570,1735 L600,1735" class="wg"/>
+<text x="585" y="1768" class="sm" text-anchor="middle" >㉑ Dupont</text>
+<path d="M670,1695 L680,1695 L680,1640 L708,1640" class="wg"/>
+<rect x="708" y="1634" width="24" height="12" fill="#fff" stroke="#111"/>
+<path d="M732,1640 L740,1640" class="wg"/>
+<text x="676" y="1634" class="sm" text-anchor="end" >⑭ 330 Ω (opt.)</text>
+<circle cx="702" cy="1620" r="2.5" fill="#111"/>
+<circle cx="725" cy="1580" r="2.5" fill="#111"/>
+<circle cx="725" cy="1620" r="2.5" fill="#111"/>
+<circle cx="518" cy="1580" r="2.5" fill="#111"/>
+<circle cx="532" cy="1620" r="2.5" fill="#111"/>
+<text x="210" y="1810" class="sm" text-anchor="start" >OE des Moduls auf GND, falls nicht schon auf der Platine</text>
+<text x="210" y="1828" class="sm" text-anchor="start" >Firmware: GPIO1 (D0), SK6812 RGBW, 256 LEDs</text>
+<text x="210" y="1846" class="sm" text-anchor="start" >ABL 10 A in der Firmware – Netzteil kann 12 A</text>
+<text x="1032" y="1478" class="ttl" text-anchor="start" >Montage</text>
+<text x="1110" y="1478" class="sm" text-anchor="start" >0. Prägungen für ⑨ und ⑩ mit Stufenbohrer öffnen.</text>
+<text x="1032" y="1500" class="sm" text-anchor="start" >1. Firmware per USB flashen (Netzteil getrennt), mit der Matrix testen.</text>
+<text x="1032" y="1517" class="sm" text-anchor="start" >2. Am Tisch: Netzteil auflegen, 2 Klemmbügel ㉒.</text>
+<text x="1032" y="1534" class="sm" text-anchor="start" >3. 230-V-Kabel durch ⑨ an ⑲; Netzteiladern kürzen.</text>
+<text x="1032" y="1551" class="sm" text-anchor="start" >4. 5-V-Seite verdrahten, XIAO + Modul aufkleben ⑯.</text>
+<text x="1032" y="1568" class="sm" text-anchor="start" >5. Matrix (auf ④) anschließen, Platte festschrauben.</text>
+<text x="1032" y="1585" class="sm" text-anchor="start" >6. Dichtschnur, Diffusor, Blende.</text>
+<text x="1032" y="1602" class="sm" text-anchor="start" >7. Decke: 2× ⑪ im Abstand 127,3, Köpfe 2,5 mm vorstehen.</text>
+<text x="1032" y="1619" class="sm" text-anchor="start" >8. Lampe einhängen, 10 mm schieben, Stecker rein.</text>
+<text x="1032" y="1650" class="ttl" text-anchor="start" >Sicherheit</text>
+<text x="1032" y="1672" class="sm" text-anchor="start" >230 V nur im linken Bereich, nur WAGO 221.</text>
+<text x="1032" y="1689" class="sm" text-anchor="start" >PE nur isoliert in eigener Klemme (Netzteil SK II).</text>
+<text x="1032" y="1706" class="sm" text-anchor="start" >Vor dem Öffnen immer Stecker ziehen.</text>
+<rect x="900" y="1745" width="580" height="150" fill="#fff" stroke="#111" stroke-width="1.6"/>
+<line x1="900" y1="1795" x2="1480" y2="1795" stroke="#111"/>
+<text x="916" y="1779" font-size="22" font-weight="700" fill="#111">BalkonLampe – Innenaufbau</text>
+<line x1="1190" y1="1795" x2="1190" y2="1845" stroke="#111"/>
+<text x="916" y="1813" class="sm" text-anchor="start" >Benennung</text>
+<text x="916" y="1834" class="lbl" text-anchor="start" >Elektronik, Verdrahtung</text>
+<text x="1206" y="1813" class="sm" text-anchor="start" >Ausführung</text>
+<text x="1206" y="1834" class="lbl" text-anchor="start" >Netzteil im Gehäuse</text>
+<line x1="900" y1="1845" x2="1480" y2="1845" stroke="#111"/>
+<line x1="1190" y1="1845" x2="1190" y2="1895" stroke="#111"/>
+<text x="916" y="1863" class="sm" text-anchor="start" >Maßstab</text>
+<text x="916" y="1884" class="lbl" text-anchor="start" >Innenansicht 2,5 px/mm</text>
+<text x="1206" y="1863" class="sm" text-anchor="start" >Datum / Blatt</text>
+<text x="1206" y="1884" class="lbl" text-anchor="start" >04.12.2026 · 2/3</text>
+<rect x="10" y="1920" width="1480" height="770" fill="none" stroke="#111" stroke-width="2"/>
+<text x="40" y="1958" class="ttl" text-anchor="start" >Kabelliste</text>
+<rect x="40" y="1970" width="800" height="516" fill="none" stroke="#111" stroke-width="1.2"/>
+<line x1="40" y1="1998" x2="840" y2="1998" stroke="#111"/>
+<line x1="84" y1="1970" x2="84" y2="2486" stroke="#111" stroke-width="0.6"/>
+<line x1="270" y1="1970" x2="270" y2="2486" stroke="#111" stroke-width="0.6"/>
+<line x1="500" y1="1970" x2="500" y2="2486" stroke="#111" stroke-width="0.6"/>
+<line x1="620" y1="1970" x2="620" y2="2486" stroke="#111" stroke-width="0.6"/>
+<line x1="740" y1="1970" x2="740" y2="2486" stroke="#111" stroke-width="0.6"/>
+<text x="46" y="1989" class="lbl" text-anchor="start" font-weight="600">Nr</text>
+<text x="90" y="1989" class="lbl" text-anchor="start" font-weight="600">Von</text>
+<text x="276" y="1989" class="lbl" text-anchor="start" font-weight="600">Nach</text>
+<text x="506" y="1989" class="lbl" text-anchor="start" font-weight="600">Leitung</text>
+<text x="626" y="1989" class="lbl" text-anchor="start" font-weight="600">Farbe</text>
+<text x="746" y="1989" class="lbl" text-anchor="start" font-weight="600">Länge</text>
+<text x="46" y="2018" class="lbl" text-anchor="start" >W1</text>
+<text x="90" y="2018" class="lbl" text-anchor="start" >Schukostecker</text>
+<text x="276" y="2018" class="lbl" text-anchor="start" >durch ⑨ (gewählte Prägung)</text>
+<text x="506" y="2018" class="lbl" text-anchor="start" >K3 3×1,0</text>
+<text x="626" y="2018" class="lbl" text-anchor="start" >–</text>
+<text x="746" y="2018" class="lbl" text-anchor="start" >nach Bedarf</text>
+<text x="46" y="2042" class="lbl" text-anchor="start" >W2</text>
+<text x="90" y="2042" class="lbl" text-anchor="start" >K3 braun (L)</text>
+<text x="276" y="2042" class="lbl" text-anchor="start" >⑲ WAGO L</text>
+<text x="506" y="2042" class="lbl" text-anchor="start" >K3-Ader</text>
+<text x="626" y="2042" class="lbl" text-anchor="start" >braun</text>
+<text x="746" y="2042" class="lbl" text-anchor="start" >5 cm</text>
+<text x="46" y="2066" class="lbl" text-anchor="start" >W3</text>
+<text x="90" y="2066" class="lbl" text-anchor="start" >K3 blau (N)</text>
+<text x="276" y="2066" class="lbl" text-anchor="start" >⑲ WAGO N</text>
+<text x="506" y="2066" class="lbl" text-anchor="start" >K3-Ader</text>
+<text x="626" y="2066" class="lbl" text-anchor="start" >blau</text>
+<text x="746" y="2066" class="lbl" text-anchor="start" >5 cm</text>
+<text x="46" y="2090" class="lbl" text-anchor="start" >W4</text>
+<text x="90" y="2090" class="lbl" text-anchor="start" >K3 grün-gelb (PE)</text>
+<text x="276" y="2090" class="lbl" text-anchor="start" >⑲ WAGO PE (nur isoliert)</text>
+<text x="506" y="2090" class="lbl" text-anchor="start" >K3-Ader</text>
+<text x="626" y="2090" class="lbl" text-anchor="start" >grün-gelb</text>
+<text x="746" y="2090" class="lbl" text-anchor="start" >5 cm</text>
+<text x="46" y="2114" class="lbl" text-anchor="start" >W5</text>
+<text x="90" y="2114" class="lbl" text-anchor="start" >⑳ AC braun</text>
+<text x="276" y="2114" class="lbl" text-anchor="start" >⑲ WAGO L</text>
+<text x="506" y="2114" class="lbl" text-anchor="start" >werkseitig</text>
+<text x="626" y="2114" class="lbl" text-anchor="start" >braun</text>
+<text x="746" y="2114" class="lbl" text-anchor="start" >kürzen</text>
+<text x="46" y="2138" class="lbl" text-anchor="start" >W6</text>
+<text x="90" y="2138" class="lbl" text-anchor="start" >⑳ AC blau</text>
+<text x="276" y="2138" class="lbl" text-anchor="start" >⑲ WAGO N</text>
+<text x="506" y="2138" class="lbl" text-anchor="start" >werkseitig</text>
+<text x="626" y="2138" class="lbl" text-anchor="start" >blau</text>
+<text x="746" y="2138" class="lbl" text-anchor="start" >kürzen</text>
+<text x="46" y="2162" class="lbl" text-anchor="start" >W7</text>
+<text x="90" y="2162" class="lbl" text-anchor="start" >⑳ DC rot</text>
+<text x="276" y="2162" class="lbl" text-anchor="start" >⑰ WAGO +5V, Port 1</text>
+<text x="506" y="2162" class="lbl" text-anchor="start" >werkseitig</text>
+<text x="626" y="2162" class="lbl" text-anchor="start" >rot</text>
+<text x="746" y="2162" class="lbl" text-anchor="start" >kürzen</text>
+<text x="46" y="2186" class="lbl" text-anchor="start" >W8</text>
+<text x="90" y="2186" class="lbl" text-anchor="start" >⑳ DC schwarz</text>
+<text x="276" y="2186" class="lbl" text-anchor="start" >⑰ WAGO GND, Port 1</text>
+<text x="506" y="2186" class="lbl" text-anchor="start" >werkseitig</text>
+<text x="626" y="2186" class="lbl" text-anchor="start" >schwarz</text>
+<text x="746" y="2186" class="lbl" text-anchor="start" >kürzen</text>
+<text x="46" y="2210" class="lbl" text-anchor="start" >W9</text>
+<text x="90" y="2210" class="lbl" text-anchor="start" >⑰ +5V, Port 2</text>
+<text x="276" y="2210" class="lbl" text-anchor="start" >⑤ Einspeisung Mitte rot</text>
+<text x="506" y="2210" class="lbl" text-anchor="start" >K1 1,5 mm²</text>
+<text x="626" y="2210" class="lbl" text-anchor="start" >rot</text>
+<text x="746" y="2210" class="lbl" text-anchor="start" >25 cm</text>
+<text x="46" y="2234" class="lbl" text-anchor="start" >W10</text>
+<text x="90" y="2234" class="lbl" text-anchor="start" >⑰ GND, Port 2</text>
+<text x="276" y="2234" class="lbl" text-anchor="start" >⑤ Einspeisung Mitte schwarz</text>
+<text x="506" y="2234" class="lbl" text-anchor="start" >K1 1,5 mm²</text>
+<text x="626" y="2234" class="lbl" text-anchor="start" >schwarz</text>
+<text x="746" y="2234" class="lbl" text-anchor="start" >25 cm</text>
+<text x="46" y="2258" class="lbl" text-anchor="start" >W11</text>
+<text x="90" y="2258" class="lbl" text-anchor="start" >⑰ +5V, Port 3</text>
+<text x="276" y="2258" class="lbl" text-anchor="start" >⑫ XIAO 5V-Pin (angelötet)</text>
+<text x="506" y="2258" class="lbl" text-anchor="start" >K2 0,25 mm²</text>
+<text x="626" y="2258" class="lbl" text-anchor="start" >rot</text>
+<text x="746" y="2258" class="lbl" text-anchor="start" >15 cm</text>
+<text x="46" y="2282" class="lbl" text-anchor="start" >W12</text>
+<text x="90" y="2282" class="lbl" text-anchor="start" >⑰ GND, Port 3</text>
+<text x="276" y="2282" class="lbl" text-anchor="start" >⑫ XIAO GND-Pin (angelötet)</text>
+<text x="506" y="2282" class="lbl" text-anchor="start" >K2 0,25 mm²</text>
+<text x="626" y="2282" class="lbl" text-anchor="start" >schwarz</text>
+<text x="746" y="2282" class="lbl" text-anchor="start" >15 cm</text>
+<text x="46" y="2306" class="lbl" text-anchor="start" >W13</text>
+<text x="90" y="2306" class="lbl" text-anchor="start" >⑫ XIAO D0</text>
+<text x="276" y="2306" class="lbl" text-anchor="start" >⑬ Modul A1</text>
+<text x="506" y="2306" class="lbl" text-anchor="start" >㉑ Dupont</text>
+<text x="626" y="2306" class="lbl" text-anchor="start" >grün</text>
+<text x="746" y="2306" class="lbl" text-anchor="start" >10 cm</text>
+<text x="46" y="2330" class="lbl" text-anchor="start" >W14</text>
+<text x="90" y="2330" class="lbl" text-anchor="start" >⑫ XIAO 5V</text>
+<text x="276" y="2330" class="lbl" text-anchor="start" >⑬ Modul VCC</text>
+<text x="506" y="2330" class="lbl" text-anchor="start" >㉑ Dupont</text>
+<text x="626" y="2330" class="lbl" text-anchor="start" >rot</text>
+<text x="746" y="2330" class="lbl" text-anchor="start" >10 cm</text>
+<text x="46" y="2354" class="lbl" text-anchor="start" >W15</text>
+<text x="90" y="2354" class="lbl" text-anchor="start" >⑫ XIAO GND</text>
+<text x="276" y="2354" class="lbl" text-anchor="start" >⑬ Modul GND</text>
+<text x="506" y="2354" class="lbl" text-anchor="start" >㉑ Dupont</text>
+<text x="626" y="2354" class="lbl" text-anchor="start" >schwarz</text>
+<text x="746" y="2354" class="lbl" text-anchor="start" >10 cm</text>
+<text x="46" y="2378" class="lbl" text-anchor="start" >W16</text>
+<text x="90" y="2378" class="lbl" text-anchor="start" >⑬ Y1 bzw. XIAO D0 (→ ⑭)</text>
+<text x="276" y="2378" class="lbl" text-anchor="start" >⑤ JST-Eingang DIN</text>
+<text x="506" y="2378" class="lbl" text-anchor="start" >K2 0,25 mm²</text>
+<text x="626" y="2378" class="lbl" text-anchor="start" >grün</text>
+<text x="746" y="2378" class="lbl" text-anchor="start" >15 cm</text>
+<text x="46" y="2402" class="lbl" text-anchor="start" >W17</text>
+<text x="90" y="2402" class="lbl" text-anchor="start" >⑰ GND, Port 4</text>
+<text x="276" y="2402" class="lbl" text-anchor="start" >⑤ JST-Eingang GND</text>
+<text x="506" y="2402" class="lbl" text-anchor="start" >K2 0,25 mm²</text>
+<text x="626" y="2402" class="lbl" text-anchor="start" >schwarz</text>
+<text x="746" y="2402" class="lbl" text-anchor="start" >20 cm</text>
+<text x="46" y="2426" class="lbl" text-anchor="start" >—</text>
+<text x="90" y="2426" class="lbl" text-anchor="start" >⑤ JST-Eingang +5V</text>
+<text x="276" y="2426" class="lbl" text-anchor="start" >isolieren (Strom kommt über Mitte)</text>
+<text x="506" y="2426" class="lbl" text-anchor="start" ></text>
+<text x="626" y="2426" class="lbl" text-anchor="start" ></text>
+<text x="746" y="2426" class="lbl" text-anchor="start" ></text>
+<text x="46" y="2450" class="lbl" text-anchor="start" >—</text>
+<text x="90" y="2450" class="lbl" text-anchor="start" >⑤ JST-Ausgang (anderes Ende)</text>
+<text x="276" y="2450" class="lbl" text-anchor="start" >isolieren, nicht anschließen</text>
+<text x="506" y="2450" class="lbl" text-anchor="start" ></text>
+<text x="626" y="2450" class="lbl" text-anchor="start" ></text>
+<text x="746" y="2450" class="lbl" text-anchor="start" ></text>
+<text x="46" y="2474" class="lbl" text-anchor="start" >W18</text>
+<text x="90" y="2474" class="lbl" text-anchor="start" >⑮ Elko + / −</text>
+<text x="276" y="2474" class="lbl" text-anchor="start" >an W9 / W10 an der Einspeisung</text>
+<text x="506" y="2474" class="lbl" text-anchor="start" >Beinchen</text>
+<text x="626" y="2474" class="lbl" text-anchor="start" >Streifen = GND</text>
+<text x="746" y="2474" class="lbl" text-anchor="start" >–</text>
+<text x="40" y="2508" class="sm" text-anchor="start" >WAGO 221: 11 mm abisolieren. Lötstellen mit Schrumpfschlauch. +5V immer rot, GND immer schwarz.</text>
+<text x="40" y="2525" class="sm" text-anchor="start" >Netzteil: Adern auf Länge kürzen. Kurzschluss- und Überlastschutz hat das Netzteil eingebaut.</text>
+<text x="40" y="2542" class="sm" text-anchor="start" >Matrix: Eingang = JST mit Pfeil weg vom Stecker (auf der Platine prüfen). JST abschneiden oder Gegenstück nehmen.</text>
+<text x="40" y="2559" class="sm" text-anchor="start" >⑬ und ⑭ optional: erst ohne testen (D0 direkt an DIN, W13–W15 entfallen). Wenn es flackert: 74AHCT125 (kein TXS0108E/BSS138) + 330 Ω.</text>
+<text x="40" y="2576" class="sm" text-anchor="start" >XIAO: Dupont mit Heißkleber sichern. Strom über 5V-Pin – kein USB zum PC, solange das Netzteil versorgt (zum Flashen trennen).</text>
+<text x="40" y="2593" class="sm" text-anchor="start" >Kabel im Gehäuse mit Kabelbinder-Sockeln führen, Kabel oben entlang zur Einspeisung in der Mitte.</text>
+<text x="860" y="1958" class="ttl" text-anchor="start" >Stückliste</text>
+<rect x="860" y="1970" width="620" height="584" fill="none" stroke="#111" stroke-width="1.2"/>
+<line x1="860" y1="1998" x2="1480" y2="1998" stroke="#111"/>
+<line x1="894" y1="1970" x2="894" y2="2554" stroke="#111" stroke-width="0.6"/>
+<line x1="944" y1="1970" x2="944" y2="2554" stroke="#111" stroke-width="0.6"/>
+<line x1="1240" y1="1970" x2="1240" y2="2554" stroke="#111" stroke-width="0.6"/>
+<line x1="860" y1="2485" x2="1480" y2="2485" stroke="#111" stroke-width="0.6"/>
+<text x="866" y="1989" class="lbl" text-anchor="start" font-weight="600">Pos</text>
+<text x="900" y="1989" class="lbl" text-anchor="start" font-weight="600">Stk</text>
+<text x="950" y="1989" class="lbl" text-anchor="start" font-weight="600">Benennung</text>
+<text x="1246" y="1989" class="lbl" text-anchor="start" font-weight="600">Material / Norm</text>
+<text x="868" y="2016" class="lbl" text-anchor="start" >①</text>
+<text x="900" y="2016" class="lbl" text-anchor="start" >1</text>
+<text x="950" y="2016" class="lbl" text-anchor="start" >Gehäuse mit Flansch</text>
+<text x="1246" y="2016" class="lbl" text-anchor="start" >9000HE Resin, UV-Klarlack</text>
+<text x="868" y="2038" class="lbl" text-anchor="start" >②</text>
+<text x="900" y="2038" class="lbl" text-anchor="start" >1</text>
+<text x="950" y="2038" class="lbl" text-anchor="start" >Blende 382×126×4</text>
+<text x="1246" y="2038" class="lbl" text-anchor="start" >9000HE Resin, UV-Klarlack</text>
+<text x="868" y="2060" class="lbl" text-anchor="start" >③</text>
+<text x="900" y="2060" class="lbl" text-anchor="start" >1</text>
+<text x="950" y="2060" class="lbl" text-anchor="start" >Diffusor 361×105×3</text>
+<text x="1246" y="2060" class="lbl" text-anchor="start" >PMMA opal, Zuschnitt</text>
+<text x="868" y="2082" class="lbl" text-anchor="start" >④</text>
+<text x="900" y="2082" class="lbl" text-anchor="start" >1</text>
+<text x="950" y="2082" class="lbl" text-anchor="start" >Trägerplatte 344×88×2, 4× Ø3,4, 6 Fenster</text>
+<text x="1246" y="2082" class="lbl" text-anchor="start" >Alu 2 mm, JLCCNC (DXF)</text>
+<text x="868" y="2104" class="lbl" text-anchor="start" >⑤</text>
+<text x="900" y="2104" class="lbl" text-anchor="start" >1</text>
+<text x="950" y="2104" class="lbl" text-anchor="start" >LED-Matrix 8×32 SK6812 RGBW, flexibel</text>
+<text x="1246" y="2104" class="lbl" text-anchor="start" >320×80, Einspeisung Mitte</text>
+<text x="868" y="2126" class="lbl" text-anchor="start" >⑥</text>
+<text x="900" y="2126" class="lbl" text-anchor="start" >1</text>
+<text x="950" y="2126" class="lbl" text-anchor="start" >Dichtschnur Ø3, 1 m</text>
+<text x="1246" y="2126" class="lbl" text-anchor="start" >Silikon</text>
+<text x="868" y="2148" class="lbl" text-anchor="start" >⑦</text>
+<text x="900" y="2148" class="lbl" text-anchor="start" >16</text>
+<text x="950" y="2148" class="lbl" text-anchor="start" >Schraube M3×10 (Blende, Bügel)</text>
+<text x="1246" y="2148" class="lbl" text-anchor="start" >selbstschneidend, Senkkopf</text>
+<text x="868" y="2170" class="lbl" text-anchor="start" >⑧</text>
+<text x="900" y="2170" class="lbl" text-anchor="start" >4</text>
+<text x="950" y="2170" class="lbl" text-anchor="start" >Schraube M3×8 (Platte)</text>
+<text x="1246" y="2170" class="lbl" text-anchor="start" >selbstschneidend, Senkkopf</text>
+<text x="868" y="2192" class="lbl" text-anchor="start" >⑨</text>
+<text x="900" y="2192" class="lbl" text-anchor="start" >1</text>
+<text x="950" y="2192" class="lbl" text-anchor="start" >Kabelverschraubung M16</text>
+<text x="1246" y="2192" class="lbl" text-anchor="start" >IP68, Kabel Ø4,5–10</text>
+<text x="868" y="2214" class="lbl" text-anchor="start" >⑩</text>
+<text x="900" y="2214" class="lbl" text-anchor="start" >1</text>
+<text x="950" y="2214" class="lbl" text-anchor="start" >Druckausgleichselement M16</text>
+<text x="1246" y="2214" class="lbl" text-anchor="start" >IP68, Membran</text>
+<text x="868" y="2236" class="lbl" text-anchor="start" >⑪</text>
+<text x="900" y="2236" class="lbl" text-anchor="start" >2</text>
+<text x="950" y="2236" class="lbl" text-anchor="start" >Linsenkopfschraube 4×40 + Betondübel 6</text>
+<text x="1246" y="2236" class="lbl" text-anchor="start" >A2, Kopf ≤ Ø8, Bohrung Ø6 × 40</text>
+<text x="868" y="2258" class="lbl" text-anchor="start" >⑫</text>
+<text x="900" y="2258" class="lbl" text-anchor="start" >1</text>
+<text x="950" y="2258" class="lbl" text-anchor="start" >Seeed XIAO ESP32-S3</text>
+<text x="1246" y="2258" class="lbl" text-anchor="start" >mit Stiftleisten</text>
+<text x="868" y="2280" class="lbl" text-anchor="start" >⑬</text>
+<text x="900" y="2280" class="lbl" text-anchor="start" >1</text>
+<text x="950" y="2280" class="lbl" text-anchor="start" >Pegelwandler-Modul 74AHCT125</text>
+<text x="1246" y="2280" class="lbl" text-anchor="start" >optional, fertig bestückt</text>
+<text x="868" y="2302" class="lbl" text-anchor="start" >⑭</text>
+<text x="900" y="2302" class="lbl" text-anchor="start" >1</text>
+<text x="950" y="2302" class="lbl" text-anchor="start" >Widerstand 330 Ω</text>
+<text x="1246" y="2302" class="lbl" text-anchor="start" >optional, 0,25 W</text>
+<text x="868" y="2324" class="lbl" text-anchor="start" >⑮</text>
+<text x="900" y="2324" class="lbl" text-anchor="start" >1</text>
+<text x="950" y="2324" class="lbl" text-anchor="start" >Elko 1000 µF</text>
+<text x="1246" y="2324" class="lbl" text-anchor="start" >≥ 10 V</text>
+<text x="868" y="2346" class="lbl" text-anchor="start" >⑯</text>
+<text x="900" y="2346" class="lbl" text-anchor="start" >1</text>
+<text x="950" y="2346" class="lbl" text-anchor="start" >Montageband doppelseitig</text>
+<text x="1246" y="2346" class="lbl" text-anchor="start" >für XIAO + Modul</text>
+<text x="868" y="2368" class="lbl" text-anchor="start" >⑰</text>
+<text x="900" y="2368" class="lbl" text-anchor="start" >2</text>
+<text x="950" y="2368" class="lbl" text-anchor="start" >WAGO 221-415</text>
+<text x="1246" y="2368" class="lbl" text-anchor="start" >5-polig, 5 V</text>
+<text x="868" y="2390" class="lbl" text-anchor="start" >⑲</text>
+<text x="900" y="2390" class="lbl" text-anchor="start" >3</text>
+<text x="950" y="2390" class="lbl" text-anchor="start" >WAGO 221-412</text>
+<text x="1246" y="2390" class="lbl" text-anchor="start" >2-polig, 230 V</text>
+<text x="868" y="2412" class="lbl" text-anchor="start" >⑳</text>
+<text x="900" y="2412" class="lbl" text-anchor="start" >1</text>
+<text x="950" y="2412" class="lbl" text-anchor="start" >Netzteil MeanWell LPV-100-5</text>
+<text x="1246" y="2412" class="lbl" text-anchor="start" >5 V 12 A, im Gehäuse</text>
+<text x="868" y="2434" class="lbl" text-anchor="start" >㉑</text>
+<text x="900" y="2434" class="lbl" text-anchor="start" >3</text>
+<text x="950" y="2434" class="lbl" text-anchor="start" >Dupont-Kabel Buchse–Buchse</text>
+<text x="1246" y="2434" class="lbl" text-anchor="start" >10 cm</text>
+<text x="868" y="2456" class="lbl" text-anchor="start" >㉒</text>
+<text x="900" y="2456" class="lbl" text-anchor="start" >2</text>
+<text x="950" y="2456" class="lbl" text-anchor="start" >Klemmbügel 80×10×4 + Gummi</text>
+<text x="1246" y="2456" class="lbl" text-anchor="start" >9000HE Resin</text>
+<text x="868" y="2478" class="lbl" text-anchor="start" >㉓</text>
+<text x="900" y="2478" class="lbl" text-anchor="start" >1</text>
+<text x="950" y="2478" class="lbl" text-anchor="start" >Wärmeleitkleber Silikon 2 W/mK, 100 g</text>
+<text x="1246" y="2478" class="lbl" text-anchor="start" >aushärtend, neutral vernetzend</text>
+<text x="868" y="2500" class="lbl" text-anchor="start" >K1</text>
+<text x="900" y="2500" class="lbl" text-anchor="start" >1,5 m</text>
+<text x="950" y="2500" class="lbl" text-anchor="start" >Litze 1,5 mm² rot + schwarz</text>
+<text x="1246" y="2500" class="lbl" text-anchor="start" >H07V-K</text>
+<text x="868" y="2522" class="lbl" text-anchor="start" >K2</text>
+<text x="900" y="2522" class="lbl" text-anchor="start" >0,5 m</text>
+<text x="950" y="2522" class="lbl" text-anchor="start" >Litze 0,25 mm² grün + rot + schwarz</text>
+<text x="1246" y="2522" class="lbl" text-anchor="start" >Daten, XIAO 5V/GND</text>
+<text x="868" y="2544" class="lbl" text-anchor="start" >K3</text>
+<text x="900" y="2544" class="lbl" text-anchor="start" >–</text>
+<text x="950" y="2544" class="lbl" text-anchor="start" >Gummikabel 3×1,0 + Schukostecker</text>
+<text x="1246" y="2544" class="lbl" text-anchor="start" >H07RN-F</text>
+<rect x="860" y="2600" width="620" height="80" fill="#fff" stroke="#111" stroke-width="1.6"/>
+<line x1="860" y1="2640" x2="1480" y2="2640" stroke="#111"/>
+<text x="876" y="2627.2" font-size="22" font-weight="700" fill="#111">BalkonLampe – Verkabelung</text>
+<line x1="1170" y1="2640" x2="1170" y2="2680" stroke="#111"/>
+<text x="876" y="2654.4" class="sm" text-anchor="start" >Inhalt</text>
+<text x="876" y="2671.2" class="lbl" text-anchor="start" >Kabelliste, Stückliste</text>
+<text x="1186" y="2654.4" class="sm" text-anchor="start" >Datum / Blatt</text>
+<text x="1186" y="2671.2" class="lbl" text-anchor="start" >04.12.2026 · 3/3</text>
+</svg>

@@ -1,0 +1,8 @@
+## IDF Component Manager Manifest File
+dependencies:
+  idf: ">=6.0"
+  espressif/led_strip: "^3.0.3"
+  espressif/mdns: "^1.11.1"
+  espressif/cjson: "^1.7.19"
+  dns_server:
+    path: ${IDF_PATH}/examples/protocols/http_server/captive_portal/components/dns_server

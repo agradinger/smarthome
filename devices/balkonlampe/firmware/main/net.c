@@ -1,0 +1,788 @@
+#include "net.h"
+
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "freertos/event_groups.h"
+#include "freertos/queue.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "esp_check.h"
+#include "esp_event.h"
+#include "esp_log.h"
+#include "esp_mac.h"
+#include "esp_netif.h"
+#include "esp_netif_sntp.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+#include "esp_wifi.h"
+#include "mdns.h"
+#include "settings.h"
+#include "dns_server.h"
+#include "lamp_core.h"
+
+#define CONNECT_TIMEOUT_MS 20000
+#define SETUP_DONE_DELAY_US (15ULL * 1000 * 1000) /* success page stays readable, then restart */
+#define AP_MAX_CLIENTS 2
+#define AP_CHANNEL 1
+#define BACKOFF_MIN_MS 2000
+#define BACKOFF_MAX_MS 60000
+#define RESET_DELAY_MS 500 /* let the HTTP response go out first */
+#define SCAN_MAX 20
+#define NET_TASK_STACK 4096
+#define HTTPS_PORT 443
+#define SNTP_SERVER "pool.ntp.org"
+
+#define BIT_GOT_IP BIT0  /* station has an IP now */
+#define BIT_EVER_IP BIT1 /* station had an IP at least once */
+#define BIT_ASSOC BIT2   /* station associated (maybe without IP) */
+
+typedef enum {
+    CMD_CONNECT,
+    CMD_SETUP_DONE,
+    CMD_SETUP_TIMEOUT,
+    CMD_WIFI_RESET,
+} net_cmd_t;
+
+static const char *TAG = "net";
+
+static SemaphoreHandle_t s_lock;
+static EventGroupHandle_t s_events;
+static QueueHandle_t s_queue;
+static esp_netif_t *s_sta_netif;
+static dns_server_handle_t s_dns;
+static esp_timer_handle_t s_reconnect_timer;
+static esp_timer_handle_t s_setup_timer;
+static esp_timer_handle_t s_setup_done_timer;
+static char s_portal_uri[32]; /* DHCP option 114 keeps a pointer to it */
+static bool s_mdns_started;
+static bool s_sntp_started;
+static char s_sntp_gw[16];   /* SNTP keeps a pointer to the server name */
+static net_identity_t s_id;  /* strings copied in net_start() */
+static char s_id_name[40];
+static char s_id_slug[40];
+static char s_id_hub[16];
+static char s_id_version[32];
+
+/* Protected by s_lock */
+static net_state_t s_state = NET_SETUP_IDLE;
+static bool s_provisioned;    /* saved WLAN: reconnect with backoff */
+static bool s_attempt_active; /* connection test running: retry immediately */
+static bool s_scanning;
+static uint32_t s_backoff_ms = BACKOFF_MIN_MS;
+static uint16_t s_last_reason;
+static char s_message[80];
+static wifi_config_t s_try_cfg; /* pending credentials, wiped after use */
+
+/* memset that the compiler must not drop, for buffers holding the password */
+static void wipe(void *p, size_t n)
+{
+    volatile uint8_t *v = (volatile uint8_t *)p;
+    while (n--) {
+        *v++ = 0;
+    }
+}
+
+static void lock(void)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+}
+
+static void unlock(void)
+{
+    xSemaphoreGive(s_lock);
+}
+
+static void post_cmd(net_cmd_t cmd)
+{
+    if (s_queue == NULL || xQueueSend(s_queue, &cmd, 0) != pdTRUE) {
+        ESP_LOGE(TAG, "command %d lost", (int)cmd);
+    }
+}
+
+/* ---------------------------------------------------------------- helpers */
+
+/* mDNS: <slug>.local and the service _balkonlampe._tcp on the HTTPS port (normal mode only). */
+static void start_mdns(void)
+{
+    if (s_mdns_started) {
+        return;
+    }
+    mdns_txt_item_t txt[] = {
+        { "id", s_id.id },
+        { "name", s_id.name },
+        { "role", "hub" },
+        { "version", s_id.version },
+    };
+    esp_err_t err = mdns_init();
+    if (err == ESP_OK) {
+        err = mdns_hostname_set(s_id.slug);
+    }
+    if (err == ESP_OK) {
+        err = mdns_instance_name_set(s_id.name);
+    }
+    if (err == ESP_OK) {
+        err = mdns_service_add(s_id.name, "_balkonlampe", "_tcp", HTTPS_PORT, txt, sizeof(txt) / sizeof(txt[0]));
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "mDNS: %s", esp_err_to_name(err));
+        return;
+    }
+    s_mdns_started = true;
+    ESP_LOGI(TAG, "mDNS: %s.local, _balkonlampe._tcp:%d", s_id.slug, HTTPS_PORT);
+}
+
+static void sntp_synced(struct timeval *tv)
+{
+    (void)tv;
+    ESP_LOGI(TAG, "time synchronised");
+}
+
+/* SNTP after the first IP in normal mode: pool.ntp.org and the gateway (most routers answer NTP). */
+static void start_sntp(const esp_ip4_addr_t *gw)
+{
+    if (s_sntp_started) {
+        return;
+    }
+    snprintf(s_sntp_gw, sizeof(s_sntp_gw), IPSTR, IP2STR(gw));
+    esp_sntp_config_t cfg = ESP_NETIF_SNTP_DEFAULT_CONFIG_MULTIPLE(2, ESP_SNTP_SERVER_LIST(SNTP_SERVER, s_sntp_gw));
+    cfg.wait_for_sync = false;
+    cfg.sync_cb = sntp_synced;
+    const esp_err_t err = esp_netif_sntp_init(&cfg);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "SNTP: %s", esp_err_to_name(err));
+        return;
+    }
+    s_sntp_started = true;
+    ESP_LOGI(TAG, "SNTP started (%s, %s)", SNTP_SERVER, s_sntp_gw);
+}
+
+static void schedule_reconnect(void)
+{
+    lock();
+    const uint32_t delay_ms = s_backoff_ms;
+    s_backoff_ms = s_backoff_ms * 2 > BACKOFF_MAX_MS ? BACKOFF_MAX_MS : s_backoff_ms * 2;
+    unlock();
+    if (esp_timer_is_active(s_reconnect_timer)) {
+        return;
+    }
+    if (esp_timer_start_once(s_reconnect_timer, (uint64_t)delay_ms * 1000ULL) == ESP_OK) {
+        ESP_LOGI(TAG, "reconnect in %" PRIu32 " s", delay_ms / 1000);
+    } else {
+        ESP_LOGE(TAG, "reconnect timer failed");
+    }
+}
+
+static void reconnect_cb(void *arg)
+{
+    (void)arg;
+    const esp_err_t err = esp_wifi_connect();
+    if (err != ESP_OK) {
+        /* no disconnect event will follow, so try again later */
+        ESP_LOGW(TAG, "connect: %s", esp_err_to_name(err));
+        schedule_reconnect();
+    }
+}
+
+static void setup_timeout_cb(void *arg)
+{
+    (void)arg;
+    post_cmd(CMD_SETUP_TIMEOUT);
+}
+
+static void setup_done_cb(void *arg)
+{
+    (void)arg;
+    post_cmd(CMD_SETUP_DONE);
+}
+
+static const char *failure_text(uint16_t reason, bool associated)
+{
+    switch (reason) {
+    case WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY:
+    case WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD:
+        return "Sicherheit des WLANs nicht unterstützt (mindestens WPA2).";
+    case WIFI_REASON_NO_AP_FOUND:
+    case WIFI_REASON_NO_AP_FOUND_IN_RSSI_THRESHOLD:
+        return "WLAN nicht gefunden. Name und Reichweite prüfen.";
+    case WIFI_REASON_AUTH_FAIL:
+    case WIFI_REASON_AUTH_EXPIRE:
+    case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
+    case WIFI_REASON_HANDSHAKE_TIMEOUT:
+        return "Verbindung abgelehnt. Passwort prüfen.";
+    default:
+        break;
+    }
+    if (associated) {
+        return "Verbunden, aber der Router hat keine Adresse vergeben.";
+    }
+    return "Keine Verbindung möglich. Reichweite und Passwort prüfen.";
+}
+
+static void set_failed(const char *text)
+{
+    lock();
+    s_state = NET_SETUP_FAILED;
+    snprintf(s_message, sizeof(s_message), "%s", text);
+    unlock();
+    ESP_LOGW(TAG, "WLAN test failed");
+}
+
+/* ---------------------------------------------------------------- events */
+
+static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
+{
+    (void)arg;
+    if (base == WIFI_EVENT) {
+        switch (id) {
+        case WIFI_EVENT_STA_START: {
+            lock();
+            const bool prov = s_provisioned;
+            unlock();
+            if (prov) {
+                esp_wifi_connect();
+            }
+            break;
+        }
+        case WIFI_EVENT_STA_CONNECTED:
+            xEventGroupSetBits(s_events, BIT_ASSOC);
+            break;
+        case WIFI_EVENT_STA_DISCONNECTED: {
+            const wifi_event_sta_disconnected_t *ev = (const wifi_event_sta_disconnected_t *)data;
+            xEventGroupClearBits(s_events, BIT_GOT_IP | BIT_ASSOC);
+            lock();
+            s_last_reason = ev->reason;
+            const bool attempt = s_attempt_active;
+            const bool prov = s_provisioned;
+            unlock();
+            ESP_LOGI(TAG, "disconnected, reason %u", ev->reason);
+            if (attempt) {
+                esp_wifi_connect(); /* keep trying until the test times out */
+            } else if (prov) {
+                schedule_reconnect();
+            }
+            break;
+        }
+        case WIFI_EVENT_AP_STACONNECTED:
+            ESP_LOGI(TAG, "hotspot: client joined");
+            break;
+        case WIFI_EVENT_AP_STADISCONNECTED:
+            ESP_LOGI(TAG, "hotspot: client left");
+            break;
+        default:
+            break;
+        }
+    } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
+        const ip_event_got_ip_t *ev = (const ip_event_got_ip_t *)data;
+        ESP_LOGI(TAG, "got IP " IPSTR, IP2STR(&ev->ip_info.ip));
+        lock();
+        s_backoff_ms = BACKOFF_MIN_MS;
+        unlock();
+        xEventGroupSetBits(s_events, BIT_GOT_IP | BIT_EVER_IP);
+        lock();
+        const bool normal = s_state == NET_NORMAL;
+        unlock();
+        if (normal) {
+            start_sntp(&ev->ip_info.gw);
+        }
+    }
+}
+
+/* ---------------------------------------------------------------- net task */
+
+/* Disconnect and drop the tested credentials from RAM. A retry started by the event handler may
+ * still be connecting, then set_config refuses with ESP_ERR_WIFI_STATE: disconnect again and repeat. */
+static void forget_sta_config(void)
+{
+    wifi_config_t empty = { 0 };
+    for (int i = 0; i < 5; i++) {
+        esp_wifi_disconnect();
+        vTaskDelay(pdMS_TO_TICKS(100));
+        if (esp_wifi_set_config(WIFI_IF_STA, &empty) == ESP_OK) {
+            return;
+        }
+    }
+    ESP_LOGE(TAG, "could not clear the tested WLAN config");
+}
+
+/* Security and scan settings for an STA config whose SSID and password are filled in.
+   Same for the setup test and for the saved config, so normal operation connects exactly as tested. */
+static void sta_cfg_defaults(wifi_config_t *cfg)
+{
+    cfg->sta.threshold.authmode = cfg->sta.password[0] != '\0' ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+    cfg->sta.sae_pwe_h2e = WPA3_SAE_PWE_BOTH;
+    cfg->sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
+    cfg->sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
+}
+
+/* Tested credentials in our own namespace: the driver did not persist them reliably in setup. */
+typedef struct {
+    uint8_t ssid[32];
+    uint8_t password[64];
+} wlan_cred_t;
+
+static esp_err_t wlan_save(const wifi_config_t *cfg)
+{
+    wlan_cred_t c = { 0 };
+    memcpy(c.ssid, cfg->sta.ssid, sizeof(c.ssid));
+    memcpy(c.password, cfg->sta.password, sizeof(c.password));
+    const esp_err_t err = settings_set_blob(SETTINGS_NS_WLAN, SETTINGS_KEY_WLAN, &c, sizeof(c));
+    wipe(&c, sizeof(c));
+    return err;
+}
+
+/* Loads the saved credentials into cfg (zeroed first). @return true if an SSID is saved */
+static bool wlan_load(wifi_config_t *cfg)
+{
+    wlan_cred_t c = { 0 };
+    size_t len = sizeof(c);
+    const esp_err_t err = settings_get_blob(SETTINGS_NS_WLAN, SETTINGS_KEY_WLAN, &c, &len);
+    memset(cfg, 0, sizeof(*cfg));
+    const bool ok = err == ESP_OK && len == sizeof(c) && c.ssid[0] != '\0';
+    if (ok) {
+        memcpy(cfg->sta.ssid, c.ssid, sizeof(c.ssid));
+        memcpy(cfg->sta.password, c.password, sizeof(c.password));
+        sta_cfg_defaults(cfg);
+    } else if (err != ESP_OK && err != ESP_ERR_NVS_NOT_FOUND) {
+        ESP_LOGE(TAG, "saved WLAN unreadable: %s", esp_err_to_name(err));
+    }
+    wipe(&c, sizeof(c));
+    return ok;
+}
+
+static void do_connect(void)
+{
+    wifi_config_t cfg;
+    lock();
+    cfg = s_try_cfg;
+    wipe(&s_try_cfg, sizeof(s_try_cfg));
+    unlock();
+
+    ESP_LOGI(TAG, "testing WLAN \"%.32s\"", (const char *)cfg.sta.ssid);
+    xEventGroupClearBits(s_events, BIT_GOT_IP | BIT_ASSOC);
+
+    /* Setup runs with WIFI_STORAGE_RAM: nothing is written to flash here */
+    esp_err_t err = esp_wifi_set_config(WIFI_IF_STA, &cfg);
+    if (err == ESP_ERR_WIFI_STATE) {
+        esp_wifi_disconnect();
+        vTaskDelay(pdMS_TO_TICKS(200));
+        err = esp_wifi_set_config(WIFI_IF_STA, &cfg);
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "set STA config: %s", esp_err_to_name(err));
+        wipe(&cfg, sizeof(cfg));
+        set_failed("WLAN-Name oder Passwort ungültig.");
+        return;
+    }
+
+    lock();
+    s_attempt_active = true;
+    s_last_reason = 0;
+    unlock();
+
+    err = esp_wifi_connect();
+    EventBits_t bits = 0;
+    if (err == ESP_OK) {
+        bits = xEventGroupWaitBits(s_events, BIT_GOT_IP, pdFALSE, pdTRUE, pdMS_TO_TICKS(CONNECT_TIMEOUT_MS));
+    } else {
+        ESP_LOGE(TAG, "connect: %s", esp_err_to_name(err));
+    }
+
+    lock();
+    s_attempt_active = false;
+    const uint16_t reason = s_last_reason;
+    unlock();
+
+    if (bits & BIT_GOT_IP) {
+        /* Provisioned before saving: a disconnect from now on is answered with a reconnect */
+        lock();
+        s_provisioned = true;
+        unlock();
+        /* Test passed: only now save the credentials (own namespace, see wlan_save) */
+        err = wlan_save(&cfg);
+        wipe(&cfg, sizeof(cfg));
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "saving WLAN failed: %s", esp_err_to_name(err));
+            lock();
+            s_provisioned = false;
+            unlock();
+            esp_timer_stop(s_reconnect_timer);
+            forget_sta_config();
+            set_failed("WLAN konnte nicht gespeichert werden. Bitte erneut versuchen.");
+            return;
+        }
+        lock();
+        s_state = NET_SETUP_CONNECTED;
+        s_message[0] = '\0';
+        unlock();
+        ESP_LOGI(TAG, "WLAN saved, restart into normal operation in 15 s");
+        if (esp_timer_start_once(s_setup_done_timer, SETUP_DONE_DELAY_US) != ESP_OK) {
+            post_cmd(CMD_SETUP_DONE);
+        }
+        return;
+    }
+
+    const bool associated = (xEventGroupGetBits(s_events) & BIT_ASSOC) != 0;
+    forget_sta_config();
+    wipe(&cfg, sizeof(cfg));
+    set_failed(failure_text(reason, associated));
+}
+
+/* Setup finished: restart instead of switching live, so normal mode (HTTPS, mDNS, SNTP) starts cleanly. */
+static void do_setup_done(void)
+{
+    if (s_dns != NULL) {
+        stop_dns_server(s_dns);
+        s_dns = NULL;
+    }
+    esp_timer_stop(s_setup_timer);
+    ESP_LOGI(TAG, "setup done, restarting");
+    esp_restart();
+}
+
+static void do_setup_timeout(void)
+{
+    lock();
+    const net_state_t st = s_state;
+    unlock();
+    if (st == NET_SETUP_CONNECTING) {
+        post_cmd(CMD_SETUP_TIMEOUT); /* queued test runs first */
+        return;
+    }
+    if (st != NET_SETUP_IDLE && st != NET_SETUP_FAILED) {
+        return;
+    }
+    if (s_dns != NULL) {
+        stop_dns_server(s_dns);
+        s_dns = NULL;
+    }
+    esp_wifi_stop();
+    lock();
+    s_state = NET_SETUP_EXPIRED;
+    unlock();
+    ESP_LOGW(TAG, "setup timed out, hotspot off until restart");
+}
+
+static void do_wifi_reset(void)
+{
+    vTaskDelay(pdMS_TO_TICKS(RESET_DELAY_MS));
+    lock();
+    s_provisioned = false; /* no reconnect while stopping */
+    unlock();
+    esp_timer_stop(s_reconnect_timer);
+    esp_wifi_stop();
+    if (settings_wlan_clear() != ESP_OK && settings_wlan_clear() != ESP_OK) {
+        ESP_LOGE(TAG, "saved WLAN could not be erased");
+    }
+    /* Also clear the driver's own copy (e.g. from older firmware). Current blob erases NVS regardless
+       of storage mode; FLASH makes that explicit. */
+    esp_wifi_set_storage(WIFI_STORAGE_FLASH);
+    const esp_err_t err = esp_wifi_restore();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "WLAN reset: %s", esp_err_to_name(err));
+    }
+    ESP_LOGW(TAG, "WLAN settings erased, restarting");
+    esp_restart();
+}
+
+static void net_task(void *arg)
+{
+    (void)arg;
+    net_cmd_t cmd;
+    for (;;) {
+        if (xQueueReceive(s_queue, &cmd, portMAX_DELAY) != pdTRUE) {
+            continue;
+        }
+        switch (cmd) {
+        case CMD_CONNECT:
+            do_connect();
+            break;
+        case CMD_SETUP_DONE:
+            do_setup_done();
+            break;
+        case CMD_SETUP_TIMEOUT:
+            do_setup_timeout();
+            break;
+        case CMD_WIFI_RESET:
+            do_wifi_reset();
+            break;
+        }
+    }
+}
+
+/* ---------------------------------------------------------------- start */
+
+static esp_err_t start_setup(void)
+{
+    esp_netif_t *ap_netif = esp_netif_create_default_wifi_ap();
+    ESP_RETURN_ON_FALSE(ap_netif != NULL, ESP_FAIL, TAG, "AP netif");
+
+    uint8_t mac[6] = { 0 };
+    ESP_RETURN_ON_ERROR(esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP), TAG, "MAC");
+    wifi_config_t ap = { 0 };
+    const int len = snprintf((char *)ap.ap.ssid, sizeof(ap.ap.ssid), "BalkonLampe-%02X%02X", mac[4], mac[5]);
+    ap.ap.ssid_len = (uint8_t)len;
+    ap.ap.channel = AP_CHANNEL;
+    ap.ap.authmode = WIFI_AUTH_OPEN;
+    ap.ap.max_connection = AP_MAX_CLIENTS;
+
+    ESP_RETURN_ON_ERROR(esp_wifi_set_mode(WIFI_MODE_APSTA), TAG, "mode APSTA");
+    ESP_RETURN_ON_ERROR(esp_wifi_set_config(WIFI_IF_AP, &ap), TAG, "AP config");
+    ESP_RETURN_ON_ERROR(esp_wifi_start(), TAG, "start");
+
+    /* Captive portal: DHCP option 114 points to the setup page */
+    esp_netif_ip_info_t ip = { 0 };
+    ESP_RETURN_ON_ERROR(esp_netif_get_ip_info(ap_netif, &ip), TAG, "AP IP");
+    snprintf(s_portal_uri, sizeof(s_portal_uri), "http://" IPSTR, IP2STR(&ip.ip));
+    esp_netif_dhcps_stop(ap_netif);
+    esp_err_t err = esp_netif_dhcps_option(ap_netif, ESP_NETIF_OP_SET, ESP_NETIF_CAPTIVEPORTAL_URI, s_portal_uri,
+                                           strlen(s_portal_uri));
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "DHCP option 114: %s", esp_err_to_name(err));
+    }
+    ESP_RETURN_ON_ERROR(esp_netif_dhcps_start(ap_netif), TAG, "DHCP server");
+
+    /* Captive portal: every DNS name resolves to the hotspot */
+    dns_server_config_t dns_cfg = DNS_SERVER_CONFIG_SINGLE("*", "WIFI_AP_DEF");
+    s_dns = start_dns_server(&dns_cfg);
+    if (s_dns == NULL) {
+        ESP_LOGW(TAG, "DNS server failed, captive portal only via %s", s_portal_uri);
+    }
+
+    err = esp_timer_start_once(s_setup_timer, (uint64_t)CONFIG_BALKON_SETUP_TIMEOUT_MIN * 60ULL * 1000000ULL);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "setup timer: %s", esp_err_to_name(err));
+    }
+
+    lock();
+    s_state = NET_SETUP_IDLE;
+    unlock();
+    ESP_LOGW(TAG, "no WLAN saved: open hotspot \"%s\" for %d min, setup at %s", (const char *)ap.ap.ssid,
+             CONFIG_BALKON_SETUP_TIMEOUT_MIN, s_portal_uri);
+    return ESP_OK;
+}
+
+static esp_err_t start_normal(void)
+{
+    lock();
+    s_provisioned = true;
+    s_state = NET_NORMAL;
+    unlock();
+    start_mdns();
+    ESP_RETURN_ON_ERROR(esp_wifi_start(), TAG, "start"); /* STA_START event connects */
+    ESP_LOGI(TAG, "WLAN saved, station mode");
+    return ESP_OK;
+}
+
+esp_err_t net_start(bool reset_wifi, const net_identity_t *identity)
+{
+    ESP_RETURN_ON_FALSE(s_lock == NULL, ESP_ERR_INVALID_STATE, TAG, "already started");
+    ESP_RETURN_ON_FALSE(identity != NULL && identity->name != NULL && identity->slug != NULL &&
+                            identity->id != NULL && identity->version != NULL,
+                        ESP_ERR_INVALID_ARG, TAG, "identity");
+    snprintf(s_id_name, sizeof(s_id_name), "%s", identity->name);
+    snprintf(s_id_slug, sizeof(s_id_slug), "%s", identity->slug);
+    snprintf(s_id_hub, sizeof(s_id_hub), "%s", identity->id);
+    snprintf(s_id_version, sizeof(s_id_version), "%s", identity->version);
+    s_id.name = s_id_name;
+    s_id.slug = s_id_slug;
+    s_id.id = s_id_hub;
+    s_id.version = s_id_version;
+
+    s_lock = xSemaphoreCreateMutex();
+    s_events = xEventGroupCreate();
+    s_queue = xQueueCreate(4, sizeof(net_cmd_t));
+    ESP_RETURN_ON_FALSE(s_lock && s_events && s_queue, ESP_ERR_NO_MEM, TAG, "no memory");
+
+    const esp_timer_create_args_t reconnect_args = { .callback = reconnect_cb, .name = "wifi_reconnect" };
+    const esp_timer_create_args_t setup_args = { .callback = setup_timeout_cb, .name = "setup_timeout" };
+    const esp_timer_create_args_t done_args = { .callback = setup_done_cb, .name = "setup_done" };
+    ESP_RETURN_ON_ERROR(esp_timer_create(&reconnect_args, &s_reconnect_timer), TAG, "timer");
+    ESP_RETURN_ON_ERROR(esp_timer_create(&setup_args, &s_setup_timer), TAG, "timer");
+    ESP_RETURN_ON_ERROR(esp_timer_create(&done_args, &s_setup_done_timer), TAG, "timer");
+
+    s_sta_netif = esp_netif_create_default_wifi_sta();
+    ESP_RETURN_ON_FALSE(s_sta_netif != NULL, ESP_FAIL, TAG, "STA netif");
+    ESP_RETURN_ON_ERROR(esp_netif_set_hostname(s_sta_netif, s_id.slug), TAG, "hostname");
+
+    const wifi_init_config_t init_cfg = WIFI_INIT_CONFIG_DEFAULT();
+    ESP_RETURN_ON_ERROR(esp_wifi_init(&init_cfg), TAG, "WLAN init");
+    ESP_RETURN_ON_ERROR(esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_event, NULL, NULL),
+                        TAG, "WLAN events");
+    ESP_RETURN_ON_ERROR(esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_event, NULL, NULL),
+                        TAG, "IP events");
+
+    if (reset_wifi) {
+        const esp_err_t err = esp_wifi_restore();
+        ESP_LOGW(TAG, "WLAN settings erased: %s", esp_err_to_name(err));
+    }
+
+    /* From here on nothing is written to flash, except the tested credentials in do_connect() */
+    ESP_RETURN_ON_ERROR(esp_wifi_set_storage(WIFI_STORAGE_RAM), TAG, "storage");
+    ESP_RETURN_ON_ERROR(esp_wifi_set_mode(WIFI_MODE_STA), TAG, "mode STA");
+
+    wifi_config_t saved = { 0 };
+    bool provisioned = false;
+    if (!reset_wifi) {
+        if (wlan_load(&saved)) {
+            /* Own copy: hand it to the driver (RAM storage, nothing written) */
+            provisioned = esp_wifi_set_config(WIFI_IF_STA, &saved) == ESP_OK;
+            if (!provisioned) {
+                ESP_LOGE(TAG, "saved WLAN rejected by the driver");
+            }
+        } else if (esp_wifi_get_config(WIFI_IF_STA, &saved) == ESP_OK) {
+            /* Fallback: credentials the driver kept itself (older firmware) */
+            provisioned = saved.sta.ssid[0] != '\0';
+        }
+    }
+    wipe(&saved, sizeof(saved));
+    if (reset_wifi) {
+        esp_wifi_set_config(WIFI_IF_STA, &saved); /* empty config, in case restore kept it in RAM */
+    }
+
+    ESP_RETURN_ON_FALSE(xTaskCreate(net_task, "net", NET_TASK_STACK, NULL, 5, NULL) == pdPASS, ESP_ERR_NO_MEM, TAG,
+                        "task");
+
+    return provisioned ? start_normal() : start_setup();
+}
+
+/* ---------------------------------------------------------------- API */
+
+bool net_in_setup(void)
+{
+    if (s_lock == NULL) {
+        return true; /* not started: expose nothing but the setup endpoints */
+    }
+    lock();
+    const bool setup = s_state != NET_NORMAL;
+    unlock();
+    return setup;
+}
+
+void net_get_status(net_status_t *status)
+{
+    if (status == NULL) {
+        return;
+    }
+    memset(status, 0, sizeof(*status));
+    if (s_lock == NULL) {
+        status->state = NET_SETUP_EXPIRED;
+        return;
+    }
+    lock();
+    status->state = s_state;
+    snprintf(status->message, sizeof(status->message), "%s", s_message);
+    unlock();
+
+    esp_netif_ip_info_t ip = { 0 };
+    if ((xEventGroupGetBits(s_events) & BIT_GOT_IP) && esp_netif_get_ip_info(s_sta_netif, &ip) == ESP_OK &&
+        ip.ip.addr != 0) {
+        esp_ip4addr_ntoa(&ip.ip, status->ip, sizeof(status->ip));
+    }
+}
+
+bool net_get_rssi(int8_t *rssi)
+{
+    wifi_ap_record_t ap;
+    if (rssi == NULL || s_events == NULL || !(xEventGroupGetBits(s_events) & BIT_GOT_IP) ||
+        esp_wifi_sta_get_ap_info(&ap) != ESP_OK) {
+        return false;
+    }
+    *rssi = ap.rssi;
+    return true;
+}
+
+esp_err_t net_scan(net_ap_t *out, size_t max, size_t *count)
+{
+    ESP_RETURN_ON_FALSE(out != NULL && count != NULL && max > 0, ESP_ERR_INVALID_ARG, TAG, "args");
+    ESP_RETURN_ON_FALSE(s_lock != NULL, ESP_ERR_INVALID_STATE, TAG, "not started");
+    *count = 0;
+
+    lock();
+    const bool ok = (s_state == NET_SETUP_IDLE || s_state == NET_SETUP_FAILED) && !s_scanning;
+    if (ok) {
+        s_scanning = true;
+    }
+    unlock();
+    if (!ok) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    uint16_t n = (uint16_t)(max > SCAN_MAX ? SCAN_MAX : max);
+    wifi_ap_record_t *recs = calloc(n, sizeof(*recs));
+    esp_err_t err = recs != NULL ? ESP_OK : ESP_ERR_NO_MEM;
+    if (err == ESP_OK) {
+        err = esp_wifi_scan_start(NULL, true);
+    }
+    if (err == ESP_OK) {
+        err = esp_wifi_scan_get_ap_records(&n, recs);
+    }
+    if (err == ESP_OK) {
+        for (uint16_t i = 0; i < n && *count < max; i++) {
+            if (recs[i].ssid[0] == '\0') {
+                continue; /* hidden network, entered by hand */
+            }
+            net_ap_t *ap = &out[*count];
+            snprintf(ap->ssid, sizeof(ap->ssid), "%.32s", (const char *)recs[i].ssid);
+            ap->rssi = recs[i].rssi;
+            ap->secure = recs[i].authmode != WIFI_AUTH_OPEN;
+            (*count)++;
+        }
+    } else {
+        ESP_LOGW(TAG, "scan: %s", esp_err_to_name(err));
+    }
+    free(recs);
+
+    lock();
+    s_scanning = false;
+    unlock();
+    return err;
+}
+
+esp_err_t net_connect(const char *ssid, const char *password)
+{
+    if (!wifi_cred_valid(ssid, password)) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    ESP_RETURN_ON_FALSE(s_lock != NULL, ESP_ERR_INVALID_STATE, TAG, "not started");
+    const char *pw = password != NULL ? password : "";
+
+    lock();
+    if ((s_state != NET_SETUP_IDLE && s_state != NET_SETUP_FAILED) || s_scanning) {
+        unlock();
+        return ESP_ERR_INVALID_STATE;
+    }
+    wipe(&s_try_cfg, sizeof(s_try_cfg));
+    memcpy(s_try_cfg.sta.ssid, ssid, strlen(ssid));   /* 1..32, checked above */
+    memcpy(s_try_cfg.sta.password, pw, strlen(pw));   /* 0..63, checked above */
+    sta_cfg_defaults(&s_try_cfg);
+    s_state = NET_SETUP_CONNECTING;
+    s_message[0] = '\0';
+    unlock();
+
+    const net_cmd_t cmd = CMD_CONNECT;
+    if (xQueueSend(s_queue, &cmd, 0) != pdTRUE) {
+        lock();
+        wipe(&s_try_cfg, sizeof(s_try_cfg));
+        s_state = NET_SETUP_FAILED;
+        snprintf(s_message, sizeof(s_message), "Lampe ist gerade beschäftigt. Bitte erneut versuchen.");
+        unlock();
+        return ESP_FAIL;
+    }
+    return ESP_OK;
+}
+
+bool net_wait_ip(TickType_t timeout)
+{
+    if (s_events == NULL) {
+        return false;
+    }
+    return (xEventGroupWaitBits(s_events, BIT_EVER_IP, pdFALSE, pdTRUE, timeout) & BIT_EVER_IP) != 0;
+}
+
+void net_wifi_reset(void)
+{
+    post_cmd(CMD_WIFI_RESET);
+}

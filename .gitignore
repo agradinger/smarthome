@@ -1,0 +1,22 @@
+# ESP-IDF
+build/
+managed_components/
+sdkconfig.old
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Logs, lokale Dateien
+*.log
+*.bak
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
+# Geheimnisse
+.env
+*.pem
+*.key

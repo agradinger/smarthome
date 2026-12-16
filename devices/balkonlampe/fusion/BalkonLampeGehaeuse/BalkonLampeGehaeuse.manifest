@@ -1,0 +1,10 @@
+{
+  "autodeskProduct": "Fusion360",
+  "type": "script",
+  "author": "BalkonLampe",
+  "description": {
+    "": "BalkonLampe – Gehäuse, Blende, Diffusor, Alu-Platte und Matrix als Modell, Export STL/STEP"
+  },
+  "supportedOS": "windows|mac",
+  "editEnabled": true
+}

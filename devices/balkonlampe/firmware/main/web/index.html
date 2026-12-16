@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>BalkonLampe</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<style>
+  :root {
+    --bg: #0b0e14; --card: #151a23; --card2: #1d2330; --line: #262e3d;
+    --text: #edf1f7; --muted: #8e98aa; --accent: #ffb84d; --accent2: #ff5e8a;
+    --ok: #3ddc97; --danger: #ff6464; --radius: 20px;
+    --grad: linear-gradient(135deg, var(--accent), var(--accent2));
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  html { overflow-x: hidden; } /* the full-width header uses 100vw (a desktop scrollbar would add a few px) */
+  body {
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh; padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(24px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+    background: radial-gradient(1200px 600px at 50% -200px, #1b2233 0%, var(--bg) 60%) fixed;
+  }
+  main { max-width: 520px; margin: 0 auto; padding: 0 16px; }
+  [hidden] { display: none !important; }
+  /* app bar across the whole screen: translucent, so it has the page colour; content scrolls blurred beneath */
+  header.top { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 5;
+               margin: calc(-1 * env(safe-area-inset-top)) calc(50% - 50vw) 10px;
+               padding: calc(14px + env(safe-area-inset-top)) calc(50vw - 50%) 12px;
+               background: rgba(11, 14, 20, .55); -webkit-backdrop-filter: blur(18px) saturate(150%);
+               backdrop-filter: blur(18px) saturate(150%); border-bottom: 1px solid rgba(255, 255, 255, .05); }
+  header.top h1 { font-size: 1.45rem; margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header.top .sub { color: var(--muted); font-size: .85rem; font-weight: 400; display: block; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 14px; border: 1px solid var(--line); background: var(--card);
+              color: var(--text); display: inline-grid; place-items: center; cursor: pointer; flex: none; padding: 0; }
+  .icon-btn svg { width: 22px; height: 22px; }
+  .icon-btn:active { transform: scale(.96); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 14px; }
+  .card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+  .muted { color: var(--muted); font-size: .9rem; }
+  .err { color: var(--danger); }
+  .ok { color: var(--ok); }
+  .msg { min-height: 1.4em; margin-top: 10px; font-size: .95rem; }
+  label.f { display: block; margin: 14px 0 6px; font-size: .9rem; color: var(--muted); }
+  .pw { position: relative; }
+  input[type=password], input[type=text] {
+    width: 100%; padding: 14px 48px 14px 14px; font-size: 1.05rem; color: var(--text); background: var(--card2);
+    border: 1px solid var(--line); border-radius: 14px; outline: none;
+  }
+  input[type=text] { padding-right: 14px; }
+  input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px #ffb84d33; }
+  .pw .eye { position: absolute; right: 4px; top: 4px; width: 44px; height: 44px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+  .btn { display: block; width: 100%; margin-top: 16px; padding: 15px; font-size: 1.05rem; font-weight: 600; border: 0;
+         border-radius: 14px; color: #1a1205; background: var(--grad); cursor: pointer; }
+  .btn.sec { background: var(--card2); color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  .btn.warn { background: #3a1a1f; color: #ffb3b3; border: 1px solid #5a2830; font-weight: 500; }
+  .btn:disabled { opacity: .5; }
+  .btn:active:not(:disabled) { transform: scale(.99); }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+
+  /* login */
+  .hero { text-align: center; padding: 48px 0 24px; }
+  .hero img { width: 96px; height: 96px; border-radius: 26px; box-shadow: 0 10px 40px #ff8a5a33; }
+  .hero h1 { margin: 18px 0 4px; font-size: 1.6rem; }
+
+  /* tiles */
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .tile { position: relative; border-radius: var(--radius); padding: 16px; min-height: 128px; background: var(--card);
+          border: 1px solid var(--line); cursor: pointer; display: flex; flex-direction: column; justify-content: space-between;
+          overflow: hidden; text-align: left; color: var(--text); font: inherit; }
+  .tile.wide { grid-column: 1 / -1; min-height: 110px; }
+  .tile .glow { position: absolute; inset: auto -30% -60% auto; width: 160px; height: 160px; border-radius: 50%;
+                filter: blur(30px); opacity: .0; transition: opacity .3s, background .3s; pointer-events: none; }
+  .tile.on .glow { opacity: .55; }
+  .tile .t-name { font-weight: 650; font-size: 1.05rem; position: relative; }
+  .tile .t-state { color: var(--muted); font-size: .88rem; position: relative; }
+  .tile .t-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; position: relative; }
+  .tile .bulb { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--card2); flex: none; }
+  .tile.on .bulb { background: var(--grad); color: #1a1205; }
+  .tile .bulb svg { width: 20px; height: 20px; }
+  .tile:active { transform: scale(.985); }
+  .switch { position: relative; width: 52px; height: 32px; border-radius: 16px; background: #2a3242; border: 0; cursor: pointer; flex: none; transition: background .2s; }
+  .switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 50%; background: #cfd6e2; transition: transform .2s; }
+  .switch.on { background: var(--grad); }
+  .switch.on::after { transform: translateX(20px); background: #fff; }
+
+  /* detail */
+  .wheel-wrap { position: relative; width: min(84vw, 340px); aspect-ratio: 1; margin: 6px auto 4px; touch-action: none; }
+  .wheel-wrap canvas { width: 100%; height: 100%; display: block; border-radius: 50%; }
+  .slider { margin: 18px 0 4px; }
+  .slider .lab { display: flex; justify-content: space-between; font-size: .92rem; color: var(--muted); margin-bottom: 8px; }
+  .slider .lab b { color: var(--text); font-weight: 600; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 40px; background: transparent; margin: 0; }
+  input[type=range]::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; background: var(--track, #2a3242); }
+  input[type=range]::-moz-range-track { height: 14px; border-radius: 7px; background: var(--track, #2a3242); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -8px; border-radius: 50%;
+                                            background: #fff; border: 3px solid var(--bg); box-shadow: 0 2px 8px #0008; }
+  input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 3px solid var(--bg); }
+  #bri { --track: linear-gradient(90deg, #222 0%, #fff 100%); }
+  #wht { --track: linear-gradient(90deg, #222 0%, #fff4dc 100%); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .chip { border: 1px solid var(--line); background: var(--card2); color: var(--text); border-radius: 999px; padding: 9px 14px;
+          font-size: .92rem; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+  .chip i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+  .power-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .badge { display: inline-block; font-size: .78rem; padding: 3px 8px; border-radius: 999px; background: #3a2a12; color: var(--accent); margin-left: 6px; }
+  .stat { font-size: .9rem; color: var(--muted); margin-top: 12px; }
+
+  /* admin */
+  table.info { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  table.info td { padding: 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.info tr:last-child td { border-bottom: 0; }
+  table.info td:first-child { color: var(--muted); padding-right: 10px; }
+  table.info td:last-child { text-align: right; overflow-wrap: anywhere; }
+  progress { width: 100%; height: 10px; margin-top: 12px; accent-color: var(--accent); }
+  input[type=file] { width: 100%; margin-top: 10px; color: var(--muted); }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .8rem; background: var(--card2); color: var(--muted); }
+  .pill.set { background: #123326; color: var(--ok); }
+
+  #toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px);
+           background: #262e3d; color: var(--text); padding: 12px 18px; border-radius: 14px; box-shadow: 0 8px 30px #000a;
+           opacity: 0; transition: opacity .25s, transform .25s; max-width: calc(100% - 32px); z-index: 20; pointer-events: none; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast.err { background: #4a1d24; color: #ffd0d0; }
+  .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent);
+             animation: spin 1s linear infinite; margin: 30vh auto 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<main>
+
+<!-- loading -->
+<section data-view="loading"><div class="spinner" role="status" aria-label="Lädt"></div></section>
+
+<!-- login / first admin password -->
+<section data-view="login" hidden>
+  <div class="hero">
+    <img src="/icon-192.png" alt="">
+    <h1 id="login_title">BalkonLampe</h1>
+    <div class="muted" id="login_sub">Bitte mit dem Passwort anmelden.</div>
+  </div>
+  <form class="card" id="login_form" autocomplete="on">
+    <input type="text" name="username" value="BalkonLampe" autocomplete="username" hidden>
+    <label class="f" for="login_pw" id="login_pw_label">Passwort</label>
+    <div class="pw"><input id="login_pw" type="password" maxlength="128" autocomplete="current-password" required>
+      <button class="eye" type="button" data-eye="login_pw" aria-label="Passwort zeigen">&#128065;</button></div>
+    <div id="login_repeat_box" hidden>
+      <label class="f" for="login_pw2">Passwort wiederholen</label>
+      <div class="pw"><input id="login_pw2" type="password" maxlength="128" autocomplete="new-password">
+        <button class="eye" type="button" data-eye="login_pw2" aria-label="Passwort zeigen">&#128065;</button></div>
+    </div>
+    <button class="btn" id="login_btn" type="submit">Anmelden</button>
+    <div class="msg" id="login_msg" role="alert"></div>
+  </form>
+  <div class="card" id="login_blocked" hidden>
+    <h2 id="blocked_title"></h2>
+    <p class="muted" id="blocked_text"></p>
+    <button class="btn sec" type="button" id="blocked_retry">Erneut prüfen</button>
+  </div>
+</section>
+
+<!-- lamps -->
+<section data-view="home" hidden>
+  <header class="top">
+    <h1><span id="home_title">Meine Lampen</span><span class="sub" id="home_sub"></span></h1>
+    <button class="icon-btn" id="to_admin" type="button" aria-label="Einstellungen" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+    <button class="icon-btn" id="logout" type="button" aria-label="Abmelden">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+    </button>
+  </header>
+  <div class="tiles" id="tiles"></div>
+</section>
+
+<!-- one lamp or all lamps -->
+<section data-view="detail" id="detail" hidden>
+  <header class="top">
+    <button class="icon-btn" type="button" data-back aria-label="Zurück">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <h1><span id="d_title"></span><span class="sub" id="d_sub"></span></h1>
+    <button class="switch" id="d_power" data-control="power" type="button" role="switch" aria-label="Ein/Aus"></button>
+  </header>
+  <div class="card">
+    <div class="wheel-wrap" id="wheel_wrap" data-control="wheel"><canvas id="wheel" aria-label="Farbrad"></canvas></div>
+    <div class="chips" id="chips"></div>
+    <div class="slider">
+      <div class="lab"><span>Helligkeit</span><b id="bri_v"></b></div>
+      <input id="bri" data-control="brightness" type="range" min="0" max="255" aria-label="Helligkeit">
+    </div>
+    <div class="slider">
+      <div class="lab"><span>Weiß</span><b id="wht_v"></b></div>
+      <input id="wht" data-control="white" type="range" min="0" max="255" aria-label="Weiß">
+    </div>
+    <div class="stat" id="d_stat"></div>
+  </div>
+</section>
+
+<!-- admin -->
+<section data-view="admin" hidden>
+  <header class="top">
+    <button class="icon-btn" type="button" data-back aria-label="Zurück">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <h1>Einstellungen<span class="sub">nur mit dem Admin-Passwort</span></h1>
+  </header>
+
+  <form class="card" id="name_form">
+    <h2>Name der Lampe</h2>
+    <div class="muted">Bestimmt auch die Adresse: <b id="name_host"></b></div>
+    <label class="f" for="name_in">Name</label>
+    <input id="name_in" type="text" maxlength="32" autocomplete="off" required>
+    <button class="btn" type="submit">Speichern und neu starten</button>
+    <div class="msg" id="name_msg"></div>
+  </form>
+
+  <form class="card" id="admin_pw_form" autocomplete="on">
+    <h2>Admin-Passwort ändern</h2>
+    <div class="muted">Andere Geräte mit Admin-Anmeldung werden abgemeldet.</div>
+    <input type="text" name="username" value="BalkonLampe" autocomplete="username" hidden>
+    <label class="f" for="apw1">Neues Admin-Passwort</label>
+    <div class="pw"><input id="apw1" type="password" maxlength="128" autocomplete="new-password" required>
+      <button class="eye" type="button" data-eye="apw1" aria-label="Passwort zeigen">&#128065;</button></div>
+    <label class="f" for="apw2">Wiederholen</label>
+    <div class="pw"><input id="apw2" type="password" maxlength="128" autocomplete="new-password" required>
+      <button class="eye" type="button" data-eye="apw2" aria-label="Passwort zeigen">&#128065;</button></div>
+    <button class="btn" type="submit">Admin-Passwort ändern</button>
+    <div class="msg" id="apw_msg"></div>
+  </form>
+
+  <form class="card" id="user_pw_form" autocomplete="off">
+    <h2>Benutzer-Passwort <span class="pill" id="user_pill">nicht gesetzt</span></h2>
+    <div class="muted">Damit kann man nur das Licht bedienen. Muss sich vom Admin-Passwort unterscheiden.</div>
+    <label class="f" for="upw1">Neues Benutzer-Passwort</label>
+    <div class="pw"><input id="upw1" type="password" maxlength="128" autocomplete="new-password" required>
+      <button class="eye" type="button" data-eye="upw1" aria-label="Passwort zeigen">&#128065;</button></div>
+    <label class="f" for="upw2">Wiederholen</label>
+    <div class="pw"><input id="upw2" type="password" maxlength="128" autocomplete="new-password" required>
+      <button class="eye" type="button" data-eye="upw2" aria-label="Passwort zeigen">&#128065;</button></div>
+    <button class="btn" type="submit" id="upw_set">Benutzer-Passwort setzen</button>
+    <button class="btn sec" type="button" id="upw_clear" hidden>Benutzer-Passwort entfernen</button>
+    <div class="msg" id="upw_msg"></div>
+  </form>
+
+  <div class="card">
+    <h2>Matrix-Test</h2>
+    <div class="muted">10 Sekunden links rot, rechts blau. Sind die Seiten vertauscht oder gestreift, die Matrix-Einstellungen in menuconfig anpassen.</div>
+    <button class="btn sec" type="button" id="matrix_btn">Test starten</button>
+    <div class="msg" id="matrix_msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>Firmware-Update</h2>
+    <div class="muted">Nur die Datei BalkonLampe.bin aus dem Ordner build.</div>
+    <input id="ota_file" type="file" accept=".bin">
+    <button class="btn" type="button" id="ota_btn" disabled>Hochladen</button>
+    <progress id="ota_prog" max="100" value="0" hidden></progress>
+    <div class="msg" id="ota_msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>Info</h2>
+    <table class="info" id="info"></table>
+  </div>
+
+  <div class="card">
+    <h2>Zurücksetzen</h2>
+    <div class="muted">WLAN zurücksetzen: Die Lampe öffnet danach ihren Einrichtungs-Hotspot.</div>
+    <button class="btn warn" type="button" id="wifi_reset">WLAN zurücksetzen</button>
+    <div class="muted" style="margin-top:16px">Passwörter, Name und Zertifikat löschen. Das WLAN bleibt. Danach in den ersten 30 Minuten ein neues Admin-Passwort festlegen.</div>
+    <button class="btn warn" type="button" id="acc_reset">Konten &amp; Einstellungen zurücksetzen (WLAN bleibt)</button>
+  </div>
+</section>
+
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const H = { "X-BalkonLampe": "1" };
+const JSON_H = Object.assign({ "Content-Type": "application/json" }, H);
+const ICON_BULB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg>';
+const ICON_ALL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>';
+const ICON_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg>';
+
+let me = null;          // {role, name, user_password}
+let hub = null;         // {id, name}
+let lamps = [];         // lamp objects from the API
+let target = null;      // "all" or a lamp id (detail view)
+let setupState = null;
+
+/* ---------------------------------------------------------------- helpers */
+
+const pct = (v) => Math.round((v * 100) / 255) + " %";
+const amps = (ma) => (ma / 1000).toFixed(1).replace(".", ",") + " A";
+
+let toastTimer = null;
+function toast(text, isErr) {
+  const t = $("toast");
+  t.textContent = text;
+  t.className = "show" + (isErr ? " err" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = ""; }, 3200);
+}
+
+function setMsg(id, text, cls) {
+  const m = $(id);
+  m.textContent = text || "";
+  m.className = "msg " + (cls || "");
+}
+
+class ApiError extends Error {
+  constructor(message, status, data) { super(message); this.status = status; this.data = data; }
+}
+
+// fetch + JSON with German errors. 401 leads back to the login unless opts.quiet401.
+async function api(path, opts) {
+  opts = opts || {};
+  let r;
+  try {
+    r = await fetch(path, Object.assign({ cache: "no-store", credentials: "same-origin" }, opts));
+  } catch (e) {
+    throw new ApiError("Lampe nicht erreichbar. WLAN prüfen", 0, {});
+  }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const err = new ApiError(j.error || "Unerwartete Antwort der Lampe (" + r.status + ")", r.status, j);
+    if (r.status === 401 && !opts.quiet401) {
+      showLogin(j.setup);
+    }
+    throw err;
+  }
+  return j;
+}
+const post = (path, body) => api(path, { method: "POST", headers: body === undefined ? H : JSON_H,
+                                         body: body === undefined ? undefined : JSON.stringify(body) });
+
+function showView(name) {
+  for (const s of document.querySelectorAll("section[data-view]")) s.hidden = s.dataset.view !== name;
+  window.scrollTo(0, 0);
+}
+
+for (const b of document.querySelectorAll("[data-eye]")) {
+  b.onclick = () => {
+    const i = $(b.dataset.eye);
+    i.type = i.type === "password" ? "text" : "password";
+  };
+}
+for (const b of document.querySelectorAll("[data-back]")) b.onclick = () => go("#/");
+
+const utf8len = (s) => new TextEncoder().encode(s).length;
+function checkPw(a, b, msgId) {
+  if (utf8len(a) < 1) { setMsg(msgId, "Bitte ein Passwort eingeben.", "err"); return false; }
+  if (utf8len(a) > 128) { setMsg(msgId, "Höchstens 128 Zeichen (Byte).", "err"); return false; }
+  if (b !== null && a !== b) { setMsg(msgId, "Die Passwörter stimmen nicht überein.", "err"); return false; }
+  return true;
+}
+
+/* ---------------------------------------------------------------- login */
+
+function showLogin(setup) {
+  me = null;
+  setupState = setup || null;
+  stopPolling();
+  const form = $("login_form");
+  const blocked = $("login_blocked");
+  $("login_pw").value = "";
+  $("login_pw2").value = "";
+  setMsg("login_msg", "");
+  if (setup === "expired" || setup === "damaged") {
+    form.hidden = true;
+    blocked.hidden = false;
+    $("login_title").textContent = "BalkonLampe";
+    $("login_sub").textContent = "";
+    if (setup === "expired") {
+      $("blocked_title").textContent = "Zeitfenster abgelaufen – Lampe kurz aus- und einstecken";
+      $("blocked_text").textContent = "Das Admin-Passwort lässt sich nur in den ersten 30 Minuten nach dem Einschalten festlegen. Stecker kurz ziehen, wieder einstecken und diese Seite neu laden.";
+    } else {
+      $("blocked_title").textContent = "Daten beschädigt – Werksreset nötig (3× Strom)";
+      $("blocked_text").textContent = "Werksreset nötig: Stecker rein, innerhalb von 10 s wieder raus – zweimal. Beim dritten Mal drinlassen. Danach die Lampe über ihren Hotspot neu einrichten.";
+    }
+  } else {
+    form.hidden = false;
+    blocked.hidden = true;
+    const create = setup === "create_admin";
+    $("login_title").textContent = create ? "Willkommen" : "BalkonLampe";
+    $("login_sub").textContent = create
+      ? "Lege das Admin-Passwort fest. Damit lässt sich alles einstellen."
+      : "Bitte mit dem Passwort anmelden.";
+    $("login_pw_label").textContent = create ? "Neues Admin-Passwort" : "Passwort";
+    $("login_pw").autocomplete = create ? "new-password" : "current-password";
+    $("login_repeat_box").hidden = !create;
+    $("login_pw2").required = create;
+    $("login_btn").textContent = create ? "Admin-Passwort festlegen" : "Anmelden";
+  }
+  showView("login");
+  if (!form.hidden) setTimeout(() => $("login_pw").focus(), 50);
+}
+
+let lockTimer = null;
+function lockCountdown(seconds) {
+  clearInterval(lockTimer);
+  let left = seconds;
+  $("login_btn").disabled = true;
+  const tick = () => {
+    if (left <= 0) {
+      clearInterval(lockTimer);
+      $("login_btn").disabled = false;
+      setMsg("login_msg", "");
+      return;
+    }
+    setMsg("login_msg", "Zu viele Fehlversuche. Nächster Versuch in " + left + " s.", "err");
+    left--;
+  };
+  tick();
+  lockTimer = setInterval(tick, 1000);
+}
+
+$("login_form").onsubmit = async (e) => {
+  e.preventDefault();
+  const create = setupState === "create_admin";
+  const pw = $("login_pw").value;
+  if (!checkPw(pw, create ? $("login_pw2").value : null, "login_msg")) return;
+  $("login_btn").disabled = true;
+  setMsg("login_msg", create ? "Wird gespeichert …" : "Prüfe …");
+  try {
+    me = await api(create ? "/api/setup/admin" : "/api/login",
+                   { method: "POST", headers: JSON_H, body: JSON.stringify({ password: pw }), quiet401: true });
+    $("login_pw").value = "";
+    $("login_pw2").value = "";
+    setMsg("login_msg", "");
+    $("login_btn").disabled = false;
+    route();
+  } catch (err) {
+    $("login_btn").disabled = false;
+    if (err.status === 429) return lockCountdown(err.data.retry_after || 60);
+    if (err.data && err.data.setup && err.data.setup !== setupState) return showLogin(err.data.setup);
+    setMsg("login_msg", err.message, "err");
+    $("login_pw").select();
+  }
+};
+$("blocked_retry").onclick = () => start();
+
+$("logout").onclick = async () => {
+  try { await post("/api/logout"); } catch (e) { /* logged out anyway */ }
+  showLogin(null);
+};
+
+/* ---------------------------------------------------------------- lamps */
+
+function lampColor(l) {
+  // colour of the light as shown in the tile glow
+  if (!l.on) return "transparent";
+  const w = l.w / 255;
+  const mix = (c) => Math.min(255, Math.round(c + (255 - c) * w * 0.8));
+  return "rgb(" + mix(l.r) + "," + mix(l.g) + "," + mix(l.b) + ")";
+}
+
+function lampText(l) {
+  if (!l.online) return "nicht erreichbar";
+  return l.on ? "Ein · " + pct(l.brightness) : "Aus";
+}
+
+// key: stable hook for tests (data-tile); lampId: data-lamp-id on lamp tiles
+function tile(key, lampId, cls, name, state, icon, glow, onOpen, toggle) {
+  const t = document.createElement("div");
+  t.className = "tile " + cls;
+  t.dataset.tile = key;
+  if (lampId !== null) t.dataset.lampId = lampId;
+  t.setAttribute("role", "button");
+  t.tabIndex = 0;
+  const g = document.createElement("div");
+  g.className = "glow";
+  g.style.background = glow;
+  const top = document.createElement("div");
+  top.className = "t-top";
+  const b = document.createElement("div");
+  b.className = "bulb";
+  b.innerHTML = icon; // constant SVG only
+  top.append(b);
+  if (toggle) {
+    const sw = document.createElement("button");
+    sw.type = "button";
+    sw.className = "switch" + (toggle.on ? " on" : "");
+    sw.dataset.control = "power";
+    sw.setAttribute("role", "switch");
+    sw.setAttribute("aria-checked", toggle.on ? "true" : "false");
+    sw.setAttribute("aria-label", name + " ein/aus");
+    sw.onclick = (e) => { e.stopPropagation(); toggle.fn(); };
+    top.append(sw);
+  }
+  const bottom = document.createElement("div");
+  const n = document.createElement("div");
+  n.className = "t-name";
+  n.textContent = name; // names are user input: never innerHTML
+  const s = document.createElement("div");
+  s.className = "t-state";
+  s.textContent = state;
+  bottom.append(n, s);
+  t.append(g, top, bottom);
+  if (onOpen) {
+    t.onclick = onOpen;
+    t.onkeydown = (e) => { if (e.key === "Enter") onOpen(); };
+  }
+  return t;
+}
+
+function renderHome() {
+  $("home_title").textContent = (hub && hub.name) || "Meine Lampen";
+  $("home_sub").textContent = me && me.role === "admin" ? "Admin" : "";
+  $("to_admin").hidden = !(me && me.role === "admin");
+  const box = $("tiles");
+  box.replaceChildren();
+  const onCount = lamps.filter((l) => l.on).length;
+  const anyOn = onCount > 0;
+  box.append(
+    tile("all", null, "wide" + (anyOn ? " on" : ""), "Alle Lampen",
+         anyOn ? onCount + " von " + lamps.length + " an" : "alle aus", ICON_ALL,
+         "linear-gradient(135deg,#ffb84d,#ff5e8a)", () => go("#/alle"),
+         { on: anyOn, fn: () => setAll(!anyOn) }),
+    tile("all-off", null, "", "Alle aus", "alles ausschalten", ICON_OFF, "transparent", allOff, null));
+  for (const l of lamps) {
+    box.append(tile("lamp", l.id, l.on ? "on" : "", l.name, lampText(l), ICON_BULB, lampColor(l),
+                    () => go("#/lampe/" + encodeURIComponent(l.id)),
+                    { on: l.on, fn: () => sendNow(l.id, { on: !l.on }) }));
+  }
+}
+
+async function loadLamps() {
+  const j = await api("/api/lamps");
+  hub = j.hub;
+  lamps = j.lamps;
+}
+
+function mergeLamp(l) {
+  const i = lamps.findIndex((x) => x.id === l.id);
+  if (i >= 0) lamps[i] = l; else lamps.push(l);
+}
+
+async function sendNow(id, part) {
+  try {
+    mergeLamp(await post("/api/lamps/state", Object.assign({ id }, part)));
+    refreshView();
+  } catch (e) { if (e.status !== 401) toast(e.message, true); }
+}
+
+async function setAll(on) {
+  try {
+    for (const l of lamps) mergeLamp(await post("/api/lamps/state", { id: l.id, on }));
+    refreshView();
+  } catch (e) { if (e.status !== 401) toast(e.message, true); }
+}
+
+async function allOff() {
+  try {
+    const j = await post("/api/lamps/all_off");
+    hub = j.hub;
+    lamps = j.lamps;
+    refreshView();
+    toast("Alle Lampen aus");
+  } catch (e) { if (e.status !== 401) toast(e.message, true); }
+}
+
+/* ---------------------------------------------------------------- colour wheel */
+
+function hsv2rgb(h, s, v) {
+  const f = (n) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return [Math.round(f(5) * 255), Math.round(f(3) * 255), Math.round(f(1) * 255)];
+}
+function rgb2hs(r, g, b) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) {
+    if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
+    h *= 60; if (h < 0) h += 360;
+  }
+  return [h, mx ? d / mx : 0];
+}
+
+const wheel = {
+  canvas: $("wheel"), base: null, size: 0, h: 0, s: 0, show: false,
+  draw() {
+    const c = this.canvas, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const size = Math.round(c.clientWidth * dpr);
+    if (!size) return;
+    if (size !== this.size) {
+      this.size = size;
+      c.width = c.height = size;
+      const img = new ImageData(size, size), R = size / 2;
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const dx = x + 0.5 - R, dy = y + 0.5 - R, d = Math.hypot(dx, dy);
+          const i = (y * size + x) * 4;
+          if (d > R) continue;
+          const [r, g, b] = hsv2rgb((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, Math.min(1, d / (R - 1)), 1);
+          img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b;
+          img.data[i + 3] = d > R - 1.5 ? Math.max(0, (R - d) / 1.5) * 255 : 255;
+        }
+      }
+      this.base = document.createElement("canvas");
+      this.base.width = this.base.height = size;
+      this.base.getContext("2d").putImageData(img, 0, 0);
+    }
+    const ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, size, size);
+    ctx.drawImage(this.base, 0, 0);
+    if (!this.show) return;
+    const R = size / 2, a = this.h * Math.PI / 180, rr = this.s * (R - 1);
+    const x = R + Math.cos(a) * rr, y = R + Math.sin(a) * rr, m = size * 0.045;
+    const [r, g, b] = hsv2rgb(this.h, this.s, 1);
+    ctx.beginPath(); ctx.arc(x, y, m + 3 * dpr, 0, Math.PI * 2); ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, m, 0, Math.PI * 2); ctx.fillStyle = "rgb(" + r + "," + g + "," + b + ")"; ctx.fill();
+    ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#fff"; ctx.stroke();
+  },
+  setRGB(r, g, b) {
+    this.show = r + g + b > 0;
+    [this.h, this.s] = rgb2hs(r, g, b);
+    this.draw();
+  },
+  pick(e) {
+    const rect = this.canvas.getBoundingClientRect();
+    const R = rect.width / 2, dx = e.clientX - rect.left - R, dy = e.clientY - rect.top - R;
+    this.h = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+    this.s = Math.min(1, Math.hypot(dx, dy) / R);
+    this.show = true;
+    this.draw();
+    const [r, g, b] = hsv2rgb(this.h, this.s, 1);
+    change({ r, g, b, on: true });
+  },
+};
+let dragging = false;
+$("wheel_wrap").addEventListener("pointerdown", (e) => {
+  dragging = true;
+  $("wheel_wrap").setPointerCapture(e.pointerId);
+  wheel.pick(e);
+});
+$("wheel_wrap").addEventListener("pointermove", (e) => { if (dragging) wheel.pick(e); });
+const endDrag = () => { dragging = false; };
+$("wheel_wrap").addEventListener("pointerup", endDrag);
+$("wheel_wrap").addEventListener("pointercancel", endDrag);
+window.addEventListener("resize", () => { wheel.size = 0; if (!$("wheel").closest("section").hidden) wheel.draw(); });
+
+const PRESETS = [
+  { key: "warm", name: "Warmweiß", c: "#ffe6b8", v: { r: 0, g: 0, b: 0, w: 255 } },
+  { key: "cozy", name: "Gemütlich", c: "#ffb050", v: { r: 255, g: 90, b: 0, w: 60 } },
+  { key: "red", name: "Rot", c: "#ff3b3b", v: { r: 255, g: 0, b: 0, w: 0 } },
+  { key: "green", name: "Grün", c: "#3ddc6a", v: { r: 0, g: 255, b: 40, w: 0 } },
+  { key: "blue", name: "Blau", c: "#3b7bff", v: { r: 0, g: 60, b: 255, w: 0 } },
+  { key: "purple", name: "Lila", c: "#b45cff", v: { r: 170, g: 0, b: 255, w: 0 } },
+];
+for (const p of PRESETS) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "chip";
+  b.dataset.preset = p.key;
+  const i = document.createElement("i");
+  i.style.background = p.c;
+  b.append(i, p.name);
+  b.onclick = () => { change(Object.assign({ on: true }, p.v)); applyLocal(Object.assign({ on: true }, p.v)); };
+  $("chips").append(b);
+}
+const offChip = document.createElement("button");
+offChip.type = "button";
+offChip.className = "chip";
+offChip.dataset.preset = "off";
+offChip.textContent = "Nur Weiß";
+offChip.onclick = () => { change({ r: 0, g: 0, b: 0 }); applyLocal({ r: 0, g: 0, b: 0 }); };
+$("chips").append(offChip);
+
+/* ---------------------------------------------------------------- detail */
+
+// Send at most every 150 ms; the last value always arrives.
+let pending = {};
+let sendTimer = null;
+let sending = false;
+let lastInput = 0;
+
+function change(part) {
+  Object.assign(pending, part);
+  lastInput = Date.now();
+  if (!sendTimer) sendTimer = setTimeout(flush, 150);
+}
+
+async function flush() {
+  sendTimer = null;
+  if (sending) { sendTimer = setTimeout(flush, 50); return; }
+  const body = pending;
+  pending = {};
+  if (Object.keys(body).length === 0) return;
+  sending = true;
+  const ids = target === "all" ? lamps.map((l) => l.id) : [target];
+  try {
+    for (const id of ids) mergeLamp(await post("/api/lamps/state", Object.assign({ id }, body)));
+    renderDetail(true); // also the power switch: e.g. the wheel switches the lamp on
+  } catch (e) {
+    if (e.status !== 401) toast(e.message, true);
+  } finally {
+    sending = false;
+  }
+}
+
+function detailLamp() {
+  if (target === "all") return lamps[0] || null;
+  return lamps.find((l) => l.id === target) || null;
+}
+
+// Show values right away while the request is under way.
+function applyLocal(part) {
+  const l = detailLamp();
+  if (!l) return;
+  Object.assign(l, part);
+  renderDetail(true);
+}
+
+function renderDetailStatus() {
+  const all = target === "all";
+  const list = all ? lamps : lamps.filter((l) => l.id === target);
+  const ma = list.reduce((s, l) => s + (l.current_ma || 0), 0);
+  const limited = list.some((l) => l.limited);
+  const st = $("d_stat");
+  st.textContent = "Geschätzter Strom: " + amps(ma);
+  if (limited) {
+    const b = document.createElement("span");
+    b.className = "badge";
+    b.textContent = "Strombegrenzung aktiv";
+    st.append(b);
+  }
+}
+
+function renderDetail(keepInputs) {
+  const l = detailLamp();
+  if (!l) { go("#/"); return; }
+  const all = target === "all";
+  $("detail").dataset.lampId = all ? "all" : l.id;
+  const anyOn = all ? lamps.some((x) => x.on) : l.on;
+  $("d_title").textContent = all ? "Alle Lampen" : l.name;
+  $("d_sub").textContent = all ? lamps.length + (lamps.length === 1 ? " Lampe" : " Lampen") : lampText(l);
+  $("d_power").className = "switch" + (anyOn ? " on" : "");
+  $("d_power").setAttribute("aria-checked", anyOn ? "true" : "false");
+  const busy = keepInputs || Date.now() - lastInput < 800;
+  if (!busy || document.activeElement !== $("bri")) $("bri").value = l.brightness;
+  if (!busy || document.activeElement !== $("wht")) $("wht").value = l.w;
+  $("bri_v").textContent = pct(+$("bri").value);
+  $("wht_v").textContent = pct(+$("wht").value);
+  if (!dragging && (!busy || keepInputs)) wheel.setRGB(l.r, l.g, l.b);
+  renderDetailStatus();
+}
+
+$("d_power").onclick = () => {
+  const l = detailLamp();
+  if (!l) return;
+  const on = target === "all" ? !lamps.some((x) => x.on) : !l.on;
+  if (target === "all") { for (const x of lamps) x.on = on; } else { l.on = on; }
+  change({ on });
+  renderDetail(true);
+};
+$("bri").oninput = (e) => { $("bri_v").textContent = pct(+e.target.value); change({ brightness: +e.target.value, on: true }); };
+$("wht").oninput = (e) => { $("wht_v").textContent = pct(+e.target.value); change({ w: +e.target.value, on: true }); };
+
+/* ---------------------------------------------------------------- admin */
+
+async function loadInfo() {
+  try {
+    const i = await api("/api/info");
+    const up = i.uptime_s;
+    const rows = [
+      ["Name", i.name],
+      ["Adresse", "https://" + i.host],
+      ["IP", i.ip || "–"],
+      ["Signal", i.rssi === null ? "–" : i.rssi + " dBm"],
+      ["Version", i.version],
+      ["Laufzeit", Math.floor(up / 86400) + " d " + Math.floor((up % 86400) / 3600) + " h " + Math.floor((up % 3600) / 60) + " min"],
+      ["Uhrzeit", i.time_valid ? "synchron" : "noch nicht synchron"],
+      ["Firmware-Slot", i.partition],
+      ["Lampen-ID", i.id],
+    ];
+    const t = $("info");
+    t.replaceChildren();
+    for (const [k, v] of rows) {
+      const tr = t.insertRow();
+      tr.insertCell().textContent = k;
+      tr.insertCell().textContent = v;
+    }
+    $("name_host").textContent = "https://" + i.host;
+    if (document.activeElement !== $("name_in")) $("name_in").value = i.name;
+  } catch (e) { /* keep the old values */ }
+}
+
+function renderAdmin() {
+  const set = !!(me && me.user_password);
+  $("user_pill").textContent = set ? "gesetzt" : "nicht gesetzt";
+  $("user_pill").className = "pill" + (set ? " set" : "");
+  $("upw_clear").hidden = !set;
+  $("upw_set").textContent = set ? "Benutzer-Passwort ändern" : "Benutzer-Passwort setzen";
+  loadInfo();
+}
+
+$("name_form").onsubmit = async (e) => {
+  e.preventDefault();
+  const name = $("name_in").value.trim();
+  const len = utf8len(name);
+  if (len < 1 || len > 32) return setMsg("name_msg", "1 bis 32 Zeichen (Byte).", "err");
+  if (!confirm("Name speichern? Die Lampe startet neu und bekommt ein neues Zertifikat (Browser-Warnung einmal bestätigen).")) return;
+  try {
+    const j = await post("/api/name", { name });
+    setMsg("name_msg", j.message + " – neue Adresse https://" + j.host + " (in 20 s)", "ok");
+    setTimeout(() => { location.href = "https://" + j.host + "/"; }, 20000);
+  } catch (err) { setMsg("name_msg", err.message, "err"); }
+};
+
+$("admin_pw_form").onsubmit = async (e) => {
+  e.preventDefault();
+  const a = $("apw1").value, b = $("apw2").value;
+  if (!checkPw(a, b, "apw_msg")) return;
+  setMsg("apw_msg", "Wird gespeichert …");
+  try {
+    const j = await post("/api/passwords", { role: "admin", password: a });
+    $("apw1").value = ""; $("apw2").value = "";
+    setMsg("apw_msg", j.message, "ok");
+  } catch (err) { setMsg("apw_msg", err.message, "err"); }
+};
+
+$("user_pw_form").onsubmit = async (e) => {
+  e.preventDefault();
+  const a = $("upw1").value, b = $("upw2").value;
+  if (!checkPw(a, b, "upw_msg")) return;
+  setMsg("upw_msg", "Wird gespeichert …");
+  try {
+    const j = await post("/api/passwords", { role: "user", password: a });
+    $("upw1").value = ""; $("upw2").value = "";
+    me.user_password = true;
+    renderAdmin();
+    setMsg("upw_msg", j.message, "ok");
+  } catch (err) { setMsg("upw_msg", err.message, "err"); }
+};
+
+$("upw_clear").onclick = async () => {
+  if (!confirm("Benutzer-Passwort entfernen? Angemeldete Benutzer werden abgemeldet.")) return;
+  try {
+    const j = await post("/api/passwords", { role: "user", clear: true });
+    me.user_password = false;
+    renderAdmin();
+    setMsg("upw_msg", j.message, "ok");
+  } catch (err) { setMsg("upw_msg", err.message, "err"); }
+};
+
+$("matrix_btn").onclick = async () => {
+  try {
+    const j = await post("/api/matrix/test");
+    setMsg("matrix_msg", j.message, "ok");
+    $("matrix_btn").disabled = true;
+    setTimeout(() => { $("matrix_btn").disabled = false; setMsg("matrix_msg", ""); }, 10000);
+  } catch (err) { setMsg("matrix_msg", err.message, "err"); }
+};
+
+$("ota_file").onchange = () => { $("ota_btn").disabled = !$("ota_file").files.length; };
+$("ota_btn").onclick = () => {
+  const f = $("ota_file").files[0];
+  if (!f) return;
+  const x = new XMLHttpRequest();
+  x.open("POST", "/api/ota");
+  x.setRequestHeader("X-BalkonLampe", "1");
+  x.setRequestHeader("Content-Type", "application/octet-stream");
+  $("ota_prog").hidden = false;
+  $("ota_prog").value = 0;
+  $("ota_btn").disabled = true;
+  setMsg("ota_msg", "Wird hochgeladen … Lampe nicht vom Strom trennen.", "muted");
+  x.upload.onprogress = (e) => { if (e.lengthComputable) $("ota_prog").value = (e.loaded * 100) / e.total; };
+  x.onload = () => {
+    let j = {};
+    try { j = JSON.parse(x.responseText); } catch (e) { /* not JSON */ }
+    if (x.status === 200) {
+      setMsg("ota_msg", (j.message || "Update installiert") + " – Seite lädt in 20 s neu.", "ok");
+      setTimeout(() => location.reload(), 20000);
+    } else if (x.status === 401) {
+      showLogin(null);
+    } else {
+      setMsg("ota_msg", "Fehler: " + (j.error || "Unerwartete Antwort der Lampe (" + x.status + ")"), "err");
+      $("ota_btn").disabled = false;
+    }
+  };
+  x.onerror = () => {
+    setMsg("ota_msg", "Verbindung abgebrochen. Meist war die Datei falsch (nur BalkonLampe.bin) – sonst WLAN prüfen.", "err");
+    $("ota_btn").disabled = false;
+  };
+  x.send(f);
+};
+
+$("wifi_reset").onclick = async () => {
+  if (!confirm("WLAN wirklich zurücksetzen? Die Lampe startet neu und muss über ihren Hotspot neu eingerichtet werden.")) return;
+  try { const j = await post("/api/wifi/reset"); alert(j.message); } catch (e) { alert("Fehler: " + e.message); }
+};
+
+$("acc_reset").onclick = async () => {
+  if (!confirm("Alle Passwörter, den Namen, das Zertifikat und das gespeicherte Licht löschen? Das WLAN bleibt. Danach in den ersten 30 Minuten ein neues Admin-Passwort festlegen.")) return;
+  try {
+    const j = await post("/api/reset");
+    alert(j.message + "\nDie Adresse ist danach wieder der Standardname (BalkonLampe-XXXX).");
+    showLogin(null);
+  } catch (e) { alert("Fehler: " + e.message); }
+};
+
+/* ---------------------------------------------------------------- routing and polling */
+
+function go(hash) {
+  if (location.hash === hash) route(); else location.hash = hash;
+}
+
+let pollTimer = null;
+function stopPolling() { clearInterval(pollTimer); pollTimer = null; }
+function startPolling() {
+  stopPolling();
+  pollTimer = setInterval(async () => {
+    if (document.hidden || !me || Date.now() - lastInput < 1500 || sending || dragging) return;
+    try { await loadLamps(); refreshView(); } catch (e) { /* next round */ }
+  }, 5000);
+}
+
+function refreshView() {
+  const h = location.hash;
+  if (h.startsWith("#/lampe/") || h === "#/alle") renderDetail(false);
+  else if (h !== "#/admin") renderHome();
+}
+
+async function route() {
+  if (!me) return start();
+  const h = location.hash || "#/";
+  try {
+    if (!lamps.length || h === "#/") await loadLamps();
+  } catch (e) {
+    if (e.status !== 401) toast(e.message, true);
+    return;
+  }
+  startPolling();
+  if (h === "#/admin" && me.role === "admin") {
+    showView("admin");
+    renderAdmin();
+  } else if (h === "#/alle" || h.startsWith("#/lampe/")) {
+    target = h === "#/alle" ? "all" : decodeURIComponent(h.slice(8));
+    showView("detail");
+    wheel.size = 0;
+    renderDetail(false);
+  } else {
+    showView("home");
+    renderHome();
+  }
+}
+
+$("to_admin").onclick = () => go("#/admin");
+window.addEventListener("hashchange", route);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && me) route(); });
+
+async function start() {
+  showView("loading");
+  try {
+    me = await api("/api/me", { quiet401: true });
+    route();
+  } catch (e) {
+    if (e.status === 401) showLogin(e.data.setup);
+    else {
+      showView("login");
+      $("login_form").hidden = true;
+      $("login_blocked").hidden = false;
+      $("blocked_title").textContent = "Lampe nicht erreichbar";
+      $("blocked_text").textContent = e.message;
+    }
+  }
+}
+start();
+</script>
+</body>
+</html>

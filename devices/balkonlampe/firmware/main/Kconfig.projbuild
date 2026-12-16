@@ -1,0 +1,104 @@
+menu "BalkonLampe"
+
+    config BALKON_STATUS_LED_GPIO
+        int "Status LED GPIO (active low)"
+        range 0 48
+        default 21
+        help
+            Board LED for the status (XIAO ESP32-S3 user LED = GPIO21, active low).
+
+    config BALKON_LED_GPIO
+        int "LED data GPIO"
+        range 0 48
+        default 1
+        help
+            GPIO driving DIN of the LED matrix (XIAO ESP32-S3 D0 = GPIO1).
+
+    config BALKON_LED_COUNT
+        int "Number of LEDs"
+        range 1 1024
+        default 256
+
+    choice BALKON_LED_ORDER
+        prompt "LED color order"
+        default BALKON_LED_ORDER_GRBW
+
+        config BALKON_LED_ORDER_GRBW
+            bool "GRBW (usual for SK6812 RGBW)"
+        config BALKON_LED_ORDER_RGBW
+            bool "RGBW"
+    endchoice
+
+    config BALKON_CURRENT_LIMIT_MA
+        int "Current limit (mA)"
+        range 500 100000
+        default 10000
+        help
+            Estimated LED current is kept below this value by scaling all channels down.
+
+    config BALKON_MA_PER_CHANNEL
+        int "Current per LED channel at full level (mA)"
+        range 1 100
+        default 20
+
+    config BALKON_SETUP_TIMEOUT_MIN
+        int "Setup hotspot timeout (minutes)"
+        range 1 120
+        default 15
+        help
+            Without saved WLAN the open setup hotspot is switched off after this time until the next restart.
+
+    config BALKON_RESET_POWER_CYCLES
+        int "Quick power cycles for a factory reset"
+        range 2 10
+        default 3
+        help
+            Erases the whole NVS: WLAN, passwords, sessions, name and TLS certificate.
+
+    config BALKON_RESET_STABLE_S
+        int "Seconds of uptime after which a power cycle no longer counts"
+        range 3 60
+        default 10
+
+    config BALKON_PBKDF2_ITERATIONS
+        int "PBKDF2-HMAC-SHA256 iterations for new password hashes"
+        range 1000 1000000
+        default 16000
+        help
+            A login checks the admin and the user password, both at the same time on the two cores.
+            Measured on the XIAO ESP32-S3 at 240 MHz: the bare test app (test_apps/lamp_crypto) needs
+            about 0.56 s for 2 x 10000 iterations, the running firmware (WLAN, TLS) 1.7-1.9 s for 2 x 24000.
+            16000 keep the PBKDF2 part of a login at about 1.2 s (target: login at most 1.5 s).
+            Existing hashes keep the iteration count they were created with.
+
+    config BALKON_ADMIN_WINDOW_MIN
+        int "Window for setting the first admin password (minutes after start)"
+        range 1 240
+        default 30
+        help
+            Without an admin password the first HTTPS visitor may set it, but only this long after the start.
+            Afterwards: unplug the lamp briefly.
+
+    config BALKON_MATRIX_WIDTH
+        int "Matrix columns"
+        range 2 128
+        default 32
+
+    config BALKON_MATRIX_HEIGHT
+        int "Matrix rows"
+        range 1 128
+        default 8
+
+    config BALKON_MATRIX_VERTICAL
+        bool "Matrix wired in columns (vertical)"
+        default y
+        help
+            y: the data line runs through columns of BALKON_MATRIX_HEIGHT LEDs.
+            n: it runs through rows of BALKON_MATRIX_WIDTH LEDs.
+            Check with the admin page "Matrix-Test": left half red, right half blue.
+
+    config BALKON_MATRIX_SERPENTINE
+        bool "Every second column/row runs backwards (serpentine)"
+        default y
+
+endmenu

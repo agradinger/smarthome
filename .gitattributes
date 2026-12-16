@@ -1,0 +1,10 @@
+* text=auto
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.sh text eol=lf
+*.stl binary
+*.step binary
+*.dxf text
+*.png binary
+*.ico binary
+*.bin binary

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BalkonLampe einrichten</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #f4f4f4; color: #222; }
+  main { max-width: 420px; margin: 0 auto; }
+  h1 { font-size: 1.4em; }
+  .card { background: #fff; border-radius: 10px; padding: 14px; margin-bottom: 14px; box-shadow: 0 1px 3px #0002; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li button { width: 100%; text-align: left; padding: 12px 8px; border: 0; border-bottom: 1px solid #eee;
+              background: none; font-size: 1em; display: flex; justify-content: space-between;
+              align-items: center; gap: 10px; color: inherit; }
+  .name { min-width: 0; overflow-wrap: anywhere; }
+  .sig { flex: none; font-size: .8em; letter-spacing: 1px; color: #666; white-space: nowrap; }
+  .sig .on { color: #555; }
+  .sig .off { color: #ccc; }
+  li button.sel { background: #e6f0ff; }
+  label { display: block; margin: 10px 0 4px; }
+  input { width: 100%; box-sizing: border-box; padding: 10px; font-size: 1em; border: 1px solid #bbb; border-radius: 6px; }
+  .btn { margin-top: 12px; width: 100%; padding: 12px; font-size: 1em; border: 0; border-radius: 6px;
+         background: #1d4e89; color: #fff; }
+  .btn.sec { background: #ddd; color: #222; }
+  .btn:disabled { opacity: .5; }
+  .msg { margin-top: 10px; }
+  .err { color: #b00020; }
+  .ok { color: #11692b; }
+  .muted { color: #666; font-size: .9em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>BalkonLampe einrichten</h1>
+
+  <div class="card" id="form">
+    <div class="muted">WLAN auswählen</div>
+    <ul id="list"><li class="muted">Suche läuft …</li></ul>
+    <button class="btn sec" id="rescan" type="button">Neu suchen</button>
+
+    <label for="ssid">WLAN-Name (bei versteckten Netzen hier eintippen)</label>
+    <input id="ssid" maxlength="32" autocomplete="off" autocapitalize="none">
+    <label for="pw">Passwort (leer bei offenem Netz)</label>
+    <input id="pw" type="password" maxlength="63" autocomplete="off">
+    <button class="btn" id="connect" type="button">Verbinden</button>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card" id="done" hidden>
+    <p class="ok"><b>Verbunden und gespeichert.</b></p>
+    <p>Die Lampe startet in 15 Sekunden neu und ist dann im Heim-WLAN erreichbar unter<br>
+      <b id="host"></b><br>
+      oder <b id="ip"></b></p>
+    <p><b>Wichtig:</b> Die Adresse beginnt mit <b>https://</b>. Der Browser warnt beim ersten Mal vor dem
+      Zertifikat („Nicht sicher“ / „Verbindung ist nicht privat“). Das ist hier normal: Die Lampe hat sich ihr
+      Zertifikat selbst ausgestellt. Auf „Erweitert“ und „Weiter zu …“ tippen.</p>
+    <p>Danach in den ersten 30 Minuten das <b>Admin-Passwort</b> festlegen.</p>
+    <p class="muted">Handy wieder mit dem Heim-WLAN verbinden und eine der Adressen öffnen.</p>
+  </div>
+
+  <p class="muted">Der Hotspot ist offen und nur während der Einrichtung aktiv (höchstens 15 Minuten).</p>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const H = { "X-BalkonLampe": "1" };
+
+// fetch + JSON with German errors (no "Failed to fetch")
+async function lampFetch(path, opts) {
+  let r;
+  try {
+    r = await fetch(path, Object.assign({ cache: "no-store" }, opts));
+  } catch (e) {
+    throw new Error("Lampe nicht erreichbar. Mit dem Hotspot verbunden?");
+  }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Unerwartete Antwort der Lampe (" + r.status + ")");
+  return j;
+}
+let polling = null;
+let pollFailures = 0;
+
+function show(text, cls) {
+  const m = $("msg");
+  m.textContent = text;
+  m.className = "msg " + (cls || "");
+}
+
+// Signal strength as four bars, the missing part in light grey
+function bars(rssi) {
+  const level = rssi >= -55 ? 4 : rssi >= -67 ? 3 : rssi >= -78 ? 2 : 1;
+  const frag = document.createDocumentFragment();
+  [..."▂▄▆█"].forEach((c, i) => {
+    const s = document.createElement("span");
+    s.className = i < level ? "on" : "off";
+    s.textContent = c;
+    frag.append(s);
+  });
+  return frag;
+}
+
+async function scan() {
+  const list = $("list");
+  list.replaceChildren();
+  const wait = document.createElement("li");
+  wait.className = "muted";
+  wait.textContent = "Suche läuft …";
+  list.append(wait);
+  $("rescan").disabled = true;
+  try {
+    const j = await lampFetch("/api/wifi/scan");
+    // one entry per name, strongest signal first
+    const best = new Map();
+    for (const n of j.networks) {
+      if (!n.ssid) continue; // hidden network: use the name field below
+      const old = best.get(n.ssid);
+      if (!old || n.rssi > old.rssi) best.set(n.ssid, n);
+    }
+    const nets = [...best.values()].sort((a, b) => b.rssi - a.rssi);
+    list.replaceChildren();
+    if (nets.length === 0) {
+      wait.textContent = "Kein WLAN gefunden. „Neu suchen“ tippen oder den Namen unten eintippen.";
+      list.append(wait);
+    }
+    for (const n of nets) {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.type = "button";
+      const name = document.createElement("span");
+      name.className = "name";
+      name.textContent = n.ssid; // never innerHTML: SSIDs are untrusted
+      const info = document.createElement("span");
+      info.className = "sig";
+      info.append(n.secure ? "\u{1F512} " : "", bars(n.rssi));
+      b.append(name, info);
+      b.onclick = () => {
+        for (const x of list.querySelectorAll("button")) x.classList.remove("sel");
+        b.classList.add("sel");
+        $("ssid").value = n.ssid;
+        $("pw").value = "";
+        if (n.secure) $("pw").focus();
+      };
+      li.append(b);
+      list.append(li);
+    }
+  } catch (e) {
+    wait.textContent = e.message + ". „Neu suchen“ tippen.";
+  } finally {
+    $("rescan").disabled = false;
+  }
+}
+
+async function connect() {
+  const ssid = $("ssid").value;
+  const password = $("pw").value;
+  const len = new TextEncoder().encode(ssid).length;
+  const plen = new TextEncoder().encode(password).length;
+  if (len < 1 || len > 32) return show("WLAN-Name: 1 bis 32 Zeichen.", "err");
+  if (plen !== 0 && (plen < 8 || plen > 63)) return show("Passwort: leer oder 8 bis 63 Zeichen.", "err");
+  $("connect").disabled = true;
+  show("Verbinde … (bis zu 20 Sekunden)");
+  try {
+    await lampFetch("/api/wifi/connect", {
+      method: "POST",
+      headers: Object.assign({ "Content-Type": "application/json" }, H),
+      body: JSON.stringify({ ssid, password }),
+    });
+    $("pw").value = "";
+    poll();
+  } catch (e) {
+    show("Fehler: " + e.message, "err");
+    $("connect").disabled = false;
+  }
+}
+
+function poll() {
+  clearTimeout(polling);
+  polling = setTimeout(async () => {
+    try {
+      const r = await fetch("/api/wifi/status", { cache: "no-store" });
+      const j = await r.json();
+      pollFailures = 0;
+      if (j.state === "connecting") return poll();
+      if (j.state === "connected") {
+        $("host").textContent = "https://" + (j.host || "balkonlampe.local");
+        $("ip").textContent = j.ip ? "https://" + j.ip : "";
+        $("form").hidden = true;
+        $("done").hidden = false;
+        return;
+      }
+      if (j.state === "failed") {
+        show(j.message || "Verbindung fehlgeschlagen.", "err");
+      } else if (j.state === "expired") {
+        show("Einrichtungszeit abgelaufen. Lampe kurz vom Strom trennen und wieder einstecken.", "err");
+      }
+      $("connect").disabled = false;
+    } catch (e) {
+      // hotspot may switch channel while connecting or is already off: keep asking, give a hint
+      if (++pollFailures === 10) {
+        show("Hotspot nicht mehr erreichbar. Mit dem Heim-WLAN verbinden und die https-Adresse der Lampe öffnen.", "err");
+      }
+      poll();
+    }
+  }, 1000);
+}
+
+$("rescan").onclick = scan;
+$("connect").onclick = connect;
+$("pw").addEventListener("keydown", (e) => { if (e.key === "Enter") connect(); });
+scan();
+// page reloaded during a running test: continue showing its result
+fetch("/api/wifi/status", { cache: "no-store" }).then((r) => r.json()).then((j) => {
+  if (j.state === "connecting" || j.state === "connected") {
+    $("connect").disabled = true;
+    show("Verbinde …");
+    poll();
+  }
+}).catch(() => {});
+</script>
+</body>
+</html>
