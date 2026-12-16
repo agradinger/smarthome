@@ -8,7 +8,7 @@ __pycache__/
 *.pyc
 .venv/
 
-# Logs, lokale Dateien
+# Logs, local files
 *.log
 *.bak
 .vscode/
@@ -16,7 +16,7 @@ __pycache__/
 Thumbs.db
 desktop.ini
 
-# Geheimnisse
+# Secrets
 .env
 *.pem
 *.key

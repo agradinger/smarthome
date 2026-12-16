@@ -125,11 +125,11 @@ static bool guard(httpd_req_t *req, bool is_post, need_t need, auth_role_t *role
     const bool ok = token[0] != '\0' && auth_check(token, &r);
     web_wipe(token, sizeof(token));
     if (!ok) {
-        send_unauthorized(req, "Bitte anmelden");
+        send_unauthorized(req, "Please log in");
         return false;
     }
     if (need == NEED_ADMIN && r != AUTH_ROLE_ADMIN) {
-        web_send_error(req, WEB_HTTP_403, "Nur mit dem Admin-Passwort möglich");
+        web_send_error(req, WEB_HTTP_403, "Only possible with the admin password");
         return false;
     }
     if (role != NULL) {
@@ -158,7 +158,7 @@ static cJSON *read_secret_json(httpd_req_t *req)
 {
     char *buf = malloc(PW_BODY_MAX);
     if (buf == NULL) {
-        web_send_error(req, HTTPD_500, "Zu wenig Arbeitsspeicher. Bitte erneut versuchen");
+        web_send_error(req, HTTPD_500, "Not enough memory. Please try again");
         return NULL;
     }
     const int len = web_read_body(req, buf, PW_BODY_MAX);
@@ -171,7 +171,7 @@ static cJSON *read_secret_json(httpd_req_t *req)
     }
     if (!cJSON_IsObject(root)) {
         cJSON_Delete(root);
-        web_send_error(req, HTTPD_400, "Ungültige Anfrage (JSON-Objekt erwartet)");
+        web_send_error(req, HTTPD_400, "Invalid request (JSON object expected)");
         return NULL;
     }
     return root;
@@ -287,25 +287,25 @@ static esp_err_t setup_admin_post(httpd_req_t *req)
         err = send_logged_in(req, AUTH_ROLE_ADMIN, token);
         break;
     case AUTH_ERR_INVALID:
-        err = web_send_error(req, HTTPD_400, "Passwort: mindestens 1, höchstens 128 Zeichen (Byte)");
+        err = web_send_error(req, HTTPD_400, "Password: at least 1, at most 128 characters (bytes)");
         break;
     case AUTH_ERR_EXISTS:
-        err = web_send_error(req, WEB_HTTP_409, "Das Admin-Passwort ist schon gesetzt. Bitte anmelden");
+        err = web_send_error(req, WEB_HTTP_409, "The admin password is already set. Please log in");
         break;
     case AUTH_ERR_EXPIRED: {
         const auth_setup_t st = auth_setup_state();
         cJSON *e = cJSON_CreateObject();
         if (e != NULL) {
             cJSON_AddStringToObject(e, "error", st == AUTH_SETUP_DAMAGED
-                                                    ? "Daten beschädigt – Werksreset nötig (3× Strom)"
-                                                    : "Zeitfenster abgelaufen – Lampe kurz aus- und einstecken");
+                                                    ? "Data damaged – factory reset needed (power cycle 3×)"
+                                                    : "Time window expired – unplug the light briefly and plug it back in");
             cJSON_AddStringToObject(e, "setup", setup_name(st));
         }
         err = web_send_json(req, WEB_HTTP_403, e);
         break;
     }
     default:
-        err = web_send_error(req, HTTPD_500, "Speichern fehlgeschlagen. Bitte erneut versuchen");
+        err = web_send_error(req, HTTPD_500, "Saving failed. Please try again");
         break;
     }
     web_wipe(token, sizeof(token));
@@ -335,17 +335,17 @@ static esp_err_t login_post(httpd_req_t *req)
         err = send_logged_in(req, role, token);
         break;
     case AUTH_ERR_INVALID:
-        err = web_send_error(req, HTTPD_400, "Passwort: mindestens 1, höchstens 128 Zeichen (Byte)");
+        err = web_send_error(req, HTTPD_400, "Password: at least 1, at most 128 characters (bytes)");
         break;
     case AUTH_ERR_WRONG:
-        err = web_send_error(req, WEB_HTTP_401, "Falsches Passwort");
+        err = web_send_error(req, WEB_HTTP_401, "Wrong password");
         break;
     case AUTH_ERR_NO_ADMIN:
-        err = send_unauthorized(req, "Noch kein Admin-Passwort festgelegt");
+        err = send_unauthorized(req, "No admin password set yet");
         break;
     case AUTH_ERR_LOCKED: {
         snprintf(retry, sizeof(retry), "%" PRIu32, retry_s);
-        snprintf(msg, sizeof(msg), "Zu viele Fehlversuche. Bitte in %" PRIu32 " s erneut versuchen", retry_s);
+        snprintf(msg, sizeof(msg), "Too many failed attempts. Please try again in %" PRIu32 " s", retry_s);
         httpd_resp_set_hdr(req, "Retry-After", retry);
         cJSON *e = cJSON_CreateObject();
         if (e != NULL) {
@@ -356,7 +356,7 @@ static esp_err_t login_post(httpd_req_t *req)
         break;
     }
     default:
-        err = web_send_error(req, HTTPD_500, "Anmelden fehlgeschlagen. Bitte erneut versuchen");
+        err = web_send_error(req, HTTPD_500, "Login failed. Please try again");
         break;
     }
     web_wipe(token, sizeof(token));
@@ -375,7 +375,7 @@ static esp_err_t logout_post(httpd_req_t *req)
     }
     web_wipe(token, sizeof(token));
     clear_session_cookie(req);
-    return web_send_ok(req, HTTPD_200, "Abgemeldet");
+    return web_send_ok(req, HTTPD_200, "Logged out");
 }
 
 /* {role:"admin"|"user", password} sets a password, {role:"user", clear:true} removes the user password. */
@@ -397,14 +397,14 @@ static esp_err_t passwords_post(httpd_req_t *req)
     if (is_user && cJSON_IsTrue(clear) && pw == NULL) {
         delete_secret_json(root);
         if (auth_clear_user() != AUTH_OK) {
-            return web_send_error(req, HTTPD_500, "Speichern fehlgeschlagen. Bitte erneut versuchen");
+            return web_send_error(req, HTTPD_500, "Saving failed. Please try again");
         }
-        return web_send_ok(req, HTTPD_200, "Benutzer-Passwort entfernt");
+        return web_send_ok(req, HTTPD_200, "User password removed");
     }
     if ((!is_admin && !is_user) || (clear != NULL && !cJSON_IsFalse(clear))) {
         delete_secret_json(root);
         return web_send_error(req, HTTPD_400,
-                              "Ungültige Anfrage (role: \"admin\" oder \"user\", dazu password oder clear)");
+                              "Invalid request (role: \"admin\" or \"user\", plus password or clear)");
     }
     char token[AUTH_TOKEN_STR_SIZE];
     const auth_result_t res = auth_set_password(is_admin ? AUTH_ROLE_ADMIN : AUTH_ROLE_USER, pw, token);
@@ -418,20 +418,20 @@ static esp_err_t passwords_post(httpd_req_t *req)
             set_session_cookie(req, token, cookie, sizeof(cookie)); /* old admin sessions are gone */
         }
         err = web_send_ok(req, HTTPD_200,
-                          is_admin ? "Admin-Passwort geändert. Andere Geräte müssen sich neu anmelden"
-                                   : "Benutzer-Passwort gesetzt. Angemeldete Benutzer müssen sich neu anmelden");
+                          is_admin ? "Admin password changed. Other devices must log in again"
+                                   : "User password set. Logged-in users must log in again");
         if (is_admin) {
             web_wipe(cookie, sizeof(cookie));
         }
         break;
     case AUTH_ERR_INVALID:
-        err = web_send_error(req, HTTPD_400, "Passwort: mindestens 1, höchstens 128 Zeichen (Byte)");
+        err = web_send_error(req, HTTPD_400, "Password: at least 1, at most 128 characters (bytes)");
         break;
     case AUTH_ERR_SAME:
-        err = web_send_error(req, HTTPD_400, "Admin- und Benutzer-Passwort müssen verschieden sein");
+        err = web_send_error(req, HTTPD_400, "Admin and user password must be different");
         break;
     default:
-        err = web_send_error(req, HTTPD_500, "Speichern fehlgeschlagen. Bitte erneut versuchen");
+        err = web_send_error(req, HTTPD_500, "Saving failed. Please try again");
         break;
     }
     web_wipe(token, sizeof(token));
@@ -461,7 +461,7 @@ static cJSON *lamp_json(const light_state_t *s)
     cJSON_AddNumberToObject(o, "b", s->b);
     cJSON_AddNumberToObject(o, "w", s->w);
     cJSON_AddNumberToObject(o, "current_ma", ma);
-    cJSON_AddNumberToObject(o, "limit_ma", CONFIG_BALKON_CURRENT_LIMIT_MA);
+    cJSON_AddNumberToObject(o, "limit_ma", CONFIG_OUTDOOR_LIGHT_CURRENT_LIMIT_MA);
     cJSON_AddBoolToObject(o, "limited", limited);
     return o;
 }
@@ -523,16 +523,16 @@ static esp_err_t lamp_state_post(httpd_req_t *req)
     cJSON *root = cJSON_ParseWithLength(buf, (size_t)len);
     if (!cJSON_IsObject(root)) {
         cJSON_Delete(root);
-        return web_send_error(req, HTTPD_400, "Ungültige Anfrage (JSON-Objekt erwartet)");
+        return web_send_error(req, HTTPD_400, "Invalid request (JSON object expected)");
     }
     const char *id = json_string(root, "id");
     if (id == NULL) {
         cJSON_Delete(root);
-        return web_send_error(req, HTTPD_400, "Ungültige Anfrage: id fehlt");
+        return web_send_error(req, HTTPD_400, "Invalid request: id missing");
     }
     if (!hub_is_self(id)) {
         cJSON_Delete(root);
-        return web_send_error(req, "404 Not Found", "Lampe nicht gefunden");
+        return web_send_error(req, "404 Not Found", "Light not found");
     }
 
     light_change_t change = { 0 };
@@ -553,11 +553,11 @@ static esp_err_t lamp_state_post(httpd_req_t *req)
     valid = valid && read_channel(root, "w", &change.has_w, &change.value.w);
     cJSON_Delete(root);
     if (!valid) {
-        return web_send_error(req, HTTPD_400, "Ungültiger Wert (on: true/false, alle anderen: ganze Zahl 0-255)");
+        return web_send_error(req, HTTPD_400, "Invalid value (on: true/false, all others: integer 0-255)");
     }
     light_state_t now;
     if (light_update(&change, &now) != ESP_OK) {
-        return web_send_error(req, HTTPD_500, "Licht konnte nicht gesetzt werden. Bitte erneut versuchen");
+        return web_send_error(req, HTTPD_500, "Could not set the light. Please try again");
     }
     return web_send_json(req, HTTPD_200, lamp_json(&now));
 }
@@ -571,7 +571,7 @@ static esp_err_t lamps_all_off_post(httpd_req_t *req)
     change.has_on = true;
     change.value.on = false;
     if (light_update(&change, NULL) != ESP_OK) {
-        return web_send_error(req, HTTPD_500, "Licht konnte nicht gesetzt werden. Bitte erneut versuchen");
+        return web_send_error(req, HTTPD_500, "Could not set the light. Please try again");
     }
     return send_lamps(req);
 }
@@ -587,8 +587,8 @@ static esp_err_t info_get(httpd_req_t *req)
     net_get_status(&st);
     int8_t rssi = 0;
     const bool have_rssi = net_get_rssi(&rssi);
-    char host[48];
-    snprintf(host, sizeof(host), "%s.local", hub_slug());
+    char host_local[48];
+    snprintf(host_local, sizeof(host_local), "%s.local", hub_slug());
 
     cJSON *root = cJSON_CreateObject();
     if (root != NULL) {
@@ -598,7 +598,8 @@ static esp_err_t info_get(httpd_req_t *req)
         cJSON_AddStringToObject(root, "version", app->version);
         cJSON_AddStringToObject(root, "idf", app->idf_ver);
         cJSON_AddStringToObject(root, "ip", st.ip);
-        cJSON_AddStringToObject(root, "host", host);
+        cJSON_AddStringToObject(root, "host", hub_slug());
+        cJSON_AddStringToObject(root, "host_local", host_local);
         if (have_rssi) {
             cJSON_AddNumberToObject(root, "rssi", rssi);
         } else {
@@ -627,7 +628,7 @@ static esp_err_t name_post(httpd_req_t *req)
     const char *name = cJSON_IsObject(root) ? json_string(root, "name") : NULL;
     if (!name_valid(name)) {
         cJSON_Delete(root);
-        return web_send_error(req, HTTPD_400, "Name: 1 bis 32 Zeichen (Byte), keine Steuerzeichen");
+        return web_send_error(req, HTTPD_400, "Name: 1 to 32 characters (bytes), no control characters");
     }
     const esp_err_t err = settings_set_str(SETTINGS_NS_DEV, SETTINGS_KEY_NAME, name);
     char slug[NAME_SLUG_SIZE];
@@ -635,16 +636,17 @@ static esp_err_t name_post(httpd_req_t *req)
     cJSON_Delete(root);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "saving name: %s", esp_err_to_name(err));
-        return web_send_error(req, HTTPD_500, "Speichern fehlgeschlagen. Bitte erneut versuchen");
+        return web_send_error(req, HTTPD_500, "Saving failed. Please try again");
     }
-    char host[48];
-    snprintf(host, sizeof(host), "%s.local", slug);
-    ESP_LOGI(TAG, "name changed, new host %s, restarting", host);
+    char host_local[48];
+    snprintf(host_local, sizeof(host_local), "%s.local", slug);
+    ESP_LOGI(TAG, "name changed, new host %s (mDNS %s), restarting", slug, host_local);
     cJSON *res = cJSON_CreateObject();
     if (res != NULL) {
         cJSON_AddBoolToObject(res, "ok", true);
-        cJSON_AddStringToObject(res, "message", "Name gespeichert. Die Lampe startet neu");
-        cJSON_AddStringToObject(res, "host", host);
+        cJSON_AddStringToObject(res, "message", "Name saved. The light is restarting");
+        cJSON_AddStringToObject(res, "host", slug);
+        cJSON_AddStringToObject(res, "host_local", host_local);
     }
     const esp_err_t send_err = web_send_json(req, HTTPD_200, res);
     web_restart_later(RESTART_DELAY_MS);
@@ -659,11 +661,11 @@ static const char *check_image_head(const char *buf)
     memcpy(&img, buf, sizeof(img));
     memcpy(&desc, buf + OTA_DESC_OFFSET, sizeof(desc));
     if (img.magic != ESP_IMAGE_HEADER_MAGIC || desc.magic_word != ESP_APP_DESC_MAGIC_WORD) {
-        return "Keine Firmware-Datei. Bitte BalkonLampe.bin wählen";
+        return "Not a firmware file. Please choose OutdoorLight.bin";
     }
     const esp_app_desc_t *own = esp_app_get_description();
     if (strncmp(desc.project_name, own->project_name, sizeof(desc.project_name)) != 0) {
-        return "Falsche Firmware. Bitte BalkonLampe.bin wählen";
+        return "Wrong firmware. Please choose OutdoorLight.bin";
     }
     ESP_LOGI(TAG, "OTA: %.32s %.32s", desc.project_name, desc.version);
     return NULL;
@@ -683,10 +685,10 @@ static esp_err_t ota_reject(httpd_req_t *req, const char *status, const char *me
 static esp_err_t ota_post(httpd_req_t *req)
 {
     if (!web_host_allowed(req)) {
-        return ota_reject(req, WEB_HTTP_403, "Adresse nicht erlaubt");
+        return ota_reject(req, WEB_HTTP_403, "Address not allowed");
     }
     if (!web_post_header_ok(req)) {
-        return ota_reject(req, WEB_HTTP_403, "Anfrage nicht erlaubt: Header " WEB_POST_HEADER " fehlt");
+        return ota_reject(req, WEB_HTTP_403, "Request not allowed: header " WEB_POST_HEADER " missing");
     }
     char token[AUTH_TOKEN_STR_SIZE];
     auth_role_t role = AUTH_ROLE_USER;
@@ -694,25 +696,25 @@ static esp_err_t ota_post(httpd_req_t *req)
     const bool logged_in = token[0] != '\0' && auth_check(token, &role);
     web_wipe(token, sizeof(token));
     if (!logged_in) {
-        return ota_reject(req, WEB_HTTP_401, "Bitte anmelden");
+        return ota_reject(req, WEB_HTTP_401, "Please log in");
     }
     if (role != AUTH_ROLE_ADMIN) {
-        return ota_reject(req, WEB_HTTP_403, "Nur mit dem Admin-Passwort möglich");
+        return ota_reject(req, WEB_HTTP_403, "Only possible with the admin password");
     }
     if (s_ota_done) {
-        return ota_reject(req, WEB_HTTP_409, "Update schon installiert, die Lampe startet neu");
+        return ota_reject(req, WEB_HTTP_409, "Update already installed, the light is restarting");
     }
     const esp_partition_t *part = esp_ota_get_next_update_partition(NULL);
     if (part == NULL) {
-        return ota_reject(req, HTTPD_500, "Update nicht möglich: kein Platz für die neue Firmware vorgesehen");
+        return ota_reject(req, HTTPD_500, "Update not possible: no space reserved for the new firmware");
     }
     if (req->content_len < OTA_HEAD_LEN || req->content_len > part->size) {
-        return ota_reject(req, HTTPD_400, "Datei hat die falsche Größe. Bitte BalkonLampe.bin wählen");
+        return ota_reject(req, HTTPD_400, "File has the wrong size. Please choose OutdoorLight.bin");
     }
 
     char *buf = malloc(OTA_BLOCK);
     if (buf == NULL) {
-        return ota_reject(req, HTTPD_500, "Zu wenig Arbeitsspeicher. Bitte erneut versuchen");
+        return ota_reject(req, HTTPD_500, "Not enough memory. Please try again");
     }
     esp_ota_handle_t handle = 0;
     bool begun = false;
@@ -732,7 +734,7 @@ static esp_err_t ota_post(httpd_req_t *req)
         }
         if (r <= 0) {
             fail_status = HTTPD_408;
-            fail_msg = "Übertragung abgebrochen. Bitte erneut versuchen";
+            fail_msg = "Transfer aborted. Please try again";
             break;
         }
         timeouts = 0;
@@ -751,7 +753,7 @@ static esp_err_t ota_post(httpd_req_t *req)
             err = esp_ota_begin(part, OTA_WITH_SEQUENTIAL_WRITES, &handle);
             if (err != ESP_OK) {
                 fail_status = HTTPD_500;
-                fail_msg = "Update konnte nicht gestartet werden";
+                fail_msg = "Could not start the update";
                 break;
             }
             begun = true;
@@ -760,7 +762,7 @@ static esp_err_t ota_post(httpd_req_t *req)
             err = esp_ota_write(handle, buf, have);
             if (err != ESP_OK) {
                 fail_status = HTTPD_500;
-                fail_msg = "Firmware konnte nicht gespeichert werden";
+                fail_msg = "Could not save the firmware";
                 break;
             }
             have = 0;
@@ -773,17 +775,17 @@ static esp_err_t ota_post(httpd_req_t *req)
         begun = false;
         if (err == ESP_ERR_OTA_VALIDATE_FAILED) {
             fail_status = HTTPD_400;
-            fail_msg = "Datei beschädigt (Prüfsumme falsch). Bitte neu kopieren oder bauen";
+            fail_msg = "File damaged (wrong checksum). Please copy it again or rebuild it";
         } else if (err != ESP_OK) {
             fail_status = HTTPD_500;
-            fail_msg = "Update konnte nicht abgeschlossen werden";
+            fail_msg = "Could not finish the update";
         }
     }
     if (fail_msg == NULL) {
         err = esp_ota_set_boot_partition(part);
         if (err != ESP_OK) {
             fail_status = HTTPD_500;
-            fail_msg = "Neue Firmware konnte nicht aktiviert werden";
+            fail_msg = "Could not activate the new firmware";
         }
     }
     if (fail_msg != NULL) {
@@ -799,7 +801,7 @@ static esp_err_t ota_post(httpd_req_t *req)
 
     s_ota_done = true;
     ESP_LOGI(TAG, "OTA done, restarting");
-    const esp_err_t send_err = web_send_ok(req, HTTPD_200, "Update installiert, die Lampe startet neu");
+    const esp_err_t send_err = web_send_ok(req, HTTPD_200, "Update installed, the light is restarting");
     web_restart_later(RESTART_DELAY_MS);
     return send_err;
 }
@@ -810,7 +812,7 @@ static esp_err_t wifi_reset_post(httpd_req_t *req)
         return ESP_OK;
     }
     const esp_err_t err =
-        web_send_ok(req, HTTPD_200, "WLAN gelöscht. Die Lampe startet neu und öffnet den Hotspot „BalkonLampe-XXXX“");
+        web_send_ok(req, HTTPD_200, "Wi-Fi erased. The light restarts and opens the hotspot \"Outdoor-Light-XXXX\"");
     net_wifi_reset();
     return err;
 }
@@ -822,12 +824,12 @@ static esp_err_t reset_post(httpd_req_t *req)
     }
     light_forget_saved(); /* no pending save may write the light again after the erase */
     if (settings_reset_accounts() != ESP_OK) {
-        return web_send_error(req, HTTPD_500, "Zurücksetzen fehlgeschlagen. Bitte erneut versuchen");
+        return web_send_error(req, HTTPD_500, "Reset failed. Please try again");
     }
     clear_session_cookie(req);
     const esp_err_t err = web_send_ok(req, HTTPD_200,
-                                      "Passwörter, Name, Zertifikat und gespeichertes Licht gelöscht. Die Lampe "
-                                      "startet neu, das WLAN bleibt");
+                                      "Passwords, name, certificate and saved light erased. The light "
+                                      "restarts, Wi-Fi stays");
     web_restart_later(RESTART_DELAY_MS);
     return err;
 }
@@ -840,9 +842,9 @@ static esp_err_t matrix_test_post(httpd_req_t *req)
     light_state_t red = { .on = true, .brightness = 255, .r = 255 };
     light_state_t blue = { .on = true, .brightness = 255, .b = 255 };
     if (light_show_halves(&red, &blue, MATRIX_TEST_MS) != ESP_OK) {
-        return web_send_error(req, HTTPD_500, "Matrix-Test nicht möglich");
+        return web_send_error(req, HTTPD_500, "Matrix test not possible");
     }
-    return web_send_ok(req, HTTPD_200, "10 Sekunden: links rot, rechts blau");
+    return web_send_ok(req, HTTPD_200, "10 seconds: red left, blue right");
 }
 
 /* ---------------------------------------------------------------- registration */
@@ -850,7 +852,7 @@ static esp_err_t matrix_test_post(httpd_req_t *req)
 static esp_err_t not_found(httpd_req_t *req, httpd_err_code_t error)
 {
     (void)error;
-    return web_send_error(req, "404 Not Found", "Nicht gefunden");
+    return web_send_error(req, "404 Not Found", "Not found");
 }
 
 esp_err_t web_api_register(httpd_handle_t server)

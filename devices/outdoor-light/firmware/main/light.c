@@ -25,20 +25,20 @@
 static const char *TAG = "light";
 
 static const light_power_cfg_t s_power_cfg = {
-    .current_limit_ma = CONFIG_BALKON_CURRENT_LIMIT_MA,
-    .ma_per_channel = CONFIG_BALKON_MA_PER_CHANNEL,
+    .current_limit_ma = CONFIG_OUTDOOR_LIGHT_CURRENT_LIMIT_MA,
+    .ma_per_channel = CONFIG_OUTDOOR_LIGHT_MA_PER_CHANNEL,
     .idle_ma = LED_IDLE_MA,
 };
 
 static const matrix_layout_t s_layout = {
-    .width = CONFIG_BALKON_MATRIX_WIDTH,
-    .height = CONFIG_BALKON_MATRIX_HEIGHT,
-#if CONFIG_BALKON_MATRIX_VERTICAL
+    .width = CONFIG_OUTDOOR_LIGHT_MATRIX_WIDTH,
+    .height = CONFIG_OUTDOOR_LIGHT_MATRIX_HEIGHT,
+#if CONFIG_OUTDOOR_LIGHT_MATRIX_VERTICAL
     .vertical = true,
 #else
     .vertical = false,
 #endif
-#if CONFIG_BALKON_MATRIX_SERPENTINE
+#if CONFIG_OUTDOOR_LIGHT_MATRIX_SERPENTINE
     .serpentine = true,
 #else
     .serpentine = false,
@@ -70,19 +70,19 @@ static bool s_persist_off;             /* set by light_forget_saved(): nothing i
 static esp_err_t render_halves_locked(void)
 {
     uint32_t n_left = 0;
-    for (uint32_t i = 0; i < CONFIG_BALKON_LED_COUNT; i++) {
+    for (uint32_t i = 0; i < CONFIG_OUTDOOR_LIGHT_LED_COUNT; i++) {
         n_left += matrix_half_of(&s_layout, i) == MATRIX_LEFT ? 1 : 0;
     }
     light_pixel_t left;
     light_pixel_t right;
     uint32_t est_ma = 0;
     bool limited = false;
-    light_halves_output(&s_half_left, &s_half_right, &s_power_cfg, n_left, CONFIG_BALKON_LED_COUNT - n_left, &left,
+    light_halves_output(&s_half_left, &s_half_right, &s_power_cfg, n_left, CONFIG_OUTDOOR_LIGHT_LED_COUNT - n_left, &left,
                         &right, &est_ma, &limited);
     s_est_ma = est_ma;
     s_limited = limited;
     s_shown_valid = false; /* forces a full refresh when the normal output returns */
-    for (uint32_t i = 0; i < CONFIG_BALKON_LED_COUNT; i++) {
+    for (uint32_t i = 0; i < CONFIG_OUTDOOR_LIGHT_LED_COUNT; i++) {
         const light_pixel_t *px = matrix_half_of(&s_layout, i) == MATRIX_LEFT ? &left : &right;
         ESP_RETURN_ON_ERROR(led_strip_set_pixel_rgbw(s_strip, i, px->r, px->g, px->b, px->w), TAG, "set pixel");
     }
@@ -97,14 +97,14 @@ static esp_err_t render_locked(void)
     }
     uint32_t est_ma = 0;
     bool limited = false;
-    const light_pixel_t px = light_output(&s_state, &s_power_cfg, CONFIG_BALKON_LED_COUNT, &est_ma, &limited);
+    const light_pixel_t px = light_output(&s_state, &s_power_cfg, CONFIG_OUTDOOR_LIGHT_LED_COUNT, &est_ma, &limited);
     s_est_ma = est_ma;
     s_limited = limited;
 
     if (s_shown_valid && memcmp(&px, &s_shown, sizeof(px)) == 0) {
         return ESP_OK;
     }
-    for (uint32_t i = 0; i < CONFIG_BALKON_LED_COUNT; i++) {
+    for (uint32_t i = 0; i < CONFIG_OUTDOOR_LIGHT_LED_COUNT; i++) {
         ESP_RETURN_ON_ERROR(led_strip_set_pixel_rgbw(s_strip, i, px.r, px.g, px.b, px.w), TAG, "set pixel");
     }
     ESP_RETURN_ON_ERROR(led_strip_refresh(s_strip), TAG, "refresh");
@@ -241,10 +241,10 @@ esp_err_t light_init(void)
     }
 
     const led_strip_config_t strip_cfg = {
-        .strip_gpio_num = CONFIG_BALKON_LED_GPIO,
-        .max_leds = CONFIG_BALKON_LED_COUNT,
+        .strip_gpio_num = CONFIG_OUTDOOR_LIGHT_LED_GPIO,
+        .max_leds = CONFIG_OUTDOOR_LIGHT_LED_COUNT,
         .led_model = LED_MODEL_SK6812,
-#if CONFIG_BALKON_LED_ORDER_RGBW
+#if CONFIG_OUTDOOR_LIGHT_LED_ORDER_RGBW
         .color_component_format = LED_STRIP_COLOR_COMPONENT_FMT_RGBW,
 #else
         .color_component_format = LED_STRIP_COLOR_COMPONENT_FMT_GRBW,
@@ -269,8 +269,8 @@ esp_err_t light_init(void)
     xSemaphoreTake(s_lock, portMAX_DELAY);
     err = render_locked();
     xSemaphoreGive(s_lock);
-    ESP_LOGI(TAG, "%d LEDs on GPIO %d, light %s: bri %u r %u g %u b %u w %u, %" PRIu32 " mA", CONFIG_BALKON_LED_COUNT,
-             CONFIG_BALKON_LED_GPIO, restored ? "restored" : "default", start.brightness, start.r, start.g, start.b,
+    ESP_LOGI(TAG, "%d LEDs on GPIO %d, light %s: bri %u r %u g %u b %u w %u, %" PRIu32 " mA", CONFIG_OUTDOOR_LIGHT_LED_COUNT,
+             CONFIG_OUTDOOR_LIGHT_LED_GPIO, restored ? "restored" : "default", start.brightness, start.r, start.g, start.b,
              start.w, s_est_ma);
     save_start();
     return err;
@@ -350,7 +350,7 @@ void light_get_power(uint32_t *est_ma, bool *limited)
     bool lim = false;
     if (s_lock == NULL) {
         const light_state_t def = light_default();
-        (void)light_output(&def, &s_power_cfg, CONFIG_BALKON_LED_COUNT, &ma, &lim);
+        (void)light_output(&def, &s_power_cfg, CONFIG_OUTDOOR_LIGHT_LED_COUNT, &ma, &lim);
     } else {
         xSemaphoreTake(s_lock, portMAX_DELAY);
         ma = s_est_ma;

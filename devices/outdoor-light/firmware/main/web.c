@@ -90,8 +90,8 @@ esp_err_t web_send_ok(httpd_req_t *req, const char *status, const char *message)
     return web_send_json(req, status, root);
 }
 
-/* DNS rebinding protection: the Host header must be an IP address or <slug>.local
- * (the setup hotspot 192.168.4.1 is an IP address as well). */
+/* DNS rebinding protection: the Host header must be an IP address, the bare <slug> (router DNS) or
+ * <slug>.local (the setup hotspot 192.168.4.1 is an IP address as well). <slug>.fritz.box is rejected. */
 bool web_host_allowed(httpd_req_t *req)
 {
     char host[HOST_HDR_MAX] = { 0 };
@@ -106,9 +106,9 @@ bool web_check_host(httpd_req_t *req)
     if (web_host_allowed(req)) {
         return true;
     }
-    char msg[120];
-    snprintf(msg, sizeof(msg), "Adresse nicht erlaubt. Nur https://%s.local oder die IP-Adresse der Lampe verwenden",
-             hub_slug());
+    char msg[192];
+    snprintf(msg, sizeof(msg), "Address not allowed. Use https://%s, https://%s.local or the light's IP address",
+             hub_slug(), hub_slug());
     web_send_error(req, WEB_HTTP_403, msg);
     return false;
 }
@@ -125,7 +125,7 @@ bool web_post_allowed(httpd_req_t *req)
         return false;
     }
     if (!web_post_header_ok(req)) {
-        web_send_error(req, WEB_HTTP_403, "Anfrage nicht erlaubt: Header " WEB_POST_HEADER " fehlt");
+        web_send_error(req, WEB_HTTP_403, "Request not allowed: header " WEB_POST_HEADER " missing");
         return false;
     }
     return true;
@@ -134,7 +134,7 @@ bool web_post_allowed(httpd_req_t *req)
 int web_read_body(httpd_req_t *req, char *buf, size_t size)
 {
     if (req->content_len == 0 || req->content_len >= size) {
-        web_send_error(req, HTTPD_400, "Anfrage leer oder zu groß");
+        web_send_error(req, HTTPD_400, "Request empty or too large");
         return -1;
     }
     size_t have = 0;
@@ -218,16 +218,16 @@ static esp_err_t wifi_scan_get(httpd_req_t *req)
     }
     net_ap_t *aps = calloc(SCAN_RESULTS, sizeof(*aps));
     if (aps == NULL) {
-        return web_send_error(req, HTTPD_500, "Zu wenig Arbeitsspeicher. Bitte erneut versuchen");
+        return web_send_error(req, HTTPD_500, "Not enough memory. Please try again");
     }
     size_t n = 0;
     const esp_err_t err = net_scan(aps, SCAN_RESULTS, &n);
     if (err != ESP_OK) {
         free(aps);
         if (err == ESP_ERR_INVALID_STATE) {
-            return web_send_error(req, WEB_HTTP_409, "Gerade nicht möglich. Bitte kurz warten");
+            return web_send_error(req, WEB_HTTP_409, "Not possible right now. Please wait a moment");
         }
-        return web_send_error(req, HTTPD_500, "WLAN-Suche fehlgeschlagen. Bitte erneut versuchen");
+        return web_send_error(req, HTTPD_500, "Wi-Fi scan failed. Please try again");
     }
     cJSON *root = cJSON_CreateObject();
     cJSON *list = root != NULL ? cJSON_AddArrayToObject(root, "networks") : NULL;
@@ -274,13 +274,13 @@ static esp_err_t wifi_connect_post(httpd_req_t *req)
     cJSON_Delete(root);
 
     if (err == ESP_ERR_INVALID_ARG) {
-        return web_send_error(req, HTTPD_400, "WLAN-Name: 1-32 Zeichen, Passwort: leer oder 8-63 Zeichen");
+        return web_send_error(req, HTTPD_400, "Wi-Fi name: 1-32 characters, password: empty or 8-63 characters");
     }
     if (err == ESP_ERR_INVALID_STATE) {
-        return web_send_error(req, WEB_HTTP_409, "Gerade nicht möglich. Bitte kurz warten");
+        return web_send_error(req, WEB_HTTP_409, "Not possible right now. Please wait a moment");
     }
     if (err != ESP_OK) {
-        return web_send_error(req, HTTPD_500, "Verbinden nicht möglich. Bitte erneut versuchen");
+        return web_send_error(req, HTTPD_500, "Could not connect. Please try again");
     }
     return web_send_ok(req, "202 Accepted", NULL);
 }
@@ -311,13 +311,14 @@ static esp_err_t wifi_status_get(httpd_req_t *req)
     }
     net_status_t st;
     net_get_status(&st);
-    char host[48];
-    snprintf(host, sizeof(host), "%s.local", hub_slug());
+    char host_local[48];
+    snprintf(host_local, sizeof(host_local), "%s.local", hub_slug());
     cJSON *root = cJSON_CreateObject();
     if (root != NULL) {
         cJSON_AddStringToObject(root, "state", state_name(st.state));
         cJSON_AddStringToObject(root, "ip", st.ip);
-        cJSON_AddStringToObject(root, "host", host);
+        cJSON_AddStringToObject(root, "host", hub_slug());
+        cJSON_AddStringToObject(root, "host_local", host_local);
         cJSON_AddStringToObject(root, "name", hub_name());
         cJSON_AddStringToObject(root, "message", st.message);
     }
@@ -372,7 +373,7 @@ static esp_err_t redirect_handler(httpd_req_t *req)
         !host_check_allowed(host, hub_slug()) || !host_check_strip_port(host, name, sizeof(name))) {
         httpd_resp_set_status(req, WEB_HTTP_403);
         httpd_resp_set_type(req, "text/plain; charset=utf-8");
-        return httpd_resp_sendstr(req, "Adresse nicht erlaubt");
+        return httpd_resp_sendstr(req, "Address not allowed");
     }
     const size_t len = strlen("https://") + strlen(name) + strlen(req->uri) + 1;
     char *location = malloc(len);
@@ -474,9 +475,10 @@ static void https_task(void *arg)
         vTaskDelay(pdMS_TO_TICKS(HTTPS_RETRY_MS));
     }
     /* No restart on a later IP change: a restart would switch the light on (default).
-       The certificate's IP entry follows on the next normal start; <slug>.local stays valid. */
+       The certificate's IP entry follows on the next normal start; <slug> and <slug>.local stay valid. */
     xEventGroupSetBits(s_events, BIT_RUNNING);
-    ESP_LOGI(TAG, "HTTPS läuft: https://%s.local (%u.%u.%u.%u)", hub_slug(), ip[0], ip[1], ip[2], ip[3]);
+    ESP_LOGI(TAG, "HTTPS running: https://%s (https://%s.local, %u.%u.%u.%u)", hub_slug(), hub_slug(), ip[0], ip[1],
+             ip[2], ip[3]);
     vTaskDelete(NULL);
 }
 

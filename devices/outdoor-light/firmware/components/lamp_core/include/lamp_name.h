@@ -1,8 +1,8 @@
 /*
  * Lamp name and host name (slug), pure C.
  *
- * The name is shown to the user ("Balkon Süd"), the slug is the DHCP/mDNS host name ("balkon-sued",
- * reachable as balkon-sued.local).
+ * The name is shown to the user ("Front Door"), the slug is the DHCP/mDNS host name ("front-door",
+ * reachable as front-door through the router's DNS and as front-door.local through mDNS).
  */
 #pragma once
 

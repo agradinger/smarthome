@@ -1,3 +1,3 @@
 # server
 
-Smarthome-Server (folgt): sammelt die Geräte im Heimnetz und bietet eine gemeinsame Weboberfläche.
+Smart home server (to come): collects the devices in the home network and offers a shared web interface.

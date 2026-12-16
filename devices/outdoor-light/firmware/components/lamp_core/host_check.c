@@ -116,6 +116,14 @@ bool host_check_allowed(const char *host, const char *slug)
     }
     static const char suffix[] = ".local";
     const size_t slug_len = strlen(slug);
+    /* Bare DHCP name as served by the router's DNS: exact match only, never <slug>.<anything>. */
+    static const char localhost[] = "localhost";
+    if (name_len == slug_len) {
+        if (slug_len == sizeof(localhost) - 1 && equal_nocase(slug, localhost, slug_len)) {
+            return false;
+        }
+        return equal_nocase(host, slug, slug_len);
+    }
     const size_t local_len = slug_len + sizeof(suffix) - 1;
     if (name_len != local_len && !(name_len == local_len + 1 && host[local_len] == '.')) {
         return false;

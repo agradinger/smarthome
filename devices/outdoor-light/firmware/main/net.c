@@ -68,7 +68,7 @@ static char s_id_version[32];
 
 /* Protected by s_lock */
 static net_state_t s_state = NET_SETUP_IDLE;
-static bool s_provisioned;    /* saved WLAN: reconnect with backoff */
+static bool s_provisioned;    /* saved Wi-Fi: reconnect with backoff */
 static bool s_attempt_active; /* connection test running: retry immediately */
 static bool s_scanning;
 static uint32_t s_backoff_ms = BACKOFF_MIN_MS;
@@ -104,7 +104,7 @@ static void post_cmd(net_cmd_t cmd)
 
 /* ---------------------------------------------------------------- helpers */
 
-/* mDNS: <slug>.local and the service _balkonlampe._tcp on the HTTPS port (normal mode only). */
+/* mDNS: <slug>.local and the service _outdoor-light._tcp on the HTTPS port (normal mode only). */
 static void start_mdns(void)
 {
     if (s_mdns_started) {
@@ -124,14 +124,14 @@ static void start_mdns(void)
         err = mdns_instance_name_set(s_id.name);
     }
     if (err == ESP_OK) {
-        err = mdns_service_add(s_id.name, "_balkonlampe", "_tcp", HTTPS_PORT, txt, sizeof(txt) / sizeof(txt[0]));
+        err = mdns_service_add(s_id.name, "_outdoor-light", "_tcp", HTTPS_PORT, txt, sizeof(txt) / sizeof(txt[0]));
     }
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "mDNS: %s", esp_err_to_name(err));
         return;
     }
     s_mdns_started = true;
-    ESP_LOGI(TAG, "mDNS: %s.local, _balkonlampe._tcp:%d", s_id.slug, HTTPS_PORT);
+    ESP_LOGI(TAG, "mDNS: %s.local, _outdoor-light._tcp:%d", s_id.slug, HTTPS_PORT);
 }
 
 static void sntp_synced(struct timeval *tv)
@@ -203,22 +203,22 @@ static const char *failure_text(uint16_t reason, bool associated)
     switch (reason) {
     case WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY:
     case WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD:
-        return "Sicherheit des WLANs nicht unterstützt (mindestens WPA2).";
+        return "Wi-Fi security not supported (WPA2 or better needed).";
     case WIFI_REASON_NO_AP_FOUND:
     case WIFI_REASON_NO_AP_FOUND_IN_RSSI_THRESHOLD:
-        return "WLAN nicht gefunden. Name und Reichweite prüfen.";
+        return "Wi-Fi not found. Check the name and the signal.";
     case WIFI_REASON_AUTH_FAIL:
     case WIFI_REASON_AUTH_EXPIRE:
     case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
     case WIFI_REASON_HANDSHAKE_TIMEOUT:
-        return "Verbindung abgelehnt. Passwort prüfen.";
+        return "Connection refused. Check the password.";
     default:
         break;
     }
     if (associated) {
-        return "Verbunden, aber der Router hat keine Adresse vergeben.";
+        return "Connected, but the router gave no address.";
     }
-    return "Keine Verbindung möglich. Reichweite und Passwort prüfen.";
+    return "Could not connect. Check the signal and the password.";
 }
 
 static void set_failed(const char *text)
@@ -227,7 +227,7 @@ static void set_failed(const char *text)
     s_state = NET_SETUP_FAILED;
     snprintf(s_message, sizeof(s_message), "%s", text);
     unlock();
-    ESP_LOGW(TAG, "WLAN test failed");
+    ESP_LOGW(TAG, "Wi-Fi test failed");
 }
 
 /* ---------------------------------------------------------------- events */
@@ -304,7 +304,7 @@ static void forget_sta_config(void)
             return;
         }
     }
-    ESP_LOGE(TAG, "could not clear the tested WLAN config");
+    ESP_LOGE(TAG, "could not clear the tested Wi-Fi config");
 }
 
 /* Security and scan settings for an STA config whose SSID and password are filled in.
@@ -346,7 +346,7 @@ static bool wlan_load(wifi_config_t *cfg)
         memcpy(cfg->sta.password, c.password, sizeof(c.password));
         sta_cfg_defaults(cfg);
     } else if (err != ESP_OK && err != ESP_ERR_NVS_NOT_FOUND) {
-        ESP_LOGE(TAG, "saved WLAN unreadable: %s", esp_err_to_name(err));
+        ESP_LOGE(TAG, "saved Wi-Fi unreadable: %s", esp_err_to_name(err));
     }
     wipe(&c, sizeof(c));
     return ok;
@@ -360,7 +360,7 @@ static void do_connect(void)
     wipe(&s_try_cfg, sizeof(s_try_cfg));
     unlock();
 
-    ESP_LOGI(TAG, "testing WLAN \"%.32s\"", (const char *)cfg.sta.ssid);
+    ESP_LOGI(TAG, "testing Wi-Fi \"%.32s\"", (const char *)cfg.sta.ssid);
     xEventGroupClearBits(s_events, BIT_GOT_IP | BIT_ASSOC);
 
     /* Setup runs with WIFI_STORAGE_RAM: nothing is written to flash here */
@@ -373,7 +373,7 @@ static void do_connect(void)
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "set STA config: %s", esp_err_to_name(err));
         wipe(&cfg, sizeof(cfg));
-        set_failed("WLAN-Name oder Passwort ungültig.");
+        set_failed("Wi-Fi name or password invalid.");
         return;
     }
 
@@ -404,20 +404,20 @@ static void do_connect(void)
         err = wlan_save(&cfg);
         wipe(&cfg, sizeof(cfg));
         if (err != ESP_OK) {
-            ESP_LOGE(TAG, "saving WLAN failed: %s", esp_err_to_name(err));
+            ESP_LOGE(TAG, "saving Wi-Fi failed: %s", esp_err_to_name(err));
             lock();
             s_provisioned = false;
             unlock();
             esp_timer_stop(s_reconnect_timer);
             forget_sta_config();
-            set_failed("WLAN konnte nicht gespeichert werden. Bitte erneut versuchen.");
+            set_failed("Could not save the Wi-Fi settings. Please try again.");
             return;
         }
         lock();
         s_state = NET_SETUP_CONNECTED;
         s_message[0] = '\0';
         unlock();
-        ESP_LOGI(TAG, "WLAN saved, restart into normal operation in 15 s");
+        ESP_LOGI(TAG, "Wi-Fi saved, restart into normal operation in 15 s");
         if (esp_timer_start_once(s_setup_done_timer, SETUP_DONE_DELAY_US) != ESP_OK) {
             post_cmd(CMD_SETUP_DONE);
         }
@@ -474,16 +474,16 @@ static void do_wifi_reset(void)
     esp_timer_stop(s_reconnect_timer);
     esp_wifi_stop();
     if (settings_wlan_clear() != ESP_OK && settings_wlan_clear() != ESP_OK) {
-        ESP_LOGE(TAG, "saved WLAN could not be erased");
+        ESP_LOGE(TAG, "saved Wi-Fi could not be erased");
     }
     /* Also clear the driver's own copy (e.g. from older firmware). Current blob erases NVS regardless
        of storage mode; FLASH makes that explicit. */
     esp_wifi_set_storage(WIFI_STORAGE_FLASH);
     const esp_err_t err = esp_wifi_restore();
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "WLAN reset: %s", esp_err_to_name(err));
+        ESP_LOGE(TAG, "Wi-Fi reset: %s", esp_err_to_name(err));
     }
-    ESP_LOGW(TAG, "WLAN settings erased, restarting");
+    ESP_LOGW(TAG, "Wi-Fi settings erased, restarting");
     esp_restart();
 }
 
@@ -522,7 +522,7 @@ static esp_err_t start_setup(void)
     uint8_t mac[6] = { 0 };
     ESP_RETURN_ON_ERROR(esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP), TAG, "MAC");
     wifi_config_t ap = { 0 };
-    const int len = snprintf((char *)ap.ap.ssid, sizeof(ap.ap.ssid), "BalkonLampe-%02X%02X", mac[4], mac[5]);
+    const int len = snprintf((char *)ap.ap.ssid, sizeof(ap.ap.ssid), "Outdoor-Light-%02X%02X", mac[4], mac[5]);
     ap.ap.ssid_len = (uint8_t)len;
     ap.ap.channel = AP_CHANNEL;
     ap.ap.authmode = WIFI_AUTH_OPEN;
@@ -551,7 +551,7 @@ static esp_err_t start_setup(void)
         ESP_LOGW(TAG, "DNS server failed, captive portal only via %s", s_portal_uri);
     }
 
-    err = esp_timer_start_once(s_setup_timer, (uint64_t)CONFIG_BALKON_SETUP_TIMEOUT_MIN * 60ULL * 1000000ULL);
+    err = esp_timer_start_once(s_setup_timer, (uint64_t)CONFIG_OUTDOOR_LIGHT_SETUP_TIMEOUT_MIN * 60ULL * 1000000ULL);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "setup timer: %s", esp_err_to_name(err));
     }
@@ -559,8 +559,8 @@ static esp_err_t start_setup(void)
     lock();
     s_state = NET_SETUP_IDLE;
     unlock();
-    ESP_LOGW(TAG, "no WLAN saved: open hotspot \"%s\" for %d min, setup at %s", (const char *)ap.ap.ssid,
-             CONFIG_BALKON_SETUP_TIMEOUT_MIN, s_portal_uri);
+    ESP_LOGW(TAG, "no Wi-Fi saved: open hotspot \"%s\" for %d min, setup at %s", (const char *)ap.ap.ssid,
+             CONFIG_OUTDOOR_LIGHT_SETUP_TIMEOUT_MIN, s_portal_uri);
     return ESP_OK;
 }
 
@@ -572,7 +572,7 @@ static esp_err_t start_normal(void)
     unlock();
     start_mdns();
     ESP_RETURN_ON_ERROR(esp_wifi_start(), TAG, "start"); /* STA_START event connects */
-    ESP_LOGI(TAG, "WLAN saved, station mode");
+    ESP_LOGI(TAG, "Wi-Fi saved, station mode");
     return ESP_OK;
 }
 
@@ -608,15 +608,15 @@ esp_err_t net_start(bool reset_wifi, const net_identity_t *identity)
     ESP_RETURN_ON_ERROR(esp_netif_set_hostname(s_sta_netif, s_id.slug), TAG, "hostname");
 
     const wifi_init_config_t init_cfg = WIFI_INIT_CONFIG_DEFAULT();
-    ESP_RETURN_ON_ERROR(esp_wifi_init(&init_cfg), TAG, "WLAN init");
+    ESP_RETURN_ON_ERROR(esp_wifi_init(&init_cfg), TAG, "Wi-Fi init");
     ESP_RETURN_ON_ERROR(esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_event, NULL, NULL),
-                        TAG, "WLAN events");
+                        TAG, "Wi-Fi events");
     ESP_RETURN_ON_ERROR(esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_event, NULL, NULL),
                         TAG, "IP events");
 
     if (reset_wifi) {
         const esp_err_t err = esp_wifi_restore();
-        ESP_LOGW(TAG, "WLAN settings erased: %s", esp_err_to_name(err));
+        ESP_LOGW(TAG, "Wi-Fi settings erased: %s", esp_err_to_name(err));
     }
 
     /* From here on nothing is written to flash, except the tested credentials in do_connect() */
@@ -630,7 +630,7 @@ esp_err_t net_start(bool reset_wifi, const net_identity_t *identity)
             /* Own copy: hand it to the driver (RAM storage, nothing written) */
             provisioned = esp_wifi_set_config(WIFI_IF_STA, &saved) == ESP_OK;
             if (!provisioned) {
-                ESP_LOGE(TAG, "saved WLAN rejected by the driver");
+                ESP_LOGE(TAG, "saved Wi-Fi rejected by the driver");
             }
         } else if (esp_wifi_get_config(WIFI_IF_STA, &saved) == ESP_OK) {
             /* Fallback: credentials the driver kept itself (older firmware) */
@@ -767,7 +767,7 @@ esp_err_t net_connect(const char *ssid, const char *password)
         lock();
         wipe(&s_try_cfg, sizeof(s_try_cfg));
         s_state = NET_SETUP_FAILED;
-        snprintf(s_message, sizeof(s_message), "Lampe ist gerade beschäftigt. Bitte erneut versuchen.");
+        snprintf(s_message, sizeof(s_message), "The light is busy right now. Please try again.");
         unlock();
         return ESP_FAIL;
     }

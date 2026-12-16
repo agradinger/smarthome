@@ -1,93 +1,95 @@
-# BalkonLampe – Firmware
+# Outdoor Light – Firmware
 
-Eigene Firmware für den XIAO ESP32-S3 (ESP-IDF v6.0). Nach jedem Einschalten leuchtet die Lampe, immer mit der
-zuletzt eingestellten Helligkeit und Farbe (mindestens 5 % Helligkeit). Ohne gespeichertes Licht: Weiß, Helligkeit 60 %.
-Gespeichert wird 3 s nach der letzten Änderung; An/Aus wird nicht gespeichert. Eine Änderung in den letzten 3 s vor
-einem Stromausfall geht verloren, Neustarts über die Website speichern sie vorher.
-Der Strom wird in der Firmware auf 10 A begrenzt (geschätzt, alle Kanäle gleich skaliert).
+Own firmware for the XIAO ESP32-S3 (ESP-IDF v6.0). After every power-on the light is on, always with the
+last brightness and colour set (at least 5 % brightness). Without a saved light: white, brightness 60 %.
+It is saved 3 s after the last change; on/off is not saved. A change in the last 3 s before
+a power cut is lost; restarts triggered from the website save it first.
+The current is limited to 10 A in the firmware (estimated, all channels scaled equally).
 
-## Bauen
+## Build
 
 ```powershell
 . 'C:\Espressif\tools\Microsoft.v6.0.1.PowerShell_profile.ps1'
-cd C:\workspace\smarthome\devices\balkonlampe\firmware
-idf.py set-target esp32s3   # nur beim ersten Mal
+cd C:\workspace\smarthome\devices\outdoor-light\firmware
+idf.py set-target esp32s3   # first time only
 idf.py build
 ```
 
-Einstellungen (GPIO, LED-Zahl, Farbreihenfolge, Stromgrenze, Zeiten, Matrix, PBKDF2): `idf.py menuconfig` → „BalkonLampe“.
+Settings (GPIO, LED count, colour order, current limit, times, matrix, PBKDF2): `idf.py menuconfig` → "Outdoor Light".
 
-Generiert und nicht von Hand zu ändern: `build/`, `managed_components/`, `sdkconfig`, `sdkconfig.old`, `dependencies.lock`,
-`test_apps/host/build/`. Die Icons erzeugt `python tools/make_icons.py` (nur Standardbibliothek).
+Generated, do not edit by hand: `build/`, `managed_components/`, `sdkconfig`, `sdkconfig.old`, `dependencies.lock`,
+`test_apps/host/build/`. The icons are made by `python tools/make_icons.py` (standard library only).
 
 ## Tests
 
-- **Host-Tests** (Logik in `components/lamp_core`, ohne Gerät, MSVC): `test_apps\host\build.bat` – baut alle
-  `components/lamp_core/*.c` und alle `test_apps/lamp_core/main/test_*.c`, Exit-Code 0 = alles grün.
-- `test_apps/lamp_core`: dieselben Tests auf dem Gerät (bauen, flashen, Ergebnis auf der Konsole).
-- `test_apps/lamp_crypto`: PBKDF2 (RFC-7914-Vektoren, Zeitmessung), SHA-256, Zertifikat. Schreibt kein NVS.
-  Danach die normale Firmware wieder flashen (`idf.py -p COMx flash` im Ordner `firmware`, ohne erase-flash).
+- **Host tests** (logic in `components/lamp_core`, without a device, MSVC): `test_apps\host\build.bat` – builds all
+  `components/lamp_core/*.c` and all `test_apps/lamp_core/main/test_*.c`, exit code 0 = all green.
+- `test_apps/lamp_core`: the same tests on the device (build, flash, result on the console).
+- `test_apps/lamp_crypto`: PBKDF2 (RFC 7914 vectors, timing), SHA-256, certificate. Writes no NVS.
+  Afterwards flash the normal firmware again (`idf.py -p COMx flash` in the `firmware` folder, without erase-flash).
 
-## Flashen (nur beim ersten Mal, danach per Update)
+## Flashing (first time only, afterwards by update)
 
-1. **Netzteil trennen** (Netzstecker ziehen). Nie USB zum PC, solange das Netzteil versorgt.
-2. XIAO per USB-C an den PC, dann `idf.py -p COMx flash monitor` (COMx: Anschluss laut Geräte-Manager).
-   Kein `erase-flash`: WLAN, Passwörter und Name bleiben so erhalten.
+1. **Disconnect the power supply** (pull the mains plug). Never USB to a PC while the power supply is on.
+2. XIAO over USB-C to the PC, then `idf.py -p COMx flash monitor` (COMx: port as shown in Device Manager).
+   No `erase-flash`: Wi-Fi, passwords and name are kept that way.
 
-## Ersteinrichtung
+## First setup
 
-1. Ohne gespeichertes WLAN öffnet die Lampe den offenen Hotspot **BalkonLampe-XXXX** (höchstens 15 Minuten).
-2. Mit dem Handy verbinden, die Einrichtungsseite öffnet sich (sonst http://192.168.4.1).
-3. WLAN antippen (oder Namen eines versteckten Netzes eintippen), Passwort, „Verbinden“.
-4. Die Lampe testet die Verbindung, speichert sie erst, wenn sie klappt, und startet 15 s später neu.
-5. Im Heim-WLAN **https://balkonlampe-xxxx.local** (oder https://IP) öffnen. Der Browser warnt beim ersten Mal vor
-   dem Zertifikat – normal, die Lampe stellt es sich selbst aus: „Erweitert“ → „Weiter zu …“.
-6. **Admin-Passwort festlegen**: nur solange keines existiert und nur in den ersten **30 Minuten** nach dem Einschalten.
-   Danach erscheint „Zeitfenster abgelaufen – Lampe kurz aus- und einstecken“.
+1. Without a saved Wi-Fi the light opens the open hotspot **Outdoor-Light-XXXX** (at most 15 minutes).
+2. Connect with the phone, the setup page opens (otherwise http://192.168.4.1).
+3. Tap your Wi-Fi network (or type the name of a hidden one), enter the password, tap "Connect".
+4. The light tests the connection, saves it only if it works, and restarts 15 s later.
+5. On your home Wi-Fi open **https://outdoor-light-xxxx** (or https://IP). If your router does not resolve device names,
+   use https://outdoor-light-xxxx.local. The first time, the browser warns about
+   the certificate – normal, the light creates it itself: "Advanced" → "Proceed to …".
+6. **Set the admin password**: only while none exists and only within the first **30 minutes** after power-on.
+   After that, "Time window expired – unplug the light briefly and plug it back in" appears.
 
-## Bedienung, Name und Rollen
+## Use, name and roles
 
-- Es gibt keine Benutzernamen, nur zwei Passwörter (jede Länge von 1 bis 128 Zeichen, keine weiteren Regeln):
-  - **Admin-Passwort**: alles (Name, Passwörter, Update, WLAN, Zurücksetzen, Matrix-Test).
-  - **Benutzer-Passwort** (optional, setzt der Admin): nur Licht. Muss sich vom Admin-Passwort unterscheiden.
-- Anmeldung bleibt 30 Tage gültig, auch über einen Stromausfall (die Uhr kommt per SNTP von pool.ntp.org oder dem
-  Router). **Bekommt die Lampe nie eine Uhrzeit** (kein Internet, Router ohne NTP), laufen Anmeldungen nicht ab;
-  abmelden oder ein Passwortwechsel beendet sie trotzdem.
-  Ein Passwortwechsel meldet alle Geräte dieser Rolle ab. Ab dem 5. Fehlversuch ist die Anmeldung 60 s gesperrt,
-  danach jeweils doppelt so lange, höchstens 15 Minuten. Die Sperre bleibt über einen Neustart erhalten (sie beginnt
-  dann neu).
-- Name: Admin-Bereich → „Name der Lampe“. Er bestimmt die Adresse (`Balkon Süd` → https://balkon-sued.local);
-  die Lampe startet neu und erzeugt ein neues Zertifikat (Warnung einmal bestätigen).
-- Bekommt die Lampe im Betrieb eine andere IP, passt das Zertifikat erst nach dem nächsten Einschalten wieder zur IP
-  (dann einmal die Warnung bestätigen). `https://<name>.local` funktioniert durchgehend. Tipp: im Router eine feste
-  IP für die Lampe vergeben.
-- Nur **https://<name>.local** oder die **IP** werden angenommen. Router-Namen wie `…fritz.box` werden abgelehnt
-  (DNS-Rebinding). http:// leitet auf https:// um.
+- There are no user names, only two passwords (any length from 1 to 128 characters, no further rules):
+  - **Admin password**: everything (name, passwords, update, Wi-Fi, reset, matrix test).
+  - **User password** (optional, set by the admin): light only. Must differ from the admin password.
+- A login stays valid for 30 days, also across a power cut (the clock comes via SNTP from pool.ntp.org or the
+  router). **If the light never gets the time** (no internet, router without NTP), logins do not expire;
+  logging out or a password change still ends them.
+  A password change logs out all devices of that role. From the 5th failed attempt the login is blocked for 60 s,
+  then twice as long each time, at most 15 minutes. The block survives a restart (the countdown
+  starts again).
+- Name: Admin area → "Light name". It sets the address (`Front Door` → https://front-door);
+  the light restarts and creates a new certificate (confirm the warning once).
+- If the light gets a different IP while running, the certificate matches the IP again only after the next power-on
+  (then confirm the warning once). `https://<name>` and `https://<name>.local` work throughout. Tip: give the light
+  a fixed IP in the router.
+- Only **https://<name>** (the exact DHCP name), **https://<name>.local** or the **IP** are accepted. Longer router
+  names such as `<name>.fritz.box` are rejected (DNS rebinding). http:// redirects to https://.
+- After a rename the router may need a moment to learn the new name; `.local` or the IP work right away.
 
 ## Matrix
 
-Menuconfig: `BALKON_MATRIX_WIDTH`/`HEIGHT` (32 × 8), `BALKON_MATRIX_VERTICAL` (Datenleitung läuft spaltenweise),
-`BALKON_MATRIX_SERPENTINE` (jede zweite Spalte/Zeile rückwärts). Prüfen: Admin-Bereich → „Matrix-Test“ zeigt 10 s
-links Rot und rechts Blau.
+Menuconfig: `OUTDOOR_LIGHT_MATRIX_WIDTH`/`HEIGHT` (32 × 8), `OUTDOOR_LIGHT_MATRIX_VERTICAL` (data line runs by columns),
+`OUTDOOR_LIGHT_MATRIX_SERPENTINE` (every second column/row reversed). Check: Admin area → "Matrix test" shows red on
+the left and blue on the right for 10 s.
 
-## Zurücksetzen
+## Reset
 
-- **Konten & Einstellungen** (Admin-Bereich): löscht Passwörter, Anmeldungen, Name, Zertifikat und das gespeicherte
-  Licht. Das WLAN bleibt.
-  Danach wieder in den ersten 30 Minuten ein Admin-Passwort festlegen.
-- **WLAN zurücksetzen** (Admin-Bereich): Neustart in den Hotspot.
-- **Werksreset ohne Website**: Stecker rein, innerhalb von 10 s wieder raus – das zweimal. Beim dritten Einstecken
-  drinlassen: WLAN, Passwörter, Anmeldungen, Name, Zertifikat und das gespeicherte Licht sind gelöscht, der Hotspot
-  startet.
+- **Accounts & settings** (Admin area): erases passwords, logins, name, certificate and the saved
+  light. Wi-Fi stays.
+  Afterwards set an admin password again within the first 30 minutes.
+- **Reset Wi-Fi** (Admin area): restart into the hotspot.
+- **Factory reset without the website**: plug in, unplug again within 10 s – do that twice. Leave it plugged in
+  the third time: Wi-Fi, passwords, logins, name, certificate and the saved light are erased, the hotspot
+  starts.
 
 ## Update (OTA)
 
-Admin-Bereich → „Firmware-Update“ → `build/BalkonLampe.bin` hochladen. Nur Images mit Projektname „BalkonLampe“
-werden angenommen, die Prüfsumme wird vor dem Umschalten geprüft. Die Lampe startet danach neu.
-Bricht ein abgelehnter Upload mit „Verbindung abgebrochen“ ab, war die Datei falsch.
+Admin area → "Firmware update" → upload `build/OutdoorLight.bin`. Only images with the project name `OutdoorLight`
+are accepted; the checksum is checked before switching. The light restarts afterwards.
+If a rejected upload ends with "Connection lost", the file was wrong.
 
 ## Rollback
 
-Bekommt die neue Firmware innerhalb von 5 Minuten keine IP oder startet HTTPS nicht, läuft automatisch wieder die alte.
-Bestätigt ist die neue erst mit IP und laufendem HTTPS-Server: Geht vorher der Strom weg, läuft beim nächsten Start
-wieder die alte.
+If the new firmware gets no IP or does not start HTTPS within 5 minutes, the old one runs again automatically.
+The new one is confirmed only with an IP and a running HTTPS server: if the power goes off before that, the old one
+runs again on the next start.

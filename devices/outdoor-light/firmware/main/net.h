@@ -1,10 +1,10 @@
 /*
- * WLAN handling.
+ * Wi-Fi handling.
  *
- * Without saved WLAN: setup mode with the open hotspot "BalkonLampe-XXXX" and a captive portal.
+ * Without saved Wi-Fi: setup mode with the open hotspot "Outdoor-Light-XXXX" and a captive portal.
  * Credentials are tested first (RAM only) and saved to flash only after an IP address was obtained.
  * After a successful test the lamp restarts into normal mode.
- * With saved WLAN: station only, never a hotspot, endless reconnect with backoff, mDNS and SNTP.
+ * With saved Wi-Fi: station only, never a hotspot, endless reconnect with backoff, mDNS and SNTP.
  */
 #pragma once
 
@@ -22,7 +22,7 @@ extern "C" {
 /** Identity for DHCP and mDNS. The strings are copied. */
 typedef struct {
     const char *name;    /**< lamp name: mDNS instance and TXT "name" */
-    const char *slug;    /**< DHCP and mDNS host name (<slug>.local) */
+    const char *slug;    /**< DHCP host name (<slug>) and mDNS host name (<slug>.local) */
     const char *id;      /**< TXT "id" */
     const char *version; /**< TXT "version" */
 } net_identity_t;
@@ -33,13 +33,13 @@ typedef enum {
     NET_SETUP_CONNECTED,  /**< test ok and saved, restart into normal mode follows */
     NET_SETUP_FAILED,     /**< test failed, nothing saved */
     NET_SETUP_EXPIRED,    /**< setup timed out, hotspot off until restart */
-    NET_NORMAL,           /**< saved WLAN, station only */
+    NET_NORMAL,           /**< saved Wi-Fi, station only */
 } net_state_t;
 
 typedef struct {
     net_state_t state;
     char ip[16];      /**< station IP or empty */
-    char message[80]; /**< German user message for NET_SETUP_FAILED, else empty */
+    char message[80]; /**< user message for NET_SETUP_FAILED, else empty */
 } net_status_t;
 
 /** One scan result. Hidden networks are left out. */
@@ -50,8 +50,8 @@ typedef struct {
 } net_ap_t;
 
 /**
- * Start WLAN. Needs esp_netif_init() and the default event loop.
- * @param reset_wifi erase the saved WLAN settings first and start in setup mode
+ * Start Wi-Fi. Needs esp_netif_init() and the default event loop.
+ * @param reset_wifi erase the saved Wi-Fi settings first and start in setup mode
  * @param identity   name, host name, id and version for DHCP and mDNS
  */
 esp_err_t net_start(bool reset_wifi, const net_identity_t *identity);
@@ -81,7 +81,7 @@ esp_err_t net_connect(const char *ssid, const char *password);
 /** Wait until the station got an IP address once. The OTA rollback decision in app_main() depends on it. */
 bool net_wait_ip(TickType_t timeout);
 
-/** Erase the saved WLAN settings and restart (asynchronous, returns immediately). */
+/** Erase the saved Wi-Fi settings and restart (asynchronous, returns immediately). */
 void net_wifi_reset(void);
 
 #ifdef __cplusplus

@@ -30,7 +30,7 @@
 </defs>
 <rect width="1500" height="2700" fill="#fff"/>
 <rect x="10" y="10" width="1480" height="990" fill="none" stroke="#111" stroke-width="2"/>
-<text x="420" y="24" class="ttl" text-anchor="middle" >Ansicht Lichtseite (von unten)</text>
+<text x="420" y="24" class="ttl" text-anchor="middle" >View of the light side (from below)</text>
 <rect x="100" y="130" width="640" height="160" fill="url(#led)"/>
 <rect x="59" y="105" width="722" height="210" class="hid" rx="3"/>
 <rect x="230" y="158" width="380" height="104" class="hid"/>
@@ -68,27 +68,27 @@
 <line x1="92" y1="120" x2="92" y2="57" class="d"/>
 <line x1="748" y1="120" x2="748" y2="57" class="d"/>
 <line x1="92" y1="62" x2="748" y2="62" class="dm"/>
-<text x="650" y="57" class="dt" text-anchor="middle" >Öffnung 328</text>
+<text x="650" y="57" class="dt" text-anchor="middle" >Opening 328</text>
 <line x1="100" y1="128" x2="100" y2="39" class="d"/>
 <line x1="740" y1="128" x2="740" y2="39" class="d"/>
 <line x1="100" y1="44" x2="740" y2="44" class="dm"/>
-<text x="650" y="39" class="dt" text-anchor="middle" >LED-Feld 320</text>
+<text x="650" y="39" class="dt" text-anchor="middle" >LED area 320</text>
 <line x1="34" y1="84" x2="17" y2="84" class="d"/>
 <line x1="34" y1="336" x2="17" y2="336" class="d"/>
 <line x1="22" y1="84" x2="22" y2="336" class="dm"/>
 <text x="16" y="210" class="dt" text-anchor="middle" transform="rotate(-90 16 210)">126</text>
 <line x1="48" y1="94" x2="30" y2="50" class="ld"/>
-<text x="33" y="46" class="sm" text-anchor="start" >12× Ø3,4</text>
+<text x="33" y="46" class="sm" text-anchor="start" >12× Ø3.4</text>
 <line x1="300" y1="190" x2="250" y2="405" class="ld"/>
-<text x="250" y="418" class="lbl" text-anchor="middle" >⑳ Netzteil (verdeckt)</text>
+<text x="250" y="418" class="lbl" text-anchor="middle" >⑳ Power supply (hidden)</text>
 <line x1="547.33" y1="226" x2="540" y2="405" class="ld"/>
-<text x="540" y="418" class="lbl" text-anchor="middle" >⑪ 2× Schlüsselloch, Deckenschrauben Abstand 127,3 (Detail C)</text>
+<text x="540" y="418" class="lbl" text-anchor="middle" >⑪ 2× keyhole, ceiling screws 127.3 apart (detail C)</text>
 <line x1="778" y1="306" x2="720" y2="425" class="ld"/>
-<text x="720" y="438" class="lbl" text-anchor="middle" >③ Diffusor (verdeckt)</text>
-<text x="1150" y="40" class="ttl" text-anchor="middle" >Schnitt A–A (1,3×)</text>
+<text x="720" y="438" class="lbl" text-anchor="middle" >③ Diffuser (hidden)</text>
+<text x="1150" y="40" class="ttl" text-anchor="middle" >Section A–A (1.3×)</text>
 <rect x="968" y="71.6" width="364" height="10.4" fill="url(#ceil)"/>
 <line x1="968" y1="82" x2="1332" y2="82" stroke="#111" stroke-width="1.6"/>
-<text x="962" y="84" class="lbl" text-anchor="end" >Decke</text>
+<text x="962" y="84" class="lbl" text-anchor="end" >Ceiling</text>
 <path d="M1022.6,82 L1277.4,82 L1277.4,284.8 L1313.8,284.8 L1313.8,305.6 L1287.8,305.6 L1287.8,297.8 L1269.6,297.8 L1269.6,89.8 L1030.4,89.8 L1030.4,297.8 L1012.2,297.8 L1012.2,305.6 L986.2,305.6 L986.2,284.8 L1022.6,284.8 Z" fill="url(#h45)" stroke="#111" stroke-width="1.4"/>
 <rect x="1016.75" y="291.82" width="9.1" height="5.98" fill="#fff" stroke="#111" stroke-width="0.8"/>
 <rect x="995.95" y="287.4" width="6.5" height="18.2" fill="#fff" stroke="#111" stroke-width="0.8"/>
@@ -103,7 +103,7 @@
 <rect x="1024.68" y="102.54" width="5.72" height="42.12" fill="#fff" stroke="#111" stroke-width="0.8"/>
 <rect x="1269.6" y="102.54" width="5.72" height="42.12" fill="#fff" stroke="#111" stroke-width="0.8"/>
 <line x1="1274.8" y1="123.6" x2="1400" y2="150" class="ld"/>
-<text x="1403" y="154" class="sm" text-anchor="start" >Prägung</text>
+<text x="1403" y="154" class="sm" text-anchor="start" >Knockout</text>
 <rect x="1046" y="196.4" width="208" height="10.4" fill="#ddd" stroke="#111" stroke-width="0.8"/>
 <rect x="1082.4" y="100.2" width="135.2" height="96.2" fill="#6c757d" stroke="#111" stroke-width="1"/>
 <text x="1150" y="152.2" class="lbl" text-anchor="middle" fill="#fff">⑳</text>
@@ -132,15 +132,15 @@
 <line x1="965" y1="82" x2="965" y2="235.4" class="dm"/>
 <text x="959" y="158.7" class="dt" text-anchor="middle" transform="rotate(-90 959 158.7)">59</text>
 <line x1="1118.8" y1="134" x2="905" y2="140" class="ld"/>
-<text x="902" y="144" class="lbl" text-anchor="end" >⑳ Netzteil</text>
+<text x="902" y="144" class="lbl" text-anchor="end" >⑳ Power supply</text>
 <line x1="1072" y1="201.6" x2="905" y2="180" class="ld"/>
-<text x="902" y="184" class="lbl" text-anchor="end" >㉒ Klemmbügel</text>
+<text x="902" y="184" class="lbl" text-anchor="end" >㉒ Clamp bar</text>
 <line x1="1056.4" y1="238" x2="905" y2="215" class="ld"/>
 <text x="902" y="219" class="lbl" text-anchor="end" >④ Alu 2</text>
 <line x1="1092.8" y1="243.2" x2="905" y2="245" class="ld"/>
-<text x="902" y="249" class="lbl" text-anchor="end" >⑤ Matrix flexibel</text>
+<text x="902" y="249" class="lbl" text-anchor="end" >⑤ Matrix, flexible</text>
 <line x1="1098" y1="301.7" x2="905" y2="290" class="ld"/>
-<text x="902" y="294" class="lbl" text-anchor="end" >③ Diffusor 3</text>
+<text x="902" y="294" class="lbl" text-anchor="end" >③ Diffuser 3</text>
 <text x="1310" y="352" class="ttl" text-anchor="middle" >Detail B (4:1)</text>
 <path d="M1242,380 L1266,380 L1266,444 L1378,444 L1378,508 L1298,508 L1298,484 L1242,484 Z" fill="url(#h45)" stroke="#111" stroke-width="1.4"/>
 <rect x="1256" y="465.6" width="28" height="18.4" fill="#fff" stroke="#111" stroke-width="1"/>
@@ -176,11 +176,11 @@
 <text x="1243" y="594" class="sm" text-anchor="start" >②</text>
 <line x1="1314" y1="428" x2="1425" y2="470" class="ld"/>
 <text x="1428" y="474" class="sm" text-anchor="start" >①</text>
-<text x="1310" y="610" class="sm" text-anchor="middle" >Nut 3,5 × 2,3 · Tasche 3 tief · Vorbohrung Ø2,5 × 7</text>
-<text x="420" y="455" class="ttl" text-anchor="middle" >Seitenansicht (montiert)</text>
+<text x="1310" y="610" class="sm" text-anchor="middle" >Groove 3.5 × 2.3 · pocket 3 deep · pilot hole Ø2.5 × 7</text>
+<text x="420" y="455" class="ttl" text-anchor="middle" >Side view (mounted)</text>
 <rect x="20" y="468" width="800" height="12" fill="url(#ceil)"/>
 <line x1="20" y1="480" x2="820" y2="480" stroke="#111" stroke-width="1.6"/>
-<text x="100" y="474" class="lbl" text-anchor="start" >Decke</text>
+<text x="100" y="474" class="lbl" text-anchor="start" >Ceiling</text>
 <rect x="66" y="480" width="708" height="156" class="o" fill="#fafafa"/>
 <rect x="38" y="636" width="764" height="16" class="o" fill="#fafafa"/>
 <rect x="38" y="652" width="764" height="8" class="o" fill="#fafafa"/>
@@ -193,7 +193,7 @@
 <circle cx="420" cy="512" r="16.2" fill="none" stroke="#555" stroke-width="0.9" stroke-dasharray="4 3"/>
 <circle cx="420" cy="512" r="2" fill="#111"/>
 <line x1="408" y1="524" x2="330" y2="600" class="ld"/>
-<text x="327" y="604" class="sm" text-anchor="end" >Prägung Ø16,2 mittig – bei Bedarf aufbohren</text>
+<text x="327" y="604" class="sm" text-anchor="end" >Knockout Ø16.2 centred – drill out if needed</text>
 <line x1="34" y1="480" x2="27" y2="480" class="d"/>
 <line x1="34" y1="660" x2="27" y2="660" class="d"/>
 <line x1="32" y1="480" x2="32" y2="660" class="dm"/>
@@ -210,7 +210,7 @@
 <line x1="802" y1="670" x2="802" y2="709" class="d"/>
 <line x1="38" y1="704" x2="802" y2="704" class="dm"/>
 <text x="420" y="699" class="dt" text-anchor="middle" >382</text>
-<text x="990" y="380" class="ttl" text-anchor="middle" >Stirnseite links</text>
+<text x="990" y="380" class="ttl" text-anchor="middle" >Left end</text>
 <rect x="850" y="390" width="280" height="10" fill="url(#ceil)"/>
 <line x1="850" y1="400" x2="1130" y2="400" stroke="#111" stroke-width="1.6"/>
 <rect x="892" y="400" width="196" height="156" class="o" fill="#fafafa"/>
@@ -226,9 +226,9 @@
 <line x1="872" y1="400" x2="872" y2="432" class="dm"/>
 <text x="866" y="416" class="dt" text-anchor="middle" transform="rotate(-90 866 416)">16</text>
 <line x1="1002" y1="444" x2="1010" y2="505" class="ld"/>
-<text x="1013" y="509" class="sm" text-anchor="start" >Prägung Ø16,2 mittig</text>
-<text x="990" y="600" class="sm" text-anchor="middle" >Stirnseite rechts gleich</text>
-<text x="1230" y="640" class="ttl" text-anchor="middle" >Detail C – Schlüsselloch (4:1)</text>
+<text x="1013" y="509" class="sm" text-anchor="start" >Knockout Ø16.2 centred</text>
+<text x="990" y="600" class="sm" text-anchor="middle" >Right end the same</text>
+<text x="1230" y="640" class="ttl" text-anchor="middle" >Detail C – keyhole (4:1)</text>
 <path d="M1050,680 H1090 A32,32 0 0 1 1122,712 V712 A32,32 0 0 1 1090,744 H1050 A32,32 0 0 1 1018,712 V712 A32,32 0 0 1 1050,680 Z" class="hid"/>
 <path d="M1050,692 H1090 A20,20 0 0 1 1110,712 V712 A20,20 0 0 1 1090,732 H1050 A20,20 0 0 1 1030,712 V712 A20,20 0 0 1 1050,692 Z" class="hid"/>
 <path d="M1067.86,703 L1090,703 A9,9 0 0 1 1090,721 L1067.86,721 A20,20 0 1 1 1067.86,703 Z" fill="#fff" stroke="#111" stroke-width="1.2"/>
@@ -238,9 +238,9 @@
 <line x1="1090" y1="692" x2="1090" y2="671" class="d"/>
 <line x1="1050" y1="676" x2="1090" y2="676" class="dm"/>
 <text x="1070" y="671" class="dt" text-anchor="middle" >10</text>
-<text x="1074" y="782" class="sm" text-anchor="middle" >Ø10 · Schlitz 4,5</text>
+<text x="1074" y="782" class="sm" text-anchor="middle" >Ø10 · slot 4.5</text>
 <path d="M1106,756 h-36" class="ld" marker-end="url(#ar)"/>
-<text x="1114" y="760" class="sm" text-anchor="start" >Lampe schieben</text>
+<text x="1114" y="760" class="sm" text-anchor="start" >slide the light</text>
 <rect x="1226" y="666" width="168" height="24" fill="url(#ceil)"/>
 <line x1="1226" y1="690" x2="1394" y2="690" stroke="#111" stroke-width="1.4"/>
 <path d="M1234,690 L1270,690 L1270,712 L1350,712 L1350,698 L1339,698 L1339,690 L1386,690 L1386,702 L1362,702 L1362,718 L1258,718 L1258,702 L1234,702 Z" fill="url(#h45)" stroke="#111" stroke-width="1.2"/>
@@ -253,31 +253,31 @@
 <line x1="1350" y1="698" x2="1429" y2="698" class="d"/>
 <line x1="1350" y1="712" x2="1429" y2="712" class="d"/>
 <line x1="1424" y1="698" x2="1424" y2="712" class="dm"/>
-<text x="1430" y="709" class="dt" text-anchor="start" >5,5</text>
-<text x="1330" y="760" class="sm" text-anchor="middle" >Schnitt längs · Restwand innen 1,5</text>
-<text x="40" y="735" class="ttl" text-anchor="start" >Hinweise</text>
-<text x="40" y="760" class="lbl" text-anchor="start" >1. Deckenmontage, Lichtseite nach unten, Netzteil ⑳ innen. Wand 3 mm, Radien 6 / 8, ISO 2768-m, Maße in mm.</text>
-<text x="40" y="780" class="lbl" text-anchor="start" >2. Je eine Prägung Ø16,2 mittig an allen 4 Seiten (0,8 mm Restwand): eine für ⑨, eine für ⑩ mit Stufenbohrer öffnen.</text>
-<text x="40" y="800" class="lbl" text-anchor="start" >3. Matrix 8×32 ist flexibel: mit Wärmeleitkleber ㉓ auf Alu-Platte ④ kleben (Lötpunkte in den Fenstern), flach beschweren, 24 h aushärten. Anschlüsse oben: Einspeisung Mitte, JST an den Enden.</text>
-<text x="40" y="820" class="lbl" text-anchor="start" >4. Alle Schrauben direkt ins Harz (M3 selbstschneidend, Senkkopf, Senkung 90° Ø6,3, Vorbohrung Ø2,5) – keine Einsätze. Netzteil mit 2 Bügeln ㉒.</text>
-<text x="40" y="840" class="lbl" text-anchor="start" >5. Decke: 2 Schlüssellöcher (Detail C, nach innen geschlossen). Lampe fertig montiert einhängen und 10 mm schieben.</text>
-<text x="40" y="860" class="lbl" text-anchor="start" >6. Vor dem Öffnen Netzstecker ziehen. 230-V-Klemmen nur WAGO 221 (fingersicher). Abstand LED → Diffusor 20.</text>
+<text x="1430" y="709" class="dt" text-anchor="start" >5.5</text>
+<text x="1330" y="760" class="sm" text-anchor="middle" >Lengthwise section · remaining wall inside 1.5</text>
+<text x="40" y="735" class="ttl" text-anchor="start" >Notes</text>
+<text x="40" y="760" class="lbl" text-anchor="start" >1. Ceiling mount, light side down, power supply ⑳ inside. Wall 3 mm, radii 6 / 8, ISO 2768-m, dimensions in mm.</text>
+<text x="40" y="780" class="lbl" text-anchor="start" >2. One knockout Ø16.2 centred on each of the 4 sides (0.8 mm remaining wall): open one for ⑨ and one for ⑩ with a step drill.</text>
+<text x="40" y="800" class="lbl" text-anchor="start" >3. The 8×32 matrix is flexible: glue it onto the alu plate ④ with thermal adhesive ㉓ (solder pads in the windows), weigh it down flat, cure 24 h. Connections at the top: feed in the middle, JST at the ends.</text>
+<text x="40" y="820" class="lbl" text-anchor="start" >4. All screws go straight into the resin (M3 self-tapping, countersunk, 90° countersink Ø6.3, pilot hole Ø2.5) – no inserts. Power supply with 2 bars ㉒.</text>
+<text x="40" y="840" class="lbl" text-anchor="start" >5. Ceiling: 2 keyholes (detail C, closed towards the inside). Hang the fully assembled light on and slide it 10 mm.</text>
+<text x="40" y="860" class="lbl" text-anchor="start" >6. Unplug the mains plug before opening. 230 V terminals only WAGO 221 (finger-safe). Distance LED → diffuser 20.</text>
 <rect x="900" y="820" width="580" height="165" fill="#fff" stroke="#111" stroke-width="1.6"/>
 <line x1="900" y1="875" x2="1480" y2="875" stroke="#111"/>
-<text x="916" y="857.4" font-size="22" font-weight="700" fill="#111">BalkonLampe – Gehäuse</text>
+<text x="916" y="857.4" font-size="22" font-weight="700" fill="#111">Outdoor Light – Housing</text>
 <line x1="1190" y1="875" x2="1190" y2="930" stroke="#111"/>
-<text x="916" y="894.8" class="sm" text-anchor="start" >Benennung</text>
-<text x="916" y="917.9" class="lbl" text-anchor="start" >Deckenleuchte 8×32 LED</text>
+<text x="916" y="894.8" class="sm" text-anchor="start" >Description</text>
+<text x="916" y="917.9" class="lbl" text-anchor="start" >Ceiling light 8×32 LED</text>
 <text x="1206" y="894.8" class="sm" text-anchor="start" >Material</text>
-<text x="1206" y="917.9" class="lbl" text-anchor="start" >9000HE Resin (JLC3DP), UV-Klarlack</text>
+<text x="1206" y="917.9" class="lbl" text-anchor="start" >9000HE Resin (JLC3DP), UV clear coat</text>
 <line x1="900" y1="930" x2="1480" y2="930" stroke="#111"/>
 <line x1="1190" y1="930" x2="1190" y2="985" stroke="#111"/>
-<text x="916" y="949.8" class="sm" text-anchor="start" >Maßstab</text>
-<text x="916" y="972.9" class="lbl" text-anchor="start" >Ansichten 2 px/mm, Schnitt 1,3×, Detail 4:1</text>
-<text x="1206" y="949.8" class="sm" text-anchor="start" >Datum / Blatt</text>
-<text x="1206" y="972.9" class="lbl" text-anchor="start" >04.12.2026 · 1/3</text>
+<text x="916" y="949.8" class="sm" text-anchor="start" >Scale</text>
+<text x="916" y="972.9" class="lbl" text-anchor="start" >Views 2 px/mm, section 1.3×, detail 4:1</text>
+<text x="1206" y="949.8" class="sm" text-anchor="start" >Date / sheet</text>
+<text x="1206" y="972.9" class="lbl" text-anchor="start" >2026-12-04 · 1/3</text>
 <rect x="10" y="1010" width="1480" height="900" fill="none" stroke="#111" stroke-width="2"/>
-<text x="560" y="1050" class="ttl" text-anchor="middle" >Innenansicht – Blende, Diffusor, Platte abgenommen</text>
+<text x="560" y="1050" class="ttl" text-anchor="middle" >Inside view – bezel, diffuser, plate removed</text>
 <path d="M102.5,1102.5 H1017.5 A20,20 0 0 1 1037.5,1122.5 V1397.5 A20,20 0 0 1 1017.5,1417.5 H102.5 A20,20 0 0 1 82.5,1397.5 V1122.5 A20,20 0 0 1 102.5,1102.5 Z" fill="#f4f4f4" stroke="#111" stroke-width="1.4"/>
 <path d="M112.5,1127.5 H1007.5 A5,5 0 0 1 1012.5,1132.5 V1387.5 A5,5 0 0 1 1007.5,1392.5 H112.5 A5,5 0 0 1 107.5,1387.5 V1132.5 A5,5 0 0 1 112.5,1127.5 Z" fill="none" stroke="#111" stroke-width="0.8"/>
 <path d="M120.88,1131.88 H999.12 A9,9 0 0 1 1008.12,1140.88 V1379.12 A9,9 0 0 1 999.12,1388.12 H120.88 A9,9 0 0 1 111.88,1379.12 V1140.88 A9,9 0 0 1 120.88,1131.88 Z" fill="none" stroke="#888" stroke-width="0.6"/>
@@ -355,7 +355,7 @@
 <rect x="539.75" y="1375.75" width="40.5" height="6" fill="#fff" stroke="#111" stroke-width="0.8" stroke-dasharray="3 2"/>
 <rect x="995.75" y="1239.75" width="6" height="40.5" fill="#fff" stroke="#111" stroke-width="0.8" stroke-dasharray="3 2"/>
 <rect x="126.25" y="1170" width="163.75" height="127.5" fill="none" stroke="#d62828" stroke-width="1.2" stroke-dasharray="6 4"/>
-<text x="218.75" y="1312.5" class="sm" text-anchor="middle" fill="#d62828">230-V-Bereich</text>
+<text x="218.75" y="1312.5" class="sm" text-anchor="middle" fill="#d62828">230 V area</text>
 <path d="M797.5,1260 L807.5,1260" class="cab"/>
 <rect x="885" y="1193.5" width="77.75" height="46.5" fill="#e8eef2" stroke="#555" rx="2"/>
 <rect x="887.5" y="1198.5" width="11.5" height="36.5" fill="#f28c28"/>
@@ -392,44 +392,44 @@
 <path d="M815,1225 C785,1265 760,1296.5 800,1336.5" class="wr"/>
 <path d="M822.5,1225 C792.5,1265 760,1305.5 800,1345.5" class="wb"/>
 <line x1="890" y1="1197.5" x2="1052" y2="1080" class="ld"/>
-<text x="1055" y="1084" class="lbl" text-anchor="start" >⑤ JST-Eingang: DIN + GND (Fenster)</text>
+<text x="1055" y="1084" class="lbl" text-anchor="start" >⑤ JST input: DIN + GND (window)</text>
 <line x1="820" y1="1185" x2="1052" y2="1110" class="ld"/>
 <text x="1055" y="1114" class="lbl" text-anchor="start" >⑫ XIAO ESP32-S3</text>
 <line x1="865" y1="1200" x2="1052" y2="1140" class="ld"/>
-<text x="1055" y="1144" class="lbl" text-anchor="start" >W11/W12 → 5V-Pin</text>
+<text x="1055" y="1144" class="lbl" text-anchor="start" >W11/W12 → 5V pin</text>
 <line x1="955" y1="1210" x2="1052" y2="1180" class="ld"/>
 <text x="1055" y="1184" class="lbl" text-anchor="start" >⑰ WAGO +5V</text>
 <line x1="987.5" y1="1275" x2="1052" y2="1220" class="ld"/>
-<text x="1055" y="1224" class="lbl" text-anchor="start" >⑩ Belüftung M16 (Beispiel)</text>
+<text x="1055" y="1224" class="lbl" text-anchor="start" >⑩ Vent M16 (example)</text>
 <line x1="955" y1="1310" x2="1052" y2="1260" class="ld"/>
 <text x="1055" y="1264" class="lbl" text-anchor="start" >⑰ WAGO GND</text>
 <line x1="837.5" y1="1355" x2="1052" y2="1340" class="ld"/>
-<text x="1055" y="1344" class="lbl" text-anchor="start" >⑬ Pegelwandler (optional)</text>
+<text x="1055" y="1344" class="lbl" text-anchor="start" >⑬ Level shifter (optional)</text>
 <line x1="887.5" y1="1340" x2="1052" y2="1380" class="ld"/>
 <text x="1055" y="1384" class="lbl" text-anchor="start" >⑭ 330 Ω (optional)</text>
 <line x1="207.5" y1="1177.5" x2="200" y2="1090" class="ld"/>
 <text x="200" y="1086" class="lbl" text-anchor="middle" >⑲ WAGO L / N / PE</text>
 <line x1="122.5" y1="1240" x2="90" y2="1450" class="ld"/>
-<text x="90" y="1463" class="lbl" text-anchor="middle" >⑨ M16 (Beispiel)</text>
+<text x="90" y="1463" class="lbl" text-anchor="middle" >⑨ M16 (example)</text>
 <line x1="672.5" y1="1345" x2="640" y2="1470" class="ld"/>
-<text x="640" y="1483" class="lbl" text-anchor="middle" >㉒ Klemmbügel auf Säulen</text>
+<text x="640" y="1483" class="lbl" text-anchor="middle" >㉒ Clamp bars on pillars</text>
 <line x1="560" y1="1378.75" x2="240" y2="1470" class="ld"/>
-<text x="240" y="1483" class="lbl" text-anchor="middle" >Prägungen mittig: nur benötigte aufbohren</text>
+<text x="240" y="1483" class="lbl" text-anchor="middle" >Knockouts centred: drill out only those needed</text>
 <line x1="400.83" y1="1280" x2="380" y2="1450" class="ld"/>
-<text x="380" y="1463" class="lbl" text-anchor="middle" >⑪ Schlüsselloch unter dem Netzteil</text>
+<text x="380" y="1463" class="lbl" text-anchor="middle" >⑪ Keyhole under the power supply</text>
 <line x1="560" y1="1197.5" x2="520" y2="1080" class="ld"/>
-<text x="520" y="1076" class="lbl" text-anchor="middle" >⑤ Einspeisung Mitte (Fenster)</text>
+<text x="520" y="1076" class="lbl" text-anchor="middle" >⑤ Feed, middle (window)</text>
 <line x1="600" y1="1177.5" x2="650" y2="1080" class="ld"/>
-<text x="650" y="1076" class="lbl" text-anchor="middle" >⑮ Elko</text>
-<text x="40" y="1530" class="ttl" text-anchor="start" >Verdrahtung</text>
+<text x="650" y="1076" class="lbl" text-anchor="middle" >⑮ Capacitor</text>
+<text x="40" y="1530" class="ttl" text-anchor="start" >Wiring</text>
 <rect x="190" y="1544" width="680" height="336" fill="none" stroke="#777" stroke-width="1" stroke-dasharray="8 4"/>
-<text x="200" y="1560" class="sm" text-anchor="start" >im Gehäuse</text>
+<text x="200" y="1560" class="sm" text-anchor="start" >in the housing</text>
 <rect x="40" y="1560" width="110" height="44" fill="#fff" stroke="#111"/>
-<text x="95" y="1578" class="lbl" text-anchor="middle" >230 V Steckdose</text>
+<text x="95" y="1578" class="lbl" text-anchor="middle" >230 V socket</text>
 <text x="95" y="1594" class="sm" text-anchor="middle" >IP44</text>
 <rect x="186" y="1560" width="8" height="62" fill="#555"/>
 <text x="190" y="1636" class="sm" text-anchor="middle" >⑨</text>
-<text x="95" y="1622" class="sm" text-anchor="middle" >K3 3×1,0</text>
+<text x="95" y="1622" class="sm" text-anchor="middle" >K3 3×1.0</text>
 <path d="M150,1574 L240,1574" class="wbr"/>
 <path d="M150,1586 L220,1586 L220,1594 L240,1594" class="wbl"/>
 <path d="M150,1598 L210,1598 L210,1614 L240,1614" class="wy"/>
@@ -440,7 +440,7 @@
 <text x="260" y="1598" class="sm" text-anchor="middle" >⑲ N</text>
 <rect x="240" y="1606" width="40" height="16" fill="#f6d2b0" stroke="#111"/>
 <text x="260" y="1618" class="sm" text-anchor="middle" >⑲ PE</text>
-<text x="240" y="1636" class="sm" text-anchor="start" >PE nur isoliert</text>
+<text x="240" y="1636" class="sm" text-anchor="start" >PE insulated only</text>
 <rect x="330" y="1560" width="120" height="80" fill="#e9ecef" stroke="#111"/>
 <text x="390" y="1590" class="lbl" text-anchor="middle" font-weight="600">⑳ LPV-100-5</text>
 <text x="390" y="1606" class="sm" text-anchor="middle" >230 V → 5 V 12 A</text>
@@ -453,20 +453,20 @@
 <text x="580" y="1634" class="sm" text-anchor="middle" >⑰ GND</text>
 <rect x="740" y="1560" width="120" height="120" fill="#e6f2e8" stroke="#111"/>
 <text x="800" y="1554" class="lbl" text-anchor="middle" >⑤ Matrix 8×32</text>
-<text x="746" y="1584" class="sm" text-anchor="start" >+5V Mitte</text>
-<text x="746" y="1624" class="sm" text-anchor="start" >GND Mitte</text>
+<text x="746" y="1584" class="sm" text-anchor="start" >+5V middle</text>
+<text x="746" y="1624" class="sm" text-anchor="start" >GND middle</text>
 <text x="746" y="1644" class="sm" text-anchor="start" >DIN (JST)</text>
 <text x="746" y="1669" class="sm" text-anchor="start" >GND (JST)</text>
 <path d="M702,1620 L702,1665 L740,1665" class="wb"/>
-<text x="746" y="1702" class="sm" text-anchor="start" >JST-Ausgang am anderen Ende:</text>
-<text x="746" y="1716" class="sm" text-anchor="start" >isolieren, nicht anschließen</text>
+<text x="746" y="1702" class="sm" text-anchor="start" >JST output at the other end:</text>
+<text x="746" y="1716" class="sm" text-anchor="start" >insulate, do not connect</text>
 <path d="M725,1580 V1596 M725,1604 V1620" stroke="#111" stroke-width="1.2"/>
 <line x1="717" y1="1596" x2="733" y2="1596" stroke="#111" stroke-width="2"/>
 <path d="M717,1605 Q725,1600 733,1605" fill="none" stroke="#111" stroke-width="2"/>
 <text x="652" y="1564" class="sm" text-anchor="middle" >⑮ 1000 µF</text>
 <path d="M518,1580 L518,1680" class="wr"/>
 <path d="M532,1620 L532,1680" class="wb"/>
-<text x="506" y="1668" class="sm" text-anchor="end" >an 5V-Pin / GND-Pin</text>
+<text x="506" y="1668" class="sm" text-anchor="end" >to 5V pin / GND pin</text>
 <rect x="480" y="1680" width="90" height="75" fill="#dfe7f3" stroke="#111"/>
 <text x="525" y="1716" class="lbl" text-anchor="middle" >⑫ XIAO</text>
 <text x="525" y="1731" class="sm" text-anchor="middle" >ESP32-S3</text>
@@ -474,7 +474,7 @@
 <text x="566" y="1719" class="sm" text-anchor="end" >GND</text>
 <text x="566" y="1739" class="sm" text-anchor="end" >D0</text>
 <rect x="600" y="1680" width="70" height="75" fill="#e6efe8" stroke="#111"/>
-<text x="635" y="1674" class="sm" text-anchor="middle" >⑬ Modul (optional)</text>
+<text x="635" y="1674" class="sm" text-anchor="middle" >⑬ Module (optional)</text>
 <text x="604" y="1699" class="sm" text-anchor="start" >VCC</text>
 <text x="604" y="1719" class="sm" text-anchor="start" >GND</text>
 <text x="604" y="1739" class="sm" text-anchor="start" >A1</text>
@@ -492,39 +492,39 @@
 <circle cx="725" cy="1620" r="2.5" fill="#111"/>
 <circle cx="518" cy="1580" r="2.5" fill="#111"/>
 <circle cx="532" cy="1620" r="2.5" fill="#111"/>
-<text x="210" y="1810" class="sm" text-anchor="start" >OE des Moduls auf GND, falls nicht schon auf der Platine</text>
+<text x="210" y="1810" class="sm" text-anchor="start" >Module OE to GND, unless already done on the board</text>
 <text x="210" y="1828" class="sm" text-anchor="start" >Firmware: GPIO1 (D0), SK6812 RGBW, 256 LEDs</text>
-<text x="210" y="1846" class="sm" text-anchor="start" >ABL 10 A in der Firmware – Netzteil kann 12 A</text>
-<text x="1032" y="1478" class="ttl" text-anchor="start" >Montage</text>
-<text x="1110" y="1478" class="sm" text-anchor="start" >0. Prägungen für ⑨ und ⑩ mit Stufenbohrer öffnen.</text>
-<text x="1032" y="1500" class="sm" text-anchor="start" >1. Firmware per USB flashen (Netzteil getrennt), mit der Matrix testen.</text>
-<text x="1032" y="1517" class="sm" text-anchor="start" >2. Am Tisch: Netzteil auflegen, 2 Klemmbügel ㉒.</text>
-<text x="1032" y="1534" class="sm" text-anchor="start" >3. 230-V-Kabel durch ⑨ an ⑲; Netzteiladern kürzen.</text>
-<text x="1032" y="1551" class="sm" text-anchor="start" >4. 5-V-Seite verdrahten, XIAO + Modul aufkleben ⑯.</text>
-<text x="1032" y="1568" class="sm" text-anchor="start" >5. Matrix (auf ④) anschließen, Platte festschrauben.</text>
-<text x="1032" y="1585" class="sm" text-anchor="start" >6. Dichtschnur, Diffusor, Blende.</text>
-<text x="1032" y="1602" class="sm" text-anchor="start" >7. Decke: 2× ⑪ im Abstand 127,3, Köpfe 2,5 mm vorstehen.</text>
-<text x="1032" y="1619" class="sm" text-anchor="start" >8. Lampe einhängen, 10 mm schieben, Stecker rein.</text>
-<text x="1032" y="1650" class="ttl" text-anchor="start" >Sicherheit</text>
-<text x="1032" y="1672" class="sm" text-anchor="start" >230 V nur im linken Bereich, nur WAGO 221.</text>
-<text x="1032" y="1689" class="sm" text-anchor="start" >PE nur isoliert in eigener Klemme (Netzteil SK II).</text>
-<text x="1032" y="1706" class="sm" text-anchor="start" >Vor dem Öffnen immer Stecker ziehen.</text>
+<text x="210" y="1846" class="sm" text-anchor="start" >ABL 10 A in the firmware – power supply can do 12 A</text>
+<text x="1032" y="1478" class="ttl" text-anchor="start" >Assembly</text>
+<text x="1110" y="1478" class="sm" text-anchor="start" >0. Open the knockouts for ⑨ and ⑩ with a step drill.</text>
+<text x="1032" y="1500" class="sm" text-anchor="start" >1. Flash the firmware via USB (power supply unplugged), test with the matrix.</text>
+<text x="1032" y="1517" class="sm" text-anchor="start" >2. On the table: put the power supply in, 2 clamp bars ㉒.</text>
+<text x="1032" y="1534" class="sm" text-anchor="start" >3. 230 V cable through ⑨ to ⑲; shorten the supply wires.</text>
+<text x="1032" y="1551" class="sm" text-anchor="start" >4. Wire the 5 V side, stick on XIAO + module ⑯.</text>
+<text x="1032" y="1568" class="sm" text-anchor="start" >5. Connect the matrix (on ④), screw the plate down.</text>
+<text x="1032" y="1585" class="sm" text-anchor="start" >6. Sealing cord, diffuser, bezel.</text>
+<text x="1032" y="1602" class="sm" text-anchor="start" >7. Ceiling: 2× ⑪ 127.3 apart, heads stick out 2.5 mm.</text>
+<text x="1032" y="1619" class="sm" text-anchor="start" >8. Hang the light on, slide 10 mm, plug in.</text>
+<text x="1032" y="1650" class="ttl" text-anchor="start" >Safety</text>
+<text x="1032" y="1672" class="sm" text-anchor="start" >230 V only in the left area, only WAGO 221.</text>
+<text x="1032" y="1689" class="sm" text-anchor="start" >PE insulated only, own terminal (supply class II).</text>
+<text x="1032" y="1706" class="sm" text-anchor="start" >Always unplug before opening.</text>
 <rect x="900" y="1745" width="580" height="150" fill="#fff" stroke="#111" stroke-width="1.6"/>
 <line x1="900" y1="1795" x2="1480" y2="1795" stroke="#111"/>
-<text x="916" y="1779" font-size="22" font-weight="700" fill="#111">BalkonLampe – Innenaufbau</text>
+<text x="916" y="1779" font-size="22" font-weight="700" fill="#111">Outdoor Light – Internal layout</text>
 <line x1="1190" y1="1795" x2="1190" y2="1845" stroke="#111"/>
-<text x="916" y="1813" class="sm" text-anchor="start" >Benennung</text>
-<text x="916" y="1834" class="lbl" text-anchor="start" >Elektronik, Verdrahtung</text>
-<text x="1206" y="1813" class="sm" text-anchor="start" >Ausführung</text>
-<text x="1206" y="1834" class="lbl" text-anchor="start" >Netzteil im Gehäuse</text>
+<text x="916" y="1813" class="sm" text-anchor="start" >Description</text>
+<text x="916" y="1834" class="lbl" text-anchor="start" >Electronics, wiring</text>
+<text x="1206" y="1813" class="sm" text-anchor="start" >Variant</text>
+<text x="1206" y="1834" class="lbl" text-anchor="start" >Power supply in the housing</text>
 <line x1="900" y1="1845" x2="1480" y2="1845" stroke="#111"/>
 <line x1="1190" y1="1845" x2="1190" y2="1895" stroke="#111"/>
-<text x="916" y="1863" class="sm" text-anchor="start" >Maßstab</text>
-<text x="916" y="1884" class="lbl" text-anchor="start" >Innenansicht 2,5 px/mm</text>
-<text x="1206" y="1863" class="sm" text-anchor="start" >Datum / Blatt</text>
-<text x="1206" y="1884" class="lbl" text-anchor="start" >04.12.2026 · 2/3</text>
+<text x="916" y="1863" class="sm" text-anchor="start" >Scale</text>
+<text x="916" y="1884" class="lbl" text-anchor="start" >Inside view 2.5 px/mm</text>
+<text x="1206" y="1863" class="sm" text-anchor="start" >Date / sheet</text>
+<text x="1206" y="1884" class="lbl" text-anchor="start" >2026-12-04 · 2/3</text>
 <rect x="10" y="1920" width="1480" height="770" fill="none" stroke="#111" stroke-width="2"/>
-<text x="40" y="1958" class="ttl" text-anchor="start" >Kabelliste</text>
+<text x="40" y="1958" class="ttl" text-anchor="start" >Cable list</text>
 <rect x="40" y="1970" width="800" height="516" fill="none" stroke="#111" stroke-width="1.2"/>
 <line x1="40" y1="1998" x2="840" y2="1998" stroke="#111"/>
 <line x1="84" y1="1970" x2="84" y2="2486" stroke="#111" stroke-width="0.6"/>
@@ -532,139 +532,139 @@
 <line x1="500" y1="1970" x2="500" y2="2486" stroke="#111" stroke-width="0.6"/>
 <line x1="620" y1="1970" x2="620" y2="2486" stroke="#111" stroke-width="0.6"/>
 <line x1="740" y1="1970" x2="740" y2="2486" stroke="#111" stroke-width="0.6"/>
-<text x="46" y="1989" class="lbl" text-anchor="start" font-weight="600">Nr</text>
-<text x="90" y="1989" class="lbl" text-anchor="start" font-weight="600">Von</text>
-<text x="276" y="1989" class="lbl" text-anchor="start" font-weight="600">Nach</text>
-<text x="506" y="1989" class="lbl" text-anchor="start" font-weight="600">Leitung</text>
-<text x="626" y="1989" class="lbl" text-anchor="start" font-weight="600">Farbe</text>
-<text x="746" y="1989" class="lbl" text-anchor="start" font-weight="600">Länge</text>
+<text x="46" y="1989" class="lbl" text-anchor="start" font-weight="600">No</text>
+<text x="90" y="1989" class="lbl" text-anchor="start" font-weight="600">From</text>
+<text x="276" y="1989" class="lbl" text-anchor="start" font-weight="600">To</text>
+<text x="506" y="1989" class="lbl" text-anchor="start" font-weight="600">Cable</text>
+<text x="626" y="1989" class="lbl" text-anchor="start" font-weight="600">Colour</text>
+<text x="746" y="1989" class="lbl" text-anchor="start" font-weight="600">Length</text>
 <text x="46" y="2018" class="lbl" text-anchor="start" >W1</text>
-<text x="90" y="2018" class="lbl" text-anchor="start" >Schukostecker</text>
-<text x="276" y="2018" class="lbl" text-anchor="start" >durch ⑨ (gewählte Prägung)</text>
-<text x="506" y="2018" class="lbl" text-anchor="start" >K3 3×1,0</text>
+<text x="90" y="2018" class="lbl" text-anchor="start" >Schuko plug</text>
+<text x="276" y="2018" class="lbl" text-anchor="start" >through ⑨ (chosen knockout)</text>
+<text x="506" y="2018" class="lbl" text-anchor="start" >K3 3×1.0</text>
 <text x="626" y="2018" class="lbl" text-anchor="start" >–</text>
-<text x="746" y="2018" class="lbl" text-anchor="start" >nach Bedarf</text>
+<text x="746" y="2018" class="lbl" text-anchor="start" >as needed</text>
 <text x="46" y="2042" class="lbl" text-anchor="start" >W2</text>
-<text x="90" y="2042" class="lbl" text-anchor="start" >K3 braun (L)</text>
+<text x="90" y="2042" class="lbl" text-anchor="start" >K3 brown (L)</text>
 <text x="276" y="2042" class="lbl" text-anchor="start" >⑲ WAGO L</text>
-<text x="506" y="2042" class="lbl" text-anchor="start" >K3-Ader</text>
-<text x="626" y="2042" class="lbl" text-anchor="start" >braun</text>
+<text x="506" y="2042" class="lbl" text-anchor="start" >K3 core</text>
+<text x="626" y="2042" class="lbl" text-anchor="start" >brown</text>
 <text x="746" y="2042" class="lbl" text-anchor="start" >5 cm</text>
 <text x="46" y="2066" class="lbl" text-anchor="start" >W3</text>
-<text x="90" y="2066" class="lbl" text-anchor="start" >K3 blau (N)</text>
+<text x="90" y="2066" class="lbl" text-anchor="start" >K3 blue (N)</text>
 <text x="276" y="2066" class="lbl" text-anchor="start" >⑲ WAGO N</text>
-<text x="506" y="2066" class="lbl" text-anchor="start" >K3-Ader</text>
-<text x="626" y="2066" class="lbl" text-anchor="start" >blau</text>
+<text x="506" y="2066" class="lbl" text-anchor="start" >K3 core</text>
+<text x="626" y="2066" class="lbl" text-anchor="start" >blue</text>
 <text x="746" y="2066" class="lbl" text-anchor="start" >5 cm</text>
 <text x="46" y="2090" class="lbl" text-anchor="start" >W4</text>
-<text x="90" y="2090" class="lbl" text-anchor="start" >K3 grün-gelb (PE)</text>
-<text x="276" y="2090" class="lbl" text-anchor="start" >⑲ WAGO PE (nur isoliert)</text>
-<text x="506" y="2090" class="lbl" text-anchor="start" >K3-Ader</text>
-<text x="626" y="2090" class="lbl" text-anchor="start" >grün-gelb</text>
+<text x="90" y="2090" class="lbl" text-anchor="start" >K3 green-yellow (PE)</text>
+<text x="276" y="2090" class="lbl" text-anchor="start" >⑲ WAGO PE (insulated only)</text>
+<text x="506" y="2090" class="lbl" text-anchor="start" >K3 core</text>
+<text x="626" y="2090" class="lbl" text-anchor="start" >green-yellow</text>
 <text x="746" y="2090" class="lbl" text-anchor="start" >5 cm</text>
 <text x="46" y="2114" class="lbl" text-anchor="start" >W5</text>
-<text x="90" y="2114" class="lbl" text-anchor="start" >⑳ AC braun</text>
+<text x="90" y="2114" class="lbl" text-anchor="start" >⑳ AC brown</text>
 <text x="276" y="2114" class="lbl" text-anchor="start" >⑲ WAGO L</text>
-<text x="506" y="2114" class="lbl" text-anchor="start" >werkseitig</text>
-<text x="626" y="2114" class="lbl" text-anchor="start" >braun</text>
-<text x="746" y="2114" class="lbl" text-anchor="start" >kürzen</text>
+<text x="506" y="2114" class="lbl" text-anchor="start" >factory</text>
+<text x="626" y="2114" class="lbl" text-anchor="start" >brown</text>
+<text x="746" y="2114" class="lbl" text-anchor="start" >shorten</text>
 <text x="46" y="2138" class="lbl" text-anchor="start" >W6</text>
-<text x="90" y="2138" class="lbl" text-anchor="start" >⑳ AC blau</text>
+<text x="90" y="2138" class="lbl" text-anchor="start" >⑳ AC blue</text>
 <text x="276" y="2138" class="lbl" text-anchor="start" >⑲ WAGO N</text>
-<text x="506" y="2138" class="lbl" text-anchor="start" >werkseitig</text>
-<text x="626" y="2138" class="lbl" text-anchor="start" >blau</text>
-<text x="746" y="2138" class="lbl" text-anchor="start" >kürzen</text>
+<text x="506" y="2138" class="lbl" text-anchor="start" >factory</text>
+<text x="626" y="2138" class="lbl" text-anchor="start" >blue</text>
+<text x="746" y="2138" class="lbl" text-anchor="start" >shorten</text>
 <text x="46" y="2162" class="lbl" text-anchor="start" >W7</text>
-<text x="90" y="2162" class="lbl" text-anchor="start" >⑳ DC rot</text>
-<text x="276" y="2162" class="lbl" text-anchor="start" >⑰ WAGO +5V, Port 1</text>
-<text x="506" y="2162" class="lbl" text-anchor="start" >werkseitig</text>
-<text x="626" y="2162" class="lbl" text-anchor="start" >rot</text>
-<text x="746" y="2162" class="lbl" text-anchor="start" >kürzen</text>
+<text x="90" y="2162" class="lbl" text-anchor="start" >⑳ DC red</text>
+<text x="276" y="2162" class="lbl" text-anchor="start" >⑰ WAGO +5V, port 1</text>
+<text x="506" y="2162" class="lbl" text-anchor="start" >factory</text>
+<text x="626" y="2162" class="lbl" text-anchor="start" >red</text>
+<text x="746" y="2162" class="lbl" text-anchor="start" >shorten</text>
 <text x="46" y="2186" class="lbl" text-anchor="start" >W8</text>
-<text x="90" y="2186" class="lbl" text-anchor="start" >⑳ DC schwarz</text>
-<text x="276" y="2186" class="lbl" text-anchor="start" >⑰ WAGO GND, Port 1</text>
-<text x="506" y="2186" class="lbl" text-anchor="start" >werkseitig</text>
-<text x="626" y="2186" class="lbl" text-anchor="start" >schwarz</text>
-<text x="746" y="2186" class="lbl" text-anchor="start" >kürzen</text>
+<text x="90" y="2186" class="lbl" text-anchor="start" >⑳ DC black</text>
+<text x="276" y="2186" class="lbl" text-anchor="start" >⑰ WAGO GND, port 1</text>
+<text x="506" y="2186" class="lbl" text-anchor="start" >factory</text>
+<text x="626" y="2186" class="lbl" text-anchor="start" >black</text>
+<text x="746" y="2186" class="lbl" text-anchor="start" >shorten</text>
 <text x="46" y="2210" class="lbl" text-anchor="start" >W9</text>
-<text x="90" y="2210" class="lbl" text-anchor="start" >⑰ +5V, Port 2</text>
-<text x="276" y="2210" class="lbl" text-anchor="start" >⑤ Einspeisung Mitte rot</text>
-<text x="506" y="2210" class="lbl" text-anchor="start" >K1 1,5 mm²</text>
-<text x="626" y="2210" class="lbl" text-anchor="start" >rot</text>
+<text x="90" y="2210" class="lbl" text-anchor="start" >⑰ +5V, port 2</text>
+<text x="276" y="2210" class="lbl" text-anchor="start" >⑤ feed, middle, red</text>
+<text x="506" y="2210" class="lbl" text-anchor="start" >K1 1.5 mm²</text>
+<text x="626" y="2210" class="lbl" text-anchor="start" >red</text>
 <text x="746" y="2210" class="lbl" text-anchor="start" >25 cm</text>
 <text x="46" y="2234" class="lbl" text-anchor="start" >W10</text>
-<text x="90" y="2234" class="lbl" text-anchor="start" >⑰ GND, Port 2</text>
-<text x="276" y="2234" class="lbl" text-anchor="start" >⑤ Einspeisung Mitte schwarz</text>
-<text x="506" y="2234" class="lbl" text-anchor="start" >K1 1,5 mm²</text>
-<text x="626" y="2234" class="lbl" text-anchor="start" >schwarz</text>
+<text x="90" y="2234" class="lbl" text-anchor="start" >⑰ GND, port 2</text>
+<text x="276" y="2234" class="lbl" text-anchor="start" >⑤ feed, middle, black</text>
+<text x="506" y="2234" class="lbl" text-anchor="start" >K1 1.5 mm²</text>
+<text x="626" y="2234" class="lbl" text-anchor="start" >black</text>
 <text x="746" y="2234" class="lbl" text-anchor="start" >25 cm</text>
 <text x="46" y="2258" class="lbl" text-anchor="start" >W11</text>
-<text x="90" y="2258" class="lbl" text-anchor="start" >⑰ +5V, Port 3</text>
-<text x="276" y="2258" class="lbl" text-anchor="start" >⑫ XIAO 5V-Pin (angelötet)</text>
-<text x="506" y="2258" class="lbl" text-anchor="start" >K2 0,25 mm²</text>
-<text x="626" y="2258" class="lbl" text-anchor="start" >rot</text>
+<text x="90" y="2258" class="lbl" text-anchor="start" >⑰ +5V, port 3</text>
+<text x="276" y="2258" class="lbl" text-anchor="start" >⑫ XIAO 5V pin (soldered)</text>
+<text x="506" y="2258" class="lbl" text-anchor="start" >K2 0.25 mm²</text>
+<text x="626" y="2258" class="lbl" text-anchor="start" >red</text>
 <text x="746" y="2258" class="lbl" text-anchor="start" >15 cm</text>
 <text x="46" y="2282" class="lbl" text-anchor="start" >W12</text>
-<text x="90" y="2282" class="lbl" text-anchor="start" >⑰ GND, Port 3</text>
-<text x="276" y="2282" class="lbl" text-anchor="start" >⑫ XIAO GND-Pin (angelötet)</text>
-<text x="506" y="2282" class="lbl" text-anchor="start" >K2 0,25 mm²</text>
-<text x="626" y="2282" class="lbl" text-anchor="start" >schwarz</text>
+<text x="90" y="2282" class="lbl" text-anchor="start" >⑰ GND, port 3</text>
+<text x="276" y="2282" class="lbl" text-anchor="start" >⑫ XIAO GND pin (soldered)</text>
+<text x="506" y="2282" class="lbl" text-anchor="start" >K2 0.25 mm²</text>
+<text x="626" y="2282" class="lbl" text-anchor="start" >black</text>
 <text x="746" y="2282" class="lbl" text-anchor="start" >15 cm</text>
 <text x="46" y="2306" class="lbl" text-anchor="start" >W13</text>
 <text x="90" y="2306" class="lbl" text-anchor="start" >⑫ XIAO D0</text>
-<text x="276" y="2306" class="lbl" text-anchor="start" >⑬ Modul A1</text>
+<text x="276" y="2306" class="lbl" text-anchor="start" >⑬ module A1</text>
 <text x="506" y="2306" class="lbl" text-anchor="start" >㉑ Dupont</text>
-<text x="626" y="2306" class="lbl" text-anchor="start" >grün</text>
+<text x="626" y="2306" class="lbl" text-anchor="start" >green</text>
 <text x="746" y="2306" class="lbl" text-anchor="start" >10 cm</text>
 <text x="46" y="2330" class="lbl" text-anchor="start" >W14</text>
 <text x="90" y="2330" class="lbl" text-anchor="start" >⑫ XIAO 5V</text>
-<text x="276" y="2330" class="lbl" text-anchor="start" >⑬ Modul VCC</text>
+<text x="276" y="2330" class="lbl" text-anchor="start" >⑬ module VCC</text>
 <text x="506" y="2330" class="lbl" text-anchor="start" >㉑ Dupont</text>
-<text x="626" y="2330" class="lbl" text-anchor="start" >rot</text>
+<text x="626" y="2330" class="lbl" text-anchor="start" >red</text>
 <text x="746" y="2330" class="lbl" text-anchor="start" >10 cm</text>
 <text x="46" y="2354" class="lbl" text-anchor="start" >W15</text>
 <text x="90" y="2354" class="lbl" text-anchor="start" >⑫ XIAO GND</text>
-<text x="276" y="2354" class="lbl" text-anchor="start" >⑬ Modul GND</text>
+<text x="276" y="2354" class="lbl" text-anchor="start" >⑬ module GND</text>
 <text x="506" y="2354" class="lbl" text-anchor="start" >㉑ Dupont</text>
-<text x="626" y="2354" class="lbl" text-anchor="start" >schwarz</text>
+<text x="626" y="2354" class="lbl" text-anchor="start" >black</text>
 <text x="746" y="2354" class="lbl" text-anchor="start" >10 cm</text>
 <text x="46" y="2378" class="lbl" text-anchor="start" >W16</text>
-<text x="90" y="2378" class="lbl" text-anchor="start" >⑬ Y1 bzw. XIAO D0 (→ ⑭)</text>
-<text x="276" y="2378" class="lbl" text-anchor="start" >⑤ JST-Eingang DIN</text>
-<text x="506" y="2378" class="lbl" text-anchor="start" >K2 0,25 mm²</text>
-<text x="626" y="2378" class="lbl" text-anchor="start" >grün</text>
+<text x="90" y="2378" class="lbl" text-anchor="start" >⑬ Y1 or XIAO D0 (→ ⑭)</text>
+<text x="276" y="2378" class="lbl" text-anchor="start" >⑤ JST input DIN</text>
+<text x="506" y="2378" class="lbl" text-anchor="start" >K2 0.25 mm²</text>
+<text x="626" y="2378" class="lbl" text-anchor="start" >green</text>
 <text x="746" y="2378" class="lbl" text-anchor="start" >15 cm</text>
 <text x="46" y="2402" class="lbl" text-anchor="start" >W17</text>
-<text x="90" y="2402" class="lbl" text-anchor="start" >⑰ GND, Port 4</text>
-<text x="276" y="2402" class="lbl" text-anchor="start" >⑤ JST-Eingang GND</text>
-<text x="506" y="2402" class="lbl" text-anchor="start" >K2 0,25 mm²</text>
-<text x="626" y="2402" class="lbl" text-anchor="start" >schwarz</text>
+<text x="90" y="2402" class="lbl" text-anchor="start" >⑰ GND, port 4</text>
+<text x="276" y="2402" class="lbl" text-anchor="start" >⑤ JST input GND</text>
+<text x="506" y="2402" class="lbl" text-anchor="start" >K2 0.25 mm²</text>
+<text x="626" y="2402" class="lbl" text-anchor="start" >black</text>
 <text x="746" y="2402" class="lbl" text-anchor="start" >20 cm</text>
 <text x="46" y="2426" class="lbl" text-anchor="start" >—</text>
-<text x="90" y="2426" class="lbl" text-anchor="start" >⑤ JST-Eingang +5V</text>
-<text x="276" y="2426" class="lbl" text-anchor="start" >isolieren (Strom kommt über Mitte)</text>
+<text x="90" y="2426" class="lbl" text-anchor="start" >⑤ JST input +5V</text>
+<text x="276" y="2426" class="lbl" text-anchor="start" >insulate (power via the middle)</text>
 <text x="506" y="2426" class="lbl" text-anchor="start" ></text>
 <text x="626" y="2426" class="lbl" text-anchor="start" ></text>
 <text x="746" y="2426" class="lbl" text-anchor="start" ></text>
 <text x="46" y="2450" class="lbl" text-anchor="start" >—</text>
-<text x="90" y="2450" class="lbl" text-anchor="start" >⑤ JST-Ausgang (anderes Ende)</text>
-<text x="276" y="2450" class="lbl" text-anchor="start" >isolieren, nicht anschließen</text>
+<text x="90" y="2450" class="lbl" text-anchor="start" >⑤ JST output (other end)</text>
+<text x="276" y="2450" class="lbl" text-anchor="start" >insulate, do not connect</text>
 <text x="506" y="2450" class="lbl" text-anchor="start" ></text>
 <text x="626" y="2450" class="lbl" text-anchor="start" ></text>
 <text x="746" y="2450" class="lbl" text-anchor="start" ></text>
 <text x="46" y="2474" class="lbl" text-anchor="start" >W18</text>
-<text x="90" y="2474" class="lbl" text-anchor="start" >⑮ Elko + / −</text>
-<text x="276" y="2474" class="lbl" text-anchor="start" >an W9 / W10 an der Einspeisung</text>
-<text x="506" y="2474" class="lbl" text-anchor="start" >Beinchen</text>
-<text x="626" y="2474" class="lbl" text-anchor="start" >Streifen = GND</text>
+<text x="90" y="2474" class="lbl" text-anchor="start" >⑮ capacitor + / −</text>
+<text x="276" y="2474" class="lbl" text-anchor="start" >to W9 / W10 at the feed</text>
+<text x="506" y="2474" class="lbl" text-anchor="start" >leads</text>
+<text x="626" y="2474" class="lbl" text-anchor="start" >stripe = GND</text>
 <text x="746" y="2474" class="lbl" text-anchor="start" >–</text>
-<text x="40" y="2508" class="sm" text-anchor="start" >WAGO 221: 11 mm abisolieren. Lötstellen mit Schrumpfschlauch. +5V immer rot, GND immer schwarz.</text>
-<text x="40" y="2525" class="sm" text-anchor="start" >Netzteil: Adern auf Länge kürzen. Kurzschluss- und Überlastschutz hat das Netzteil eingebaut.</text>
-<text x="40" y="2542" class="sm" text-anchor="start" >Matrix: Eingang = JST mit Pfeil weg vom Stecker (auf der Platine prüfen). JST abschneiden oder Gegenstück nehmen.</text>
-<text x="40" y="2559" class="sm" text-anchor="start" >⑬ und ⑭ optional: erst ohne testen (D0 direkt an DIN, W13–W15 entfallen). Wenn es flackert: 74AHCT125 (kein TXS0108E/BSS138) + 330 Ω.</text>
-<text x="40" y="2576" class="sm" text-anchor="start" >XIAO: Dupont mit Heißkleber sichern. Strom über 5V-Pin – kein USB zum PC, solange das Netzteil versorgt (zum Flashen trennen).</text>
-<text x="40" y="2593" class="sm" text-anchor="start" >Kabel im Gehäuse mit Kabelbinder-Sockeln führen, Kabel oben entlang zur Einspeisung in der Mitte.</text>
-<text x="860" y="1958" class="ttl" text-anchor="start" >Stückliste</text>
+<text x="40" y="2508" class="sm" text-anchor="start" >WAGO 221: strip 11 mm. Heat-shrink over solder joints. +5V always red, GND always black.</text>
+<text x="40" y="2525" class="sm" text-anchor="start" >Power supply: cut the wires to length. Short-circuit and overload protection are built in.</text>
+<text x="40" y="2542" class="sm" text-anchor="start" >Matrix: input = JST with the arrow pointing away from it (check on the board). Cut off the JST or use the mating plug.</text>
+<text x="40" y="2559" class="sm" text-anchor="start" >⑬ and ⑭ optional: test without them first (D0 straight to DIN, no W13–W15). If it flickers: 74AHCT125 (not TXS0108E/BSS138) + 330 Ω.</text>
+<text x="40" y="2576" class="sm" text-anchor="start" >XIAO: secure Dupont with hot glue. Power via the 5V pin – no USB to the PC while the supply is on (unplug it for flashing).</text>
+<text x="40" y="2593" class="sm" text-anchor="start" >Route cables in the housing with cable tie mounts, along the top to the feed in the middle.</text>
+<text x="860" y="1958" class="ttl" text-anchor="start" >Parts list</text>
 <rect x="860" y="1970" width="620" height="584" fill="none" stroke="#111" stroke-width="1.2"/>
 <line x1="860" y1="1998" x2="1480" y2="1998" stroke="#111"/>
 <line x1="894" y1="1970" x2="894" y2="2554" stroke="#111" stroke-width="0.6"/>
@@ -672,115 +672,115 @@
 <line x1="1240" y1="1970" x2="1240" y2="2554" stroke="#111" stroke-width="0.6"/>
 <line x1="860" y1="2485" x2="1480" y2="2485" stroke="#111" stroke-width="0.6"/>
 <text x="866" y="1989" class="lbl" text-anchor="start" font-weight="600">Pos</text>
-<text x="900" y="1989" class="lbl" text-anchor="start" font-weight="600">Stk</text>
-<text x="950" y="1989" class="lbl" text-anchor="start" font-weight="600">Benennung</text>
-<text x="1246" y="1989" class="lbl" text-anchor="start" font-weight="600">Material / Norm</text>
+<text x="900" y="1989" class="lbl" text-anchor="start" font-weight="600">Qty</text>
+<text x="950" y="1989" class="lbl" text-anchor="start" font-weight="600">Description</text>
+<text x="1246" y="1989" class="lbl" text-anchor="start" font-weight="600">Material / standard</text>
 <text x="868" y="2016" class="lbl" text-anchor="start" >①</text>
 <text x="900" y="2016" class="lbl" text-anchor="start" >1</text>
-<text x="950" y="2016" class="lbl" text-anchor="start" >Gehäuse mit Flansch</text>
-<text x="1246" y="2016" class="lbl" text-anchor="start" >9000HE Resin, UV-Klarlack</text>
+<text x="950" y="2016" class="lbl" text-anchor="start" >Housing with flange</text>
+<text x="1246" y="2016" class="lbl" text-anchor="start" >9000HE Resin, UV clear coat</text>
 <text x="868" y="2038" class="lbl" text-anchor="start" >②</text>
 <text x="900" y="2038" class="lbl" text-anchor="start" >1</text>
-<text x="950" y="2038" class="lbl" text-anchor="start" >Blende 382×126×4</text>
-<text x="1246" y="2038" class="lbl" text-anchor="start" >9000HE Resin, UV-Klarlack</text>
+<text x="950" y="2038" class="lbl" text-anchor="start" >Bezel 382×126×4</text>
+<text x="1246" y="2038" class="lbl" text-anchor="start" >9000HE Resin, UV clear coat</text>
 <text x="868" y="2060" class="lbl" text-anchor="start" >③</text>
 <text x="900" y="2060" class="lbl" text-anchor="start" >1</text>
-<text x="950" y="2060" class="lbl" text-anchor="start" >Diffusor 361×105×3</text>
-<text x="1246" y="2060" class="lbl" text-anchor="start" >PMMA opal, Zuschnitt</text>
+<text x="950" y="2060" class="lbl" text-anchor="start" >Diffuser 361×105×3</text>
+<text x="1246" y="2060" class="lbl" text-anchor="start" >PMMA opal, cut to size</text>
 <text x="868" y="2082" class="lbl" text-anchor="start" >④</text>
 <text x="900" y="2082" class="lbl" text-anchor="start" >1</text>
-<text x="950" y="2082" class="lbl" text-anchor="start" >Trägerplatte 344×88×2, 4× Ø3,4, 6 Fenster</text>
+<text x="950" y="2082" class="lbl" text-anchor="start" >Carrier plate 344×88×2, 4× Ø3.4, 6 windows</text>
 <text x="1246" y="2082" class="lbl" text-anchor="start" >Alu 2 mm, JLCCNC (DXF)</text>
 <text x="868" y="2104" class="lbl" text-anchor="start" >⑤</text>
 <text x="900" y="2104" class="lbl" text-anchor="start" >1</text>
-<text x="950" y="2104" class="lbl" text-anchor="start" >LED-Matrix 8×32 SK6812 RGBW, flexibel</text>
-<text x="1246" y="2104" class="lbl" text-anchor="start" >320×80, Einspeisung Mitte</text>
+<text x="950" y="2104" class="lbl" text-anchor="start" >LED matrix 8×32 SK6812 RGBW, flexible</text>
+<text x="1246" y="2104" class="lbl" text-anchor="start" >320×80, feed in the middle</text>
 <text x="868" y="2126" class="lbl" text-anchor="start" >⑥</text>
 <text x="900" y="2126" class="lbl" text-anchor="start" >1</text>
-<text x="950" y="2126" class="lbl" text-anchor="start" >Dichtschnur Ø3, 1 m</text>
-<text x="1246" y="2126" class="lbl" text-anchor="start" >Silikon</text>
+<text x="950" y="2126" class="lbl" text-anchor="start" >Sealing cord Ø3, 1 m</text>
+<text x="1246" y="2126" class="lbl" text-anchor="start" >Silicone</text>
 <text x="868" y="2148" class="lbl" text-anchor="start" >⑦</text>
 <text x="900" y="2148" class="lbl" text-anchor="start" >16</text>
-<text x="950" y="2148" class="lbl" text-anchor="start" >Schraube M3×10 (Blende, Bügel)</text>
-<text x="1246" y="2148" class="lbl" text-anchor="start" >selbstschneidend, Senkkopf</text>
+<text x="950" y="2148" class="lbl" text-anchor="start" >Screw M3×10 (bezel, bars)</text>
+<text x="1246" y="2148" class="lbl" text-anchor="start" >self-tapping, countersunk</text>
 <text x="868" y="2170" class="lbl" text-anchor="start" >⑧</text>
 <text x="900" y="2170" class="lbl" text-anchor="start" >4</text>
-<text x="950" y="2170" class="lbl" text-anchor="start" >Schraube M3×8 (Platte)</text>
-<text x="1246" y="2170" class="lbl" text-anchor="start" >selbstschneidend, Senkkopf</text>
+<text x="950" y="2170" class="lbl" text-anchor="start" >Screw M3×8 (plate)</text>
+<text x="1246" y="2170" class="lbl" text-anchor="start" >self-tapping, countersunk</text>
 <text x="868" y="2192" class="lbl" text-anchor="start" >⑨</text>
 <text x="900" y="2192" class="lbl" text-anchor="start" >1</text>
-<text x="950" y="2192" class="lbl" text-anchor="start" >Kabelverschraubung M16</text>
-<text x="1246" y="2192" class="lbl" text-anchor="start" >IP68, Kabel Ø4,5–10</text>
+<text x="950" y="2192" class="lbl" text-anchor="start" >Cable gland M16</text>
+<text x="1246" y="2192" class="lbl" text-anchor="start" >IP68, cable Ø4.5–10</text>
 <text x="868" y="2214" class="lbl" text-anchor="start" >⑩</text>
 <text x="900" y="2214" class="lbl" text-anchor="start" >1</text>
-<text x="950" y="2214" class="lbl" text-anchor="start" >Druckausgleichselement M16</text>
-<text x="1246" y="2214" class="lbl" text-anchor="start" >IP68, Membran</text>
+<text x="950" y="2214" class="lbl" text-anchor="start" >Pressure compensation element M16</text>
+<text x="1246" y="2214" class="lbl" text-anchor="start" >IP68, membrane</text>
 <text x="868" y="2236" class="lbl" text-anchor="start" >⑪</text>
 <text x="900" y="2236" class="lbl" text-anchor="start" >2</text>
-<text x="950" y="2236" class="lbl" text-anchor="start" >Linsenkopfschraube 4×40 + Betondübel 6</text>
-<text x="1246" y="2236" class="lbl" text-anchor="start" >A2, Kopf ≤ Ø8, Bohrung Ø6 × 40</text>
+<text x="950" y="2236" class="lbl" text-anchor="start" >Pan head screw 4×40 + concrete plug 6</text>
+<text x="1246" y="2236" class="lbl" text-anchor="start" >A2, head ≤ Ø8, hole Ø6 × 40</text>
 <text x="868" y="2258" class="lbl" text-anchor="start" >⑫</text>
 <text x="900" y="2258" class="lbl" text-anchor="start" >1</text>
 <text x="950" y="2258" class="lbl" text-anchor="start" >Seeed XIAO ESP32-S3</text>
-<text x="1246" y="2258" class="lbl" text-anchor="start" >mit Stiftleisten</text>
+<text x="1246" y="2258" class="lbl" text-anchor="start" >with pin headers</text>
 <text x="868" y="2280" class="lbl" text-anchor="start" >⑬</text>
 <text x="900" y="2280" class="lbl" text-anchor="start" >1</text>
-<text x="950" y="2280" class="lbl" text-anchor="start" >Pegelwandler-Modul 74AHCT125</text>
-<text x="1246" y="2280" class="lbl" text-anchor="start" >optional, fertig bestückt</text>
+<text x="950" y="2280" class="lbl" text-anchor="start" >Level shifter module 74AHCT125</text>
+<text x="1246" y="2280" class="lbl" text-anchor="start" >optional, assembled</text>
 <text x="868" y="2302" class="lbl" text-anchor="start" >⑭</text>
 <text x="900" y="2302" class="lbl" text-anchor="start" >1</text>
-<text x="950" y="2302" class="lbl" text-anchor="start" >Widerstand 330 Ω</text>
-<text x="1246" y="2302" class="lbl" text-anchor="start" >optional, 0,25 W</text>
+<text x="950" y="2302" class="lbl" text-anchor="start" >Resistor 330 Ω</text>
+<text x="1246" y="2302" class="lbl" text-anchor="start" >optional, 0.25 W</text>
 <text x="868" y="2324" class="lbl" text-anchor="start" >⑮</text>
 <text x="900" y="2324" class="lbl" text-anchor="start" >1</text>
-<text x="950" y="2324" class="lbl" text-anchor="start" >Elko 1000 µF</text>
+<text x="950" y="2324" class="lbl" text-anchor="start" >Electrolytic capacitor 1000 µF</text>
 <text x="1246" y="2324" class="lbl" text-anchor="start" >≥ 10 V</text>
 <text x="868" y="2346" class="lbl" text-anchor="start" >⑯</text>
 <text x="900" y="2346" class="lbl" text-anchor="start" >1</text>
-<text x="950" y="2346" class="lbl" text-anchor="start" >Montageband doppelseitig</text>
-<text x="1246" y="2346" class="lbl" text-anchor="start" >für XIAO + Modul</text>
+<text x="950" y="2346" class="lbl" text-anchor="start" >Double-sided mounting tape</text>
+<text x="1246" y="2346" class="lbl" text-anchor="start" >for XIAO + module</text>
 <text x="868" y="2368" class="lbl" text-anchor="start" >⑰</text>
 <text x="900" y="2368" class="lbl" text-anchor="start" >2</text>
 <text x="950" y="2368" class="lbl" text-anchor="start" >WAGO 221-415</text>
-<text x="1246" y="2368" class="lbl" text-anchor="start" >5-polig, 5 V</text>
+<text x="1246" y="2368" class="lbl" text-anchor="start" >5-pole, 5 V</text>
 <text x="868" y="2390" class="lbl" text-anchor="start" >⑲</text>
 <text x="900" y="2390" class="lbl" text-anchor="start" >3</text>
 <text x="950" y="2390" class="lbl" text-anchor="start" >WAGO 221-412</text>
-<text x="1246" y="2390" class="lbl" text-anchor="start" >2-polig, 230 V</text>
+<text x="1246" y="2390" class="lbl" text-anchor="start" >2-pole, 230 V</text>
 <text x="868" y="2412" class="lbl" text-anchor="start" >⑳</text>
 <text x="900" y="2412" class="lbl" text-anchor="start" >1</text>
-<text x="950" y="2412" class="lbl" text-anchor="start" >Netzteil MeanWell LPV-100-5</text>
-<text x="1246" y="2412" class="lbl" text-anchor="start" >5 V 12 A, im Gehäuse</text>
+<text x="950" y="2412" class="lbl" text-anchor="start" >Power supply MeanWell LPV-100-5</text>
+<text x="1246" y="2412" class="lbl" text-anchor="start" >5 V 12 A, in the housing</text>
 <text x="868" y="2434" class="lbl" text-anchor="start" >㉑</text>
 <text x="900" y="2434" class="lbl" text-anchor="start" >3</text>
-<text x="950" y="2434" class="lbl" text-anchor="start" >Dupont-Kabel Buchse–Buchse</text>
+<text x="950" y="2434" class="lbl" text-anchor="start" >Dupont cable female–female</text>
 <text x="1246" y="2434" class="lbl" text-anchor="start" >10 cm</text>
 <text x="868" y="2456" class="lbl" text-anchor="start" >㉒</text>
 <text x="900" y="2456" class="lbl" text-anchor="start" >2</text>
-<text x="950" y="2456" class="lbl" text-anchor="start" >Klemmbügel 80×10×4 + Gummi</text>
+<text x="950" y="2456" class="lbl" text-anchor="start" >Clamp bar 80×10×4 + rubber</text>
 <text x="1246" y="2456" class="lbl" text-anchor="start" >9000HE Resin</text>
 <text x="868" y="2478" class="lbl" text-anchor="start" >㉓</text>
 <text x="900" y="2478" class="lbl" text-anchor="start" >1</text>
-<text x="950" y="2478" class="lbl" text-anchor="start" >Wärmeleitkleber Silikon 2 W/mK, 100 g</text>
-<text x="1246" y="2478" class="lbl" text-anchor="start" >aushärtend, neutral vernetzend</text>
+<text x="950" y="2478" class="lbl" text-anchor="start" >Thermal adhesive, silicone 2 W/mK, 100 g</text>
+<text x="1246" y="2478" class="lbl" text-anchor="start" >curing, neutral cure</text>
 <text x="868" y="2500" class="lbl" text-anchor="start" >K1</text>
-<text x="900" y="2500" class="lbl" text-anchor="start" >1,5 m</text>
-<text x="950" y="2500" class="lbl" text-anchor="start" >Litze 1,5 mm² rot + schwarz</text>
+<text x="900" y="2500" class="lbl" text-anchor="start" >1.5 m</text>
+<text x="950" y="2500" class="lbl" text-anchor="start" >Stranded wire 1.5 mm² red + black</text>
 <text x="1246" y="2500" class="lbl" text-anchor="start" >H07V-K</text>
 <text x="868" y="2522" class="lbl" text-anchor="start" >K2</text>
-<text x="900" y="2522" class="lbl" text-anchor="start" >0,5 m</text>
-<text x="950" y="2522" class="lbl" text-anchor="start" >Litze 0,25 mm² grün + rot + schwarz</text>
-<text x="1246" y="2522" class="lbl" text-anchor="start" >Daten, XIAO 5V/GND</text>
+<text x="900" y="2522" class="lbl" text-anchor="start" >0.5 m</text>
+<text x="950" y="2522" class="lbl" text-anchor="start" >Stranded wire 0.25 mm² green + red + black</text>
+<text x="1246" y="2522" class="lbl" text-anchor="start" >data, XIAO 5V/GND</text>
 <text x="868" y="2544" class="lbl" text-anchor="start" >K3</text>
 <text x="900" y="2544" class="lbl" text-anchor="start" >–</text>
-<text x="950" y="2544" class="lbl" text-anchor="start" >Gummikabel 3×1,0 + Schukostecker</text>
+<text x="950" y="2544" class="lbl" text-anchor="start" >Rubber cable 3×1.0 + Schuko plug</text>
 <text x="1246" y="2544" class="lbl" text-anchor="start" >H07RN-F</text>
 <rect x="860" y="2600" width="620" height="80" fill="#fff" stroke="#111" stroke-width="1.6"/>
 <line x1="860" y1="2640" x2="1480" y2="2640" stroke="#111"/>
-<text x="876" y="2627.2" font-size="22" font-weight="700" fill="#111">BalkonLampe – Verkabelung</text>
+<text x="876" y="2627.2" font-size="22" font-weight="700" fill="#111">Outdoor Light – Wiring</text>
 <line x1="1170" y1="2640" x2="1170" y2="2680" stroke="#111"/>
-<text x="876" y="2654.4" class="sm" text-anchor="start" >Inhalt</text>
-<text x="876" y="2671.2" class="lbl" text-anchor="start" >Kabelliste, Stückliste</text>
-<text x="1186" y="2654.4" class="sm" text-anchor="start" >Datum / Blatt</text>
-<text x="1186" y="2671.2" class="lbl" text-anchor="start" >04.12.2026 · 3/3</text>
+<text x="876" y="2654.4" class="sm" text-anchor="start" >Contents</text>
+<text x="876" y="2671.2" class="lbl" text-anchor="start" >Cable list, parts list</text>
+<text x="1186" y="2654.4" class="sm" text-anchor="start" >Date / sheet</text>
+<text x="1186" y="2671.2" class="lbl" text-anchor="start" >2026-12-04 · 3/3</text>
 </svg>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>BalkonLampe</title>
+<title>Outdoor Light</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
@@ -137,68 +137,68 @@
 <main>
 
 <!-- loading -->
-<section data-view="loading"><div class="spinner" role="status" aria-label="Lädt"></div></section>
+<section data-view="loading"><div class="spinner" role="status" aria-label="Loading"></div></section>
 
 <!-- login / first admin password -->
 <section data-view="login" hidden>
   <div class="hero">
     <img src="/icon-192.png" alt="">
-    <h1 id="login_title">BalkonLampe</h1>
-    <div class="muted" id="login_sub">Bitte mit dem Passwort anmelden.</div>
+    <h1 id="login_title">Outdoor Light</h1>
+    <div class="muted" id="login_sub">Please log in with the password.</div>
   </div>
   <form class="card" id="login_form" autocomplete="on">
-    <input type="text" name="username" value="BalkonLampe" autocomplete="username" hidden>
-    <label class="f" for="login_pw" id="login_pw_label">Passwort</label>
+    <input type="text" name="username" value="outdoor-light" autocomplete="username" hidden>
+    <label class="f" for="login_pw" id="login_pw_label">Password</label>
     <div class="pw"><input id="login_pw" type="password" maxlength="128" autocomplete="current-password" required>
-      <button class="eye" type="button" data-eye="login_pw" aria-label="Passwort zeigen">&#128065;</button></div>
+      <button class="eye" type="button" data-eye="login_pw" aria-label="Show password">&#128065;</button></div>
     <div id="login_repeat_box" hidden>
-      <label class="f" for="login_pw2">Passwort wiederholen</label>
+      <label class="f" for="login_pw2">Repeat password</label>
       <div class="pw"><input id="login_pw2" type="password" maxlength="128" autocomplete="new-password">
-        <button class="eye" type="button" data-eye="login_pw2" aria-label="Passwort zeigen">&#128065;</button></div>
+        <button class="eye" type="button" data-eye="login_pw2" aria-label="Show password">&#128065;</button></div>
     </div>
-    <button class="btn" id="login_btn" type="submit">Anmelden</button>
+    <button class="btn" id="login_btn" type="submit">Log in</button>
     <div class="msg" id="login_msg" role="alert"></div>
   </form>
   <div class="card" id="login_blocked" hidden>
     <h2 id="blocked_title"></h2>
     <p class="muted" id="blocked_text"></p>
-    <button class="btn sec" type="button" id="blocked_retry">Erneut prüfen</button>
+    <button class="btn sec" type="button" id="blocked_retry">Check again</button>
   </div>
 </section>
 
-<!-- lamps -->
+<!-- lights -->
 <section data-view="home" hidden>
   <header class="top">
-    <h1><span id="home_title">Meine Lampen</span><span class="sub" id="home_sub"></span></h1>
-    <button class="icon-btn" id="to_admin" type="button" aria-label="Einstellungen" hidden>
+    <h1><span id="home_title">My Lights</span><span class="sub" id="home_sub"></span></h1>
+    <button class="icon-btn" id="to_admin" type="button" aria-label="Admin area" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
-    <button class="icon-btn" id="logout" type="button" aria-label="Abmelden">
+    <button class="icon-btn" id="logout" type="button" aria-label="Log out">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
     </button>
   </header>
   <div class="tiles" id="tiles"></div>
 </section>
 
-<!-- one lamp or all lamps -->
+<!-- one light or all lights -->
 <section data-view="detail" id="detail" hidden>
   <header class="top">
-    <button class="icon-btn" type="button" data-back aria-label="Zurück">
+    <button class="icon-btn" type="button" data-back aria-label="Back">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
     </button>
     <h1><span id="d_title"></span><span class="sub" id="d_sub"></span></h1>
-    <button class="switch" id="d_power" data-control="power" type="button" role="switch" aria-label="Ein/Aus"></button>
+    <button class="switch" id="d_power" data-control="power" type="button" role="switch" aria-label="On/Off"></button>
   </header>
   <div class="card">
-    <div class="wheel-wrap" id="wheel_wrap" data-control="wheel"><canvas id="wheel" aria-label="Farbrad"></canvas></div>
+    <div class="wheel-wrap" id="wheel_wrap" data-control="wheel"><canvas id="wheel" aria-label="Colour wheel"></canvas></div>
     <div class="chips" id="chips"></div>
     <div class="slider">
-      <div class="lab"><span>Helligkeit</span><b id="bri_v"></b></div>
-      <input id="bri" data-control="brightness" type="range" min="0" max="255" aria-label="Helligkeit">
+      <div class="lab"><span>Brightness</span><b id="bri_v"></b></div>
+      <input id="bri" data-control="brightness" type="range" min="0" max="255" aria-label="Brightness">
     </div>
     <div class="slider">
-      <div class="lab"><span>Weiß</span><b id="wht_v"></b></div>
-      <input id="wht" data-control="white" type="range" min="0" max="255" aria-label="Weiß">
+      <div class="lab"><span>White</span><b id="wht_v"></b></div>
+      <input id="wht" data-control="white" type="range" min="0" max="255" aria-label="White">
     </div>
     <div class="stat" id="d_stat"></div>
   </div>
@@ -207,61 +207,61 @@
 <!-- admin -->
 <section data-view="admin" hidden>
   <header class="top">
-    <button class="icon-btn" type="button" data-back aria-label="Zurück">
+    <button class="icon-btn" type="button" data-back aria-label="Back">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
     </button>
-    <h1>Einstellungen<span class="sub">nur mit dem Admin-Passwort</span></h1>
+    <h1>Admin area<span class="sub">admin password only</span></h1>
   </header>
 
   <form class="card" id="name_form">
-    <h2>Name der Lampe</h2>
-    <div class="muted">Bestimmt auch die Adresse: <b id="name_host"></b></div>
+    <h2>Light name</h2>
+    <div class="muted">Also sets the address: <b id="name_host"></b></div>
     <label class="f" for="name_in">Name</label>
     <input id="name_in" type="text" maxlength="32" autocomplete="off" required>
-    <button class="btn" type="submit">Speichern und neu starten</button>
+    <button class="btn" type="submit">Save and restart</button>
     <div class="msg" id="name_msg"></div>
   </form>
 
   <form class="card" id="admin_pw_form" autocomplete="on">
-    <h2>Admin-Passwort ändern</h2>
-    <div class="muted">Andere Geräte mit Admin-Anmeldung werden abgemeldet.</div>
-    <input type="text" name="username" value="BalkonLampe" autocomplete="username" hidden>
-    <label class="f" for="apw1">Neues Admin-Passwort</label>
+    <h2>Change admin password</h2>
+    <div class="muted">Other devices logged in as admin are logged out.</div>
+    <input type="text" name="username" value="outdoor-light" autocomplete="username" hidden>
+    <label class="f" for="apw1">New admin password</label>
     <div class="pw"><input id="apw1" type="password" maxlength="128" autocomplete="new-password" required>
-      <button class="eye" type="button" data-eye="apw1" aria-label="Passwort zeigen">&#128065;</button></div>
-    <label class="f" for="apw2">Wiederholen</label>
+      <button class="eye" type="button" data-eye="apw1" aria-label="Show password">&#128065;</button></div>
+    <label class="f" for="apw2">Repeat</label>
     <div class="pw"><input id="apw2" type="password" maxlength="128" autocomplete="new-password" required>
-      <button class="eye" type="button" data-eye="apw2" aria-label="Passwort zeigen">&#128065;</button></div>
-    <button class="btn" type="submit">Admin-Passwort ändern</button>
+      <button class="eye" type="button" data-eye="apw2" aria-label="Show password">&#128065;</button></div>
+    <button class="btn" type="submit">Change admin password</button>
     <div class="msg" id="apw_msg"></div>
   </form>
 
   <form class="card" id="user_pw_form" autocomplete="off">
-    <h2>Benutzer-Passwort <span class="pill" id="user_pill">nicht gesetzt</span></h2>
-    <div class="muted">Damit kann man nur das Licht bedienen. Muss sich vom Admin-Passwort unterscheiden.</div>
-    <label class="f" for="upw1">Neues Benutzer-Passwort</label>
+    <h2>User password <span class="pill" id="user_pill">not set</span></h2>
+    <div class="muted">Only allows controlling the light. Must differ from the admin password.</div>
+    <label class="f" for="upw1">New user password</label>
     <div class="pw"><input id="upw1" type="password" maxlength="128" autocomplete="new-password" required>
-      <button class="eye" type="button" data-eye="upw1" aria-label="Passwort zeigen">&#128065;</button></div>
-    <label class="f" for="upw2">Wiederholen</label>
+      <button class="eye" type="button" data-eye="upw1" aria-label="Show password">&#128065;</button></div>
+    <label class="f" for="upw2">Repeat</label>
     <div class="pw"><input id="upw2" type="password" maxlength="128" autocomplete="new-password" required>
-      <button class="eye" type="button" data-eye="upw2" aria-label="Passwort zeigen">&#128065;</button></div>
-    <button class="btn" type="submit" id="upw_set">Benutzer-Passwort setzen</button>
-    <button class="btn sec" type="button" id="upw_clear" hidden>Benutzer-Passwort entfernen</button>
+      <button class="eye" type="button" data-eye="upw2" aria-label="Show password">&#128065;</button></div>
+    <button class="btn" type="submit" id="upw_set">Set user password</button>
+    <button class="btn sec" type="button" id="upw_clear" hidden>Remove user password</button>
     <div class="msg" id="upw_msg"></div>
   </form>
 
   <div class="card">
-    <h2>Matrix-Test</h2>
-    <div class="muted">10 Sekunden links rot, rechts blau. Sind die Seiten vertauscht oder gestreift, die Matrix-Einstellungen in menuconfig anpassen.</div>
-    <button class="btn sec" type="button" id="matrix_btn">Test starten</button>
+    <h2>Matrix test</h2>
+    <div class="muted">10 seconds red left, blue right. If the sides are swapped or striped, adjust the matrix settings in menuconfig.</div>
+    <button class="btn sec" type="button" id="matrix_btn">Start test</button>
     <div class="msg" id="matrix_msg"></div>
   </div>
 
   <div class="card">
-    <h2>Firmware-Update</h2>
-    <div class="muted">Nur die Datei BalkonLampe.bin aus dem Ordner build.</div>
+    <h2>Firmware update</h2>
+    <div class="muted">Only the file OutdoorLight.bin from the build folder.</div>
     <input id="ota_file" type="file" accept=".bin">
-    <button class="btn" type="button" id="ota_btn" disabled>Hochladen</button>
+    <button class="btn" type="button" id="ota_btn" disabled>Upload</button>
     <progress id="ota_prog" max="100" value="0" hidden></progress>
     <div class="msg" id="ota_msg"></div>
   </div>
@@ -272,11 +272,11 @@
   </div>
 
   <div class="card">
-    <h2>Zurücksetzen</h2>
-    <div class="muted">WLAN zurücksetzen: Die Lampe öffnet danach ihren Einrichtungs-Hotspot.</div>
-    <button class="btn warn" type="button" id="wifi_reset">WLAN zurücksetzen</button>
-    <div class="muted" style="margin-top:16px">Passwörter, Name und Zertifikat löschen. Das WLAN bleibt. Danach in den ersten 30 Minuten ein neues Admin-Passwort festlegen.</div>
-    <button class="btn warn" type="button" id="acc_reset">Konten &amp; Einstellungen zurücksetzen (WLAN bleibt)</button>
+    <h2>Reset</h2>
+    <div class="muted">Reset Wi-Fi: the light then opens its setup hotspot.</div>
+    <button class="btn warn" type="button" id="wifi_reset">Reset Wi-Fi</button>
+    <div class="muted" style="margin-top:16px">Erase passwords, name and certificate. Wi-Fi stays. Afterwards set a new admin password within the first 30 minutes.</div>
+    <button class="btn warn" type="button" id="acc_reset">Reset accounts &amp; settings (Wi-Fi stays)</button>
   </div>
 </section>
 
@@ -286,7 +286,7 @@
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-const H = { "X-BalkonLampe": "1" };
+const H = { "X-Outdoor-Light": "1" };
 const JSON_H = Object.assign({ "Content-Type": "application/json" }, H);
 const ICON_BULB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg>';
 const ICON_ALL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>';
@@ -301,7 +301,7 @@ let setupState = null;
 /* ---------------------------------------------------------------- helpers */
 
 const pct = (v) => Math.round((v * 100) / 255) + " %";
-const amps = (ma) => (ma / 1000).toFixed(1).replace(".", ",") + " A";
+const amps = (ma) => (ma / 1000).toFixed(1) + " A";
 
 let toastTimer = null;
 function toast(text, isErr) {
@@ -322,18 +322,18 @@ class ApiError extends Error {
   constructor(message, status, data) { super(message); this.status = status; this.data = data; }
 }
 
-// fetch + JSON with German errors. 401 leads back to the login unless opts.quiet401.
+// fetch + JSON with readable errors. 401 leads back to the login unless opts.quiet401.
 async function api(path, opts) {
   opts = opts || {};
   let r;
   try {
     r = await fetch(path, Object.assign({ cache: "no-store", credentials: "same-origin" }, opts));
   } catch (e) {
-    throw new ApiError("Lampe nicht erreichbar. WLAN prüfen", 0, {});
+    throw new ApiError("Light not reachable. Check Wi-Fi", 0, {});
   }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
-    const err = new ApiError(j.error || "Unerwartete Antwort der Lampe (" + r.status + ")", r.status, j);
+    const err = new ApiError(j.error || "Unexpected response from the light (" + r.status + ")", r.status, j);
     if (r.status === 401 && !opts.quiet401) {
       showLogin(j.setup);
     }
@@ -359,9 +359,9 @@ for (const b of document.querySelectorAll("[data-back]")) b.onclick = () => go("
 
 const utf8len = (s) => new TextEncoder().encode(s).length;
 function checkPw(a, b, msgId) {
-  if (utf8len(a) < 1) { setMsg(msgId, "Bitte ein Passwort eingeben.", "err"); return false; }
-  if (utf8len(a) > 128) { setMsg(msgId, "Höchstens 128 Zeichen (Byte).", "err"); return false; }
-  if (b !== null && a !== b) { setMsg(msgId, "Die Passwörter stimmen nicht überein.", "err"); return false; }
+  if (utf8len(a) < 1) { setMsg(msgId, "Please enter a password.", "err"); return false; }
+  if (utf8len(a) > 128) { setMsg(msgId, "At most 128 characters (bytes).", "err"); return false; }
+  if (b !== null && a !== b) { setMsg(msgId, "The passwords do not match.", "err"); return false; }
   return true;
 }
 
@@ -379,28 +379,28 @@ function showLogin(setup) {
   if (setup === "expired" || setup === "damaged") {
     form.hidden = true;
     blocked.hidden = false;
-    $("login_title").textContent = "BalkonLampe";
+    $("login_title").textContent = "Outdoor Light";
     $("login_sub").textContent = "";
     if (setup === "expired") {
-      $("blocked_title").textContent = "Zeitfenster abgelaufen – Lampe kurz aus- und einstecken";
-      $("blocked_text").textContent = "Das Admin-Passwort lässt sich nur in den ersten 30 Minuten nach dem Einschalten festlegen. Stecker kurz ziehen, wieder einstecken und diese Seite neu laden.";
+      $("blocked_title").textContent = "Time window expired – unplug the light briefly and plug it back in";
+      $("blocked_text").textContent = "The admin password can only be set within the first 30 minutes after power-on. Unplug briefly, plug back in and reload this page.";
     } else {
-      $("blocked_title").textContent = "Daten beschädigt – Werksreset nötig (3× Strom)";
-      $("blocked_text").textContent = "Werksreset nötig: Stecker rein, innerhalb von 10 s wieder raus – zweimal. Beim dritten Mal drinlassen. Danach die Lampe über ihren Hotspot neu einrichten.";
+      $("blocked_title").textContent = "Data damaged – factory reset needed (power cycle 3×)";
+      $("blocked_text").textContent = "Factory reset needed: plug in, unplug again within 10 s – twice. Leave it plugged in the third time. Then set the light up again through its hotspot.";
     }
   } else {
     form.hidden = false;
     blocked.hidden = true;
     const create = setup === "create_admin";
-    $("login_title").textContent = create ? "Willkommen" : "BalkonLampe";
+    $("login_title").textContent = create ? "Welcome" : "Outdoor Light";
     $("login_sub").textContent = create
-      ? "Lege das Admin-Passwort fest. Damit lässt sich alles einstellen."
-      : "Bitte mit dem Passwort anmelden.";
-    $("login_pw_label").textContent = create ? "Neues Admin-Passwort" : "Passwort";
+      ? "Set the admin password. It allows changing every setting."
+      : "Please log in with the password.";
+    $("login_pw_label").textContent = create ? "New admin password" : "Password";
     $("login_pw").autocomplete = create ? "new-password" : "current-password";
     $("login_repeat_box").hidden = !create;
     $("login_pw2").required = create;
-    $("login_btn").textContent = create ? "Admin-Passwort festlegen" : "Anmelden";
+    $("login_btn").textContent = create ? "Set admin password" : "Log in";
   }
   showView("login");
   if (!form.hidden) setTimeout(() => $("login_pw").focus(), 50);
@@ -418,7 +418,7 @@ function lockCountdown(seconds) {
       setMsg("login_msg", "");
       return;
     }
-    setMsg("login_msg", "Zu viele Fehlversuche. Nächster Versuch in " + left + " s.", "err");
+    setMsg("login_msg", "Too many failed attempts. Next try in " + left + " s.", "err");
     left--;
   };
   tick();
@@ -431,7 +431,7 @@ $("login_form").onsubmit = async (e) => {
   const pw = $("login_pw").value;
   if (!checkPw(pw, create ? $("login_pw2").value : null, "login_msg")) return;
   $("login_btn").disabled = true;
-  setMsg("login_msg", create ? "Wird gespeichert …" : "Prüfe …");
+  setMsg("login_msg", create ? "Saving…" : "Checking…");
   try {
     me = await api(create ? "/api/setup/admin" : "/api/login",
                    { method: "POST", headers: JSON_H, body: JSON.stringify({ password: pw }), quiet401: true });
@@ -455,7 +455,7 @@ $("logout").onclick = async () => {
   showLogin(null);
 };
 
-/* ---------------------------------------------------------------- lamps */
+/* ---------------------------------------------------------------- lights */
 
 function lampColor(l) {
   // colour of the light as shown in the tile glow
@@ -466,11 +466,11 @@ function lampColor(l) {
 }
 
 function lampText(l) {
-  if (!l.online) return "nicht erreichbar";
-  return l.on ? "Ein · " + pct(l.brightness) : "Aus";
+  if (!l.online) return "Not reachable";
+  return l.on ? "On · " + pct(l.brightness) : "Off";
 }
 
-// key: stable hook for tests (data-tile); lampId: data-lamp-id on lamp tiles
+// key: stable hook for tests (data-tile); lampId: data-lamp-id on light tiles
 function tile(key, lampId, cls, name, state, icon, glow, onOpen, toggle) {
   const t = document.createElement("div");
   t.className = "tile " + cls;
@@ -494,7 +494,7 @@ function tile(key, lampId, cls, name, state, icon, glow, onOpen, toggle) {
     sw.dataset.control = "power";
     sw.setAttribute("role", "switch");
     sw.setAttribute("aria-checked", toggle.on ? "true" : "false");
-    sw.setAttribute("aria-label", name + " ein/aus");
+    sw.setAttribute("aria-label", name + " on/off");
     sw.onclick = (e) => { e.stopPropagation(); toggle.fn(); };
     top.append(sw);
   }
@@ -515,7 +515,7 @@ function tile(key, lampId, cls, name, state, icon, glow, onOpen, toggle) {
 }
 
 function renderHome() {
-  $("home_title").textContent = (hub && hub.name) || "Meine Lampen";
+  $("home_title").textContent = (hub && hub.name) || "My Lights";
   $("home_sub").textContent = me && me.role === "admin" ? "Admin" : "";
   $("to_admin").hidden = !(me && me.role === "admin");
   const box = $("tiles");
@@ -523,14 +523,14 @@ function renderHome() {
   const onCount = lamps.filter((l) => l.on).length;
   const anyOn = onCount > 0;
   box.append(
-    tile("all", null, "wide" + (anyOn ? " on" : ""), "Alle Lampen",
-         anyOn ? onCount + " von " + lamps.length + " an" : "alle aus", ICON_ALL,
-         "linear-gradient(135deg,#ffb84d,#ff5e8a)", () => go("#/alle"),
+    tile("all", null, "wide" + (anyOn ? " on" : ""), "All lights",
+         anyOn ? onCount + " of " + lamps.length + " on" : "All off", ICON_ALL,
+         "linear-gradient(135deg,#ffb84d,#ff5e8a)", () => go("#/all"),
          { on: anyOn, fn: () => setAll(!anyOn) }),
-    tile("all-off", null, "", "Alle aus", "alles ausschalten", ICON_OFF, "transparent", allOff, null));
+    tile("all-off", null, "", "All off", "Switch everything off", ICON_OFF, "transparent", allOff, null));
   for (const l of lamps) {
     box.append(tile("lamp", l.id, l.on ? "on" : "", l.name, lampText(l), ICON_BULB, lampColor(l),
-                    () => go("#/lampe/" + encodeURIComponent(l.id)),
+                    () => go("#/light/" + encodeURIComponent(l.id)),
                     { on: l.on, fn: () => sendNow(l.id, { on: !l.on }) }));
   }
 }
@@ -566,7 +566,7 @@ async function allOff() {
     hub = j.hub;
     lamps = j.lamps;
     refreshView();
-    toast("Alle Lampen aus");
+    toast("All lights off");
   } catch (e) { if (e.status !== 401) toast(e.message, true); }
 }
 
@@ -650,12 +650,12 @@ $("wheel_wrap").addEventListener("pointercancel", endDrag);
 window.addEventListener("resize", () => { wheel.size = 0; if (!$("wheel").closest("section").hidden) wheel.draw(); });
 
 const PRESETS = [
-  { key: "warm", name: "Warmweiß", c: "#ffe6b8", v: { r: 0, g: 0, b: 0, w: 255 } },
-  { key: "cozy", name: "Gemütlich", c: "#ffb050", v: { r: 255, g: 90, b: 0, w: 60 } },
-  { key: "red", name: "Rot", c: "#ff3b3b", v: { r: 255, g: 0, b: 0, w: 0 } },
-  { key: "green", name: "Grün", c: "#3ddc6a", v: { r: 0, g: 255, b: 40, w: 0 } },
-  { key: "blue", name: "Blau", c: "#3b7bff", v: { r: 0, g: 60, b: 255, w: 0 } },
-  { key: "purple", name: "Lila", c: "#b45cff", v: { r: 170, g: 0, b: 255, w: 0 } },
+  { key: "warm", name: "Warm white", c: "#ffe6b8", v: { r: 0, g: 0, b: 0, w: 255 } },
+  { key: "cozy", name: "Cozy", c: "#ffb050", v: { r: 255, g: 90, b: 0, w: 60 } },
+  { key: "red", name: "Red", c: "#ff3b3b", v: { r: 255, g: 0, b: 0, w: 0 } },
+  { key: "green", name: "Green", c: "#3ddc6a", v: { r: 0, g: 255, b: 40, w: 0 } },
+  { key: "blue", name: "Blue", c: "#3b7bff", v: { r: 0, g: 60, b: 255, w: 0 } },
+  { key: "purple", name: "Purple", c: "#b45cff", v: { r: 170, g: 0, b: 255, w: 0 } },
 ];
 for (const p of PRESETS) {
   const b = document.createElement("button");
@@ -672,7 +672,7 @@ const offChip = document.createElement("button");
 offChip.type = "button";
 offChip.className = "chip";
 offChip.dataset.preset = "off";
-offChip.textContent = "Nur Weiß";
+offChip.textContent = "White only";
 offChip.onclick = () => { change({ r: 0, g: 0, b: 0 }); applyLocal({ r: 0, g: 0, b: 0 }); };
 $("chips").append(offChip);
 
@@ -700,7 +700,7 @@ async function flush() {
   const ids = target === "all" ? lamps.map((l) => l.id) : [target];
   try {
     for (const id of ids) mergeLamp(await post("/api/lamps/state", Object.assign({ id }, body)));
-    renderDetail(true); // also the power switch: e.g. the wheel switches the lamp on
+    renderDetail(true); // also the power switch: e.g. the wheel switches the light on
   } catch (e) {
     if (e.status !== 401) toast(e.message, true);
   } finally {
@@ -727,11 +727,11 @@ function renderDetailStatus() {
   const ma = list.reduce((s, l) => s + (l.current_ma || 0), 0);
   const limited = list.some((l) => l.limited);
   const st = $("d_stat");
-  st.textContent = "Geschätzter Strom: " + amps(ma);
+  st.textContent = "Estimated current: " + amps(ma);
   if (limited) {
     const b = document.createElement("span");
     b.className = "badge";
-    b.textContent = "Strombegrenzung aktiv";
+    b.textContent = "Current limit active";
     st.append(b);
   }
 }
@@ -742,8 +742,8 @@ function renderDetail(keepInputs) {
   const all = target === "all";
   $("detail").dataset.lampId = all ? "all" : l.id;
   const anyOn = all ? lamps.some((x) => x.on) : l.on;
-  $("d_title").textContent = all ? "Alle Lampen" : l.name;
-  $("d_sub").textContent = all ? lamps.length + (lamps.length === 1 ? " Lampe" : " Lampen") : lampText(l);
+  $("d_title").textContent = all ? "All lights" : l.name;
+  $("d_sub").textContent = all ? lamps.length + (lamps.length === 1 ? " light" : " lights") : lampText(l);
   $("d_power").className = "switch" + (anyOn ? " on" : "");
   $("d_power").setAttribute("aria-checked", anyOn ? "true" : "false");
   const busy = keepInputs || Date.now() - lastInput < 800;
@@ -774,14 +774,15 @@ async function loadInfo() {
     const up = i.uptime_s;
     const rows = [
       ["Name", i.name],
-      ["Adresse", "https://" + i.host],
+      ["Address", "https://" + i.host],
+      ["Address (.local)","https://" + i.host_local],
       ["IP", i.ip || "–"],
       ["Signal", i.rssi === null ? "–" : i.rssi + " dBm"],
       ["Version", i.version],
-      ["Laufzeit", Math.floor(up / 86400) + " d " + Math.floor((up % 86400) / 3600) + " h " + Math.floor((up % 3600) / 60) + " min"],
-      ["Uhrzeit", i.time_valid ? "synchron" : "noch nicht synchron"],
-      ["Firmware-Slot", i.partition],
-      ["Lampen-ID", i.id],
+      ["Uptime", Math.floor(up / 86400) + " d " + Math.floor((up % 86400) / 3600) + " h " + Math.floor((up % 3600) / 60) + " min"],
+      ["Clock", i.time_valid ? "synced" : "not synced yet"],
+      ["Firmware slot", i.partition],
+      ["Light ID", i.id],
     ];
     const t = $("info");
     t.replaceChildren();
@@ -797,10 +798,10 @@ async function loadInfo() {
 
 function renderAdmin() {
   const set = !!(me && me.user_password);
-  $("user_pill").textContent = set ? "gesetzt" : "nicht gesetzt";
+  $("user_pill").textContent = set ? "set" : "not set";
   $("user_pill").className = "pill" + (set ? " set" : "");
   $("upw_clear").hidden = !set;
-  $("upw_set").textContent = set ? "Benutzer-Passwort ändern" : "Benutzer-Passwort setzen";
+  $("upw_set").textContent = set ? "Change user password" : "Set user password";
   loadInfo();
 }
 
@@ -808,12 +809,18 @@ $("name_form").onsubmit = async (e) => {
   e.preventDefault();
   const name = $("name_in").value.trim();
   const len = utf8len(name);
-  if (len < 1 || len > 32) return setMsg("name_msg", "1 bis 32 Zeichen (Byte).", "err");
-  if (!confirm("Name speichern? Die Lampe startet neu und bekommt ein neues Zertifikat (Browser-Warnung einmal bestätigen).")) return;
+  if (len < 1 || len > 32) return setMsg("name_msg", "1 to 32 characters (bytes).", "err");
+  if (!confirm("Save the name? The light restarts and gets a new certificate (confirm the browser warning once).")) return;
   try {
     const j = await post("/api/name", { name });
-    setMsg("name_msg", j.message + " – neue Adresse https://" + j.host + " (in 20 s)", "ok");
-    setTimeout(() => { location.href = "https://" + j.host + "/"; }, 20000);
+    setMsg("name_msg", j.message + " – new address https://" + j.host + " (in 20 s). If it does not open, try https://" +
+           j.host_local + " or the IP address.", "ok");
+    // keep the kind of address in use: the router may not know the new name yet, mDNS and IP work right away
+    const here = location.hostname;
+    let next = j.host;
+    if (/^[0-9.]+$/.test(here) || here.startsWith("[")) next = here;
+    else if (/\.local\.?$/i.test(here)) next = j.host_local;
+    setTimeout(() => { location.href = "https://" + next + "/"; }, 20000);
   } catch (err) { setMsg("name_msg", err.message, "err"); }
 };
 
@@ -821,7 +828,7 @@ $("admin_pw_form").onsubmit = async (e) => {
   e.preventDefault();
   const a = $("apw1").value, b = $("apw2").value;
   if (!checkPw(a, b, "apw_msg")) return;
-  setMsg("apw_msg", "Wird gespeichert …");
+  setMsg("apw_msg", "Saving…");
   try {
     const j = await post("/api/passwords", { role: "admin", password: a });
     $("apw1").value = ""; $("apw2").value = "";
@@ -833,7 +840,7 @@ $("user_pw_form").onsubmit = async (e) => {
   e.preventDefault();
   const a = $("upw1").value, b = $("upw2").value;
   if (!checkPw(a, b, "upw_msg")) return;
-  setMsg("upw_msg", "Wird gespeichert …");
+  setMsg("upw_msg", "Saving…");
   try {
     const j = await post("/api/passwords", { role: "user", password: a });
     $("upw1").value = ""; $("upw2").value = "";
@@ -844,7 +851,7 @@ $("user_pw_form").onsubmit = async (e) => {
 };
 
 $("upw_clear").onclick = async () => {
-  if (!confirm("Benutzer-Passwort entfernen? Angemeldete Benutzer werden abgemeldet.")) return;
+  if (!confirm("Remove the user password? Logged-in users are logged out.")) return;
   try {
     const j = await post("/api/passwords", { role: "user", clear: true });
     me.user_password = false;
@@ -868,45 +875,45 @@ $("ota_btn").onclick = () => {
   if (!f) return;
   const x = new XMLHttpRequest();
   x.open("POST", "/api/ota");
-  x.setRequestHeader("X-BalkonLampe", "1");
+  x.setRequestHeader("X-Outdoor-Light", "1");
   x.setRequestHeader("Content-Type", "application/octet-stream");
   $("ota_prog").hidden = false;
   $("ota_prog").value = 0;
   $("ota_btn").disabled = true;
-  setMsg("ota_msg", "Wird hochgeladen … Lampe nicht vom Strom trennen.", "muted");
+  setMsg("ota_msg", "Uploading… Do not unplug the light.", "muted");
   x.upload.onprogress = (e) => { if (e.lengthComputable) $("ota_prog").value = (e.loaded * 100) / e.total; };
   x.onload = () => {
     let j = {};
     try { j = JSON.parse(x.responseText); } catch (e) { /* not JSON */ }
     if (x.status === 200) {
-      setMsg("ota_msg", (j.message || "Update installiert") + " – Seite lädt in 20 s neu.", "ok");
+      setMsg("ota_msg", (j.message || "Update installed") + " – page reloads in 20 s.", "ok");
       setTimeout(() => location.reload(), 20000);
     } else if (x.status === 401) {
       showLogin(null);
     } else {
-      setMsg("ota_msg", "Fehler: " + (j.error || "Unerwartete Antwort der Lampe (" + x.status + ")"), "err");
+      setMsg("ota_msg", "Error: " + (j.error || "Unexpected response from the light (" + x.status + ")"), "err");
       $("ota_btn").disabled = false;
     }
   };
   x.onerror = () => {
-    setMsg("ota_msg", "Verbindung abgebrochen. Meist war die Datei falsch (nur BalkonLampe.bin) – sonst WLAN prüfen.", "err");
+    setMsg("ota_msg", "Connection lost. Usually the file was wrong (only OutdoorLight.bin) – otherwise check Wi-Fi.", "err");
     $("ota_btn").disabled = false;
   };
   x.send(f);
 };
 
 $("wifi_reset").onclick = async () => {
-  if (!confirm("WLAN wirklich zurücksetzen? Die Lampe startet neu und muss über ihren Hotspot neu eingerichtet werden.")) return;
-  try { const j = await post("/api/wifi/reset"); alert(j.message); } catch (e) { alert("Fehler: " + e.message); }
+  if (!confirm("Really reset Wi-Fi? The light restarts and must be set up again through its hotspot.")) return;
+  try { const j = await post("/api/wifi/reset"); alert(j.message); } catch (e) { alert("Error: " + e.message); }
 };
 
 $("acc_reset").onclick = async () => {
-  if (!confirm("Alle Passwörter, den Namen, das Zertifikat und das gespeicherte Licht löschen? Das WLAN bleibt. Danach in den ersten 30 Minuten ein neues Admin-Passwort festlegen.")) return;
+  if (!confirm("Erase all passwords, the name, the certificate and the saved light? Wi-Fi stays. Afterwards set a new admin password within the first 30 minutes.")) return;
   try {
     const j = await post("/api/reset");
-    alert(j.message + "\nDie Adresse ist danach wieder der Standardname (BalkonLampe-XXXX).");
+    alert(j.message + "\nThe address is then the default name again (Outdoor-Light-XXXX).");
     showLogin(null);
-  } catch (e) { alert("Fehler: " + e.message); }
+  } catch (e) { alert("Error: " + e.message); }
 };
 
 /* ---------------------------------------------------------------- routing and polling */
@@ -927,7 +934,7 @@ function startPolling() {
 
 function refreshView() {
   const h = location.hash;
-  if (h.startsWith("#/lampe/") || h === "#/alle") renderDetail(false);
+  if (h.startsWith("#/light/") || h === "#/all") renderDetail(false);
   else if (h !== "#/admin") renderHome();
 }
 
@@ -944,8 +951,8 @@ async function route() {
   if (h === "#/admin" && me.role === "admin") {
     showView("admin");
     renderAdmin();
-  } else if (h === "#/alle" || h.startsWith("#/lampe/")) {
-    target = h === "#/alle" ? "all" : decodeURIComponent(h.slice(8));
+  } else if (h === "#/all" || h.startsWith("#/light/")) {
+    target = h === "#/all" ? "all" : decodeURIComponent(h.slice(8));
     showView("detail");
     wheel.size = 0;
     renderDetail(false);
@@ -970,7 +977,7 @@ async function start() {
       showView("login");
       $("login_form").hidden = true;
       $("login_blocked").hidden = false;
-      $("blocked_title").textContent = "Lampe nicht erreichbar";
+      $("blocked_title").textContent = "Light not reachable";
       $("blocked_text").textContent = e.message;
     }
   }

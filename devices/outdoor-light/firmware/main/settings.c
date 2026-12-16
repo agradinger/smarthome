@@ -34,7 +34,7 @@ esp_err_t settings_init(void)
 static void pwr_stable_task(void *arg)
 {
     (void)arg;
-    vTaskDelay(pdMS_TO_TICKS((uint32_t)CONFIG_BALKON_RESET_STABLE_S * 1000U));
+    vTaskDelay(pdMS_TO_TICKS((uint32_t)CONFIG_OUTDOOR_LIGHT_RESET_STABLE_S * 1000U));
     nvs_handle_t h;
     if (nvs_open(NS_SYS, NVS_READWRITE, &h) == ESP_OK) {
         if (nvs_set_u8(h, KEY_PWR, 0) == ESP_OK && nvs_commit(h) == ESP_OK) {
@@ -65,7 +65,7 @@ bool settings_power_cycle_check(void)
         prev = 0;
     }
     bool trigger = false;
-    const uint8_t next = power_cycle_next(prev, reason == ESP_RST_POWERON, CONFIG_BALKON_RESET_POWER_CYCLES,
+    const uint8_t next = power_cycle_next(prev, reason == ESP_RST_POWERON, CONFIG_OUTDOOR_LIGHT_RESET_POWER_CYCLES,
                                           &trigger);
     if (next != prev) {
         err = nvs_set_u8(h, KEY_PWR, next);
@@ -83,7 +83,7 @@ bool settings_power_cycle_check(void)
         ESP_LOGE(TAG, "power cycle task failed");
     }
     if (trigger) {
-        ESP_LOGW(TAG, "%d quick power cycles: factory reset", CONFIG_BALKON_RESET_POWER_CYCLES);
+        ESP_LOGW(TAG, "%d quick power cycles: factory reset", CONFIG_OUTDOOR_LIGHT_RESET_POWER_CYCLES);
     }
     return trigger;
 }
@@ -132,7 +132,7 @@ esp_err_t settings_reset_accounts(void)
 esp_err_t settings_wlan_clear(void)
 {
     const esp_err_t err = erase_namespace(SETTINGS_NS_WLAN);
-    ESP_LOGW(TAG, "WLAN credentials erased: %s", esp_err_to_name(err));
+    ESP_LOGW(TAG, "Wi-Fi credentials erased: %s", esp_err_to_name(err));
     return err;
 }
 

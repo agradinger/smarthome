@@ -1,8 +1,9 @@
 /*
  * Host header check against DNS rebinding, pure C.
  *
- * Allowed are an IPv4 address, a bracketed IPv6 address or <slug>.local (with or without the trailing
- * dot), each with an optional numeric port. Router names such as <slug>.fritz.box are rejected.
+ * Allowed are an IPv4 address, a bracketed IPv6 address, the bare <slug> (exact, as resolved by the router's
+ * DNS) or <slug>.local (with or without the trailing dot), each with an optional numeric port.
+ * Longer router names such as <slug>.fritz.box (any <slug>.<other>) are rejected.
  */
 #pragma once
 
@@ -15,7 +16,8 @@ extern "C" {
 
 /**
  * @param host  value of the Host header (NULL or empty is rejected)
- * @param slug  own host name without ".local" (NULL allows only IP addresses)
+ * @param slug  own host name without ".local"; allows <slug> and <slug>.local (NULL or empty allows only IP
+ *              addresses, "localhost" is never accepted as a bare name)
  * @return true if the host is allowed
  */
 bool host_check_allowed(const char *host, const char *slug);

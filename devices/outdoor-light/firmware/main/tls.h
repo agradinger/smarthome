@@ -1,7 +1,7 @@
 /*
  * TLS certificate of the lamp: self-signed P-256, created on the device and kept in NVS (dev/tls_key,
- * dev/tls_crt, DER). A new one is made if it is missing, broken, or does not name <slug>.local and the
- * current IP address.
+ * dev/tls_crt, DER). A new one is made if it is missing, broken, or does not name <slug>.local, <slug> and
+ * the current IP address.
  */
 #pragma once
 

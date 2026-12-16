@@ -11,7 +11,7 @@
 #include "lamp_hub.h"
 #include "settings.h"
 
-#define ADMIN_WINDOW_US ((int64_t)CONFIG_BALKON_ADMIN_WINDOW_MIN * 60 * 1000000)
+#define ADMIN_WINDOW_US ((int64_t)CONFIG_OUTDOOR_LIGHT_ADMIN_WINDOW_MIN * 60 * 1000000)
 
 static const char *TAG = "auth";
 
@@ -147,7 +147,7 @@ static bool token_hash(const char *token, uint8_t hash[AUTH_HASH_LEN])
 static bool make_salt(auth_hash_t *h)
 {
     h->alg = AUTH_ALG_PBKDF2_SHA256;
-    h->iter = CONFIG_BALKON_PBKDF2_ITERATIONS;
+    h->iter = CONFIG_OUTDOOR_LIGHT_PBKDF2_ITERATIONS;
     return crypto_random(h->salt, sizeof(h->salt)) == ESP_OK;
 }
 

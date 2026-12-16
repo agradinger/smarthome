@@ -32,8 +32,8 @@ esp_err_t hub_init(void)
              sta_mac[4], sta_mac[5]);
 
     char def_name[NAME_MAX_LEN + 1];
-    snprintf(def_name, sizeof(def_name), "BalkonLampe-%02X%02X", ap_mac[4], ap_mac[5]);
-    name_slug(def_name, "balkonlampe", s_def_slug, sizeof(s_def_slug));
+    snprintf(def_name, sizeof(def_name), "Outdoor-Light-%02X%02X", ap_mac[4], ap_mac[5]);
+    name_slug(def_name, "outdoor-light", s_def_slug, sizeof(s_def_slug));
 
     const esp_err_t name_err = settings_get_str(SETTINGS_NS_DEV, SETTINGS_KEY_NAME, s_name, sizeof(s_name));
     if (name_err != ESP_OK || !name_valid(s_name)) {
@@ -43,7 +43,7 @@ esp_err_t hub_init(void)
         snprintf(s_name, sizeof(s_name), "%s", def_name);
     }
     name_slug(s_name, s_def_slug, s_slug, sizeof(s_slug));
-    ESP_LOGI(TAG, "name \"%s\", host %s.local, id %s", s_name, s_slug, s_id);
+    ESP_LOGI(TAG, "name \"%s\", host %s (mDNS %s.local), id %s", s_name, s_slug, s_slug, s_id);
     return err;
 }
 

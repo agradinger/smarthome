@@ -228,17 +228,35 @@ static esp_err_t der_to_front(int ret, uint8_t *buf, size_t size, size_t *len)
     return ESP_OK;
 }
 
-esp_err_t crypto_make_cert(const char *hostname, const uint8_t ip[4], uint8_t *key_der, size_t *key_len,
-                           uint8_t *crt_der, size_t *crt_len)
+/* 1..CRYPTO_CERT_NAMES_MAX names, none NULL or empty. */
+static bool names_present(const char *const names[], size_t name_count)
 {
-    if (hostname == NULL || hostname[0] == '\0' || ip == NULL || key_der == NULL || key_len == NULL ||
+    if (names == NULL || name_count == 0 || name_count > CRYPTO_CERT_NAMES_MAX) {
+        return false;
+    }
+    for (size_t i = 0; i < name_count; i++) {
+        if (names[i] == NULL || names[i][0] == '\0') {
+            return false;
+        }
+    }
+    return true;
+}
+
+esp_err_t crypto_make_cert(const char *const names[], size_t name_count, const uint8_t ip[4], uint8_t *key_der,
+                           size_t *key_len, uint8_t *crt_der, size_t *crt_len)
+{
+    if (!names_present(names, name_count) || ip == NULL || key_der == NULL || key_len == NULL ||
         crt_der == NULL || crt_len == NULL || *key_len < CRYPTO_KEY_DER_MAX || *crt_len < CRYPTO_CRT_DER_MAX) {
         return ESP_ERR_INVALID_ARG;
     }
-    char subject[SUBJECT_MAX];
     /* the X.509 name parser treats ',' '=' '+' and '\\' specially; the slug contains none of them */
-    if (strpbrk(hostname, ",=+\\\"<>;") != NULL ||
-        snprintf(subject, sizeof(subject), "CN=%s,O=BalkonLampe", hostname) >= (int)sizeof(subject)) {
+    for (size_t i = 0; i < name_count; i++) {
+        if (strpbrk(names[i], ",=+\\\"<>;") != NULL) {
+            return ESP_ERR_INVALID_ARG;
+        }
+    }
+    char subject[SUBJECT_MAX];
+    if (snprintf(subject, sizeof(subject), "CN=%s,O=OutdoorLight", names[0]) >= (int)sizeof(subject)) {
         return ESP_ERR_INVALID_ARG;
     }
 
@@ -272,16 +290,19 @@ esp_err_t crypto_make_cert(const char *hostname, const uint8_t ip[4], uint8_t *k
     }
     serial[0] = (uint8_t)((serial[0] & 0x7F) | 0x40); /* positive and exactly 16 bytes long */
 
-    mbedtls_x509_san_list san_ip = { 0 };
-    san_ip.node.type = MBEDTLS_X509_SAN_IP_ADDRESS;
-    san_ip.node.san.unstructured_name.p = (unsigned char *)ip;
-    san_ip.node.san.unstructured_name.len = 4;
-    san_ip.next = NULL;
-    mbedtls_x509_san_list san_dns = { 0 };
-    san_dns.node.type = MBEDTLS_X509_SAN_DNS_NAME;
-    san_dns.node.san.unstructured_name.p = (unsigned char *)hostname;
-    san_dns.node.san.unstructured_name.len = strlen(hostname);
-    san_dns.next = &san_ip;
+    /* SAN: every DNS name in the given order, then the IP */
+    mbedtls_x509_san_list san[CRYPTO_CERT_NAMES_MAX + 1];
+    memset(san, 0, sizeof(san));
+    for (size_t i = 0; i < name_count; i++) {
+        san[i].node.type = MBEDTLS_X509_SAN_DNS_NAME;
+        san[i].node.san.unstructured_name.p = (unsigned char *)names[i];
+        san[i].node.san.unstructured_name.len = strlen(names[i]);
+        san[i].next = &san[i + 1];
+    }
+    san[name_count].node.type = MBEDTLS_X509_SAN_IP_ADDRESS;
+    san[name_count].node.san.unstructured_name.p = (unsigned char *)ip;
+    san[name_count].node.san.unstructured_name.len = 4;
+    san[name_count].next = NULL;
 
     mbedtls_asn1_sequence eku = { 0 };
     eku.buf.tag = MBEDTLS_ASN1_OID;
@@ -313,7 +334,7 @@ esp_err_t crypto_make_cert(const char *hostname, const uint8_t ip[4], uint8_t *k
         ret = mbedtls_x509write_crt_set_ext_key_usage(&crt, &eku);
     }
     if (ret == 0) {
-        ret = mbedtls_x509write_crt_set_subject_alternative_name(&crt, &san_dns);
+        ret = mbedtls_x509write_crt_set_subject_alternative_name(&crt, &san[0]);
     }
     if (ret != 0) {
         ESP_LOGE(TAG, "certificate fields: -0x%04x", (unsigned)-ret);
@@ -361,19 +382,19 @@ static bool is_p256(const mbedtls_pk_context *pk)
     return ok;
 }
 
-bool crypto_cert_matches(const uint8_t *crt_der, size_t crt_len, const char *hostname, const uint8_t ip[4])
+bool crypto_cert_matches(const uint8_t *crt_der, size_t crt_len, const char *const names[], size_t name_count,
+                         const uint8_t ip[4])
 {
-    if (crt_der == NULL || crt_len == 0 || hostname == NULL || ip == NULL) {
+    if (crt_der == NULL || crt_len == 0 || !names_present(names, name_count) || ip == NULL) {
         return false;
     }
     mbedtls_x509_crt crt;
     mbedtls_x509_crt_init(&crt);
-    bool dns_ok = false;
+    bool found[CRYPTO_CERT_NAMES_MAX] = { false };
     bool ip_ok = false;
     bool key_ok = false;
     if (mbedtls_x509_crt_parse_der(&crt, crt_der, crt_len) == 0) {
         key_ok = is_p256(&crt.pk);
-        const size_t host_len = strlen(hostname);
         for (const mbedtls_x509_sequence *cur = &crt.subject_alt_names; cur != NULL && cur->buf.p != NULL;
              cur = cur->next) {
             mbedtls_x509_subject_alternative_name san;
@@ -382,9 +403,12 @@ bool crypto_cert_matches(const uint8_t *crt_der, size_t crt_len, const char *hos
                 continue;
             }
             const mbedtls_x509_buf *v = &san.san.unstructured_name;
-            if (san.type == MBEDTLS_X509_SAN_DNS_NAME && v->len == host_len &&
-                strncasecmp((const char *)v->p, hostname, host_len) == 0) {
-                dns_ok = true;
+            if (san.type == MBEDTLS_X509_SAN_DNS_NAME) {
+                for (size_t i = 0; i < name_count; i++) {
+                    if (v->len == strlen(names[i]) && strncasecmp((const char *)v->p, names[i], v->len) == 0) {
+                        found[i] = true;
+                    }
+                }
             } else if (san.type == MBEDTLS_X509_SAN_IP_ADDRESS && v->len == 4 && memcmp(v->p, ip, 4) == 0) {
                 ip_ok = true;
             }
@@ -392,7 +416,11 @@ bool crypto_cert_matches(const uint8_t *crt_der, size_t crt_len, const char *hos
         }
     }
     mbedtls_x509_crt_free(&crt);
-    return key_ok && dns_ok && ip_ok;
+    bool names_ok = true;
+    for (size_t i = 0; i < name_count; i++) {
+        names_ok = names_ok && found[i];
+    }
+    return key_ok && names_ok && ip_ok;
 }
 
 bool crypto_key_matches_cert(const uint8_t *key_der, size_t key_len, const uint8_t *crt_der, size_t crt_len)

@@ -1,12 +1,12 @@
-"""Erzeugt gehaeuse-skizze.svg (3 Blätter) für die BalkonLampe.
+"""Generates housing-sketch.svg (3 sheets) for the Outdoor Light.
 
-Aufruf:  python tools/skizze.py
-Alle Maße in mm; jede Ansicht hat ihre eigene Abbildung mm -> px.
+Usage:  python tools/sketch.py
+All dimensions in mm; every view has its own mapping mm -> px.
 """
 
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "gehaeuse-skizze.svg"
+OUT = Path(__file__).resolve().parent.parent / "housing-sketch.svg"
 W, H = 1500, 2700
 P = []
 
@@ -92,7 +92,7 @@ def leader(x1, y1, x2, y2, label, anchor="start", cls="lbl", dy=4):
 
 
 def knock(cx, cy, r, drilled=False):
-    """Prägung: gestrichelter Kreis + Markierungsring; aufgebohrt = voll."""
+    """Knockout: dashed circle + marking ring; drilled = filled."""
     if drilled:
         circle(cx, cy, r, fill="#555", stroke="#111")
         circle(cx, cy, r * 0.45, fill="#888", stroke="#111")
@@ -106,7 +106,7 @@ def wire(view, pts, cls):
     path(poly([view(x, y) for x, y in pts], close=False), cls=cls)
 
 
-# ======================================================== Geometrie (mm)
+# ======================================================== Geometry (mm)
 MAT_L, MAT_W = 320, 80
 PLATE_L, PLATE_W = 344, 88
 CAV_L, CAV_W = 348, 92
@@ -118,12 +118,12 @@ OPEN_L, OPEN_W = 328, 88
 SCREWS = ([(x, y) for x in (-93, 0, 93) for y in (-58, 58)]
           + [(x, y) for x in (-185, 185) for y in (-57, 57)] + [(-186, 0), (186, 0)])
 STANDOFFS = [(x, y) for x in (-166, 166) for y in (-36, 36)]
-MOUNTS = [(-FL_L / 6, 0), (FL_L / 6, 0)]   # Mittellinie, 1/3 und 2/3 der Länge
+MOUNTS = [(-FL_L / 6, 0), (FL_L / 6, 0)]   # centre line, 1/3 and 2/3 of the length
 PILLARS = [(x, y) for x in (-45, 45) for y in (-32, 32)]
 PSU_L, PSU_W = 190, 52
-# Höhen z (0 = Decke)
+# Heights z (0 = ceiling)
 Z_PSU0, Z_PSU1 = 7, 44
-PLATE_GAP = 11            # Luft über den Klemmbügeln (wie im Fusion-Skript)
+PLATE_GAP = 11            # gap above the clamp bars (as in the Fusion script)
 Z_BAR1 = Z_PSU1 + 4
 Z_PLATE = Z_BAR1 + PLATE_GAP
 Z_LED = Z_PLATE + 4
@@ -131,11 +131,11 @@ Z_DIFF = Z_LED + 20
 Z_FRONT = Z_DIFF + 3
 Z_FLANGE = Z_FRONT - 8
 Z_BEZEL = Z_FRONT + 4
-Z_GLAND = 16              # Prägungen nahe der Decke (wie im Fusion-Skript)
+Z_GLAND = 16              # knockouts close to the ceiling (as in the Fusion script)
 FL, FR, DF, BZ = Z_FLANGE, Z_FRONT, Z_DIFF, Z_BEZEL
-fmt = lambda v: f"{v:g}".replace(".", ",")
+fmt = lambda v: f"{v:g}"
 
-# ======================================================== Kopf
+# ======================================================== Header
 add(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
     f'font-family="Segoe UI, Arial, sans-serif">')
 add("""<defs>
@@ -186,10 +186,10 @@ def title_block(x, y, w, h, title, rows):
             text(xx, yy + hh * 0.78, v, "lbl")
 
 
-# ======================================================== BLATT 1
+# ======================================================== SHEET 1
 rect(10, 10, 1490, 1000, fill="none", stroke="#111", sw=2)
 
-# ---------- Ansicht Lichtseite
+# ---------- View of the light side
 def F(x, y):
     return 420 + 2 * x, 210 - 2 * y
 
@@ -199,11 +199,11 @@ def frect(x1, y1, x2, y2, **kw):
     rect(a[0], a[1], b[0], b[1], **kw)
 
 
-text(420, 24, "Ansicht Lichtseite (von unten)", "ttl", "middle")
+text(420, 24, "View of the light side (from below)", "ttl", "middle")
 frect(-MAT_L / 2, -MAT_W / 2, MAT_L / 2, MAT_W / 2, fill="url(#led)")
 frect(-DIFF_L / 2, -DIFF_W / 2, DIFF_L / 2, DIFF_W / 2, cls="hid", rx=3)
 frect(-PSU_L / 2, -PSU_W / 2, PSU_L / 2, PSU_W / 2, cls="hid")
-for x, y in MOUNTS:          # Schlüssellöcher (verdeckt), Einhängen bei x - 10
+for x, y in MOUNTS:          # keyholes (hidden), hang on at x - 10
     path(rrect_d(*F(x - 18, y + 8), *F(x + 8, y - 8), 16), cls="hid")
     circle(*F(x - 10, y), 10, fill="none", stroke="#555", sw=0.9)
     circle(*F(x, y), 4.5, fill="none", stroke="#555", sw=0.9)
@@ -222,24 +222,24 @@ path("M420,348 h18", cls="ld", marker_end="url(#ar)")
 text(442, 77, "A", "ttl")
 text(442, 353, "A", "ttl")
 dim_h(38, 802, 380, "382", ext=340)
-dim_h(92, 748, 62, "Öffnung 328", ext=120, lx=650)
-dim_h(100, 740, 44, "LED-Feld 320", ext=128, lx=650)
+dim_h(92, 748, 62, "Opening 328", ext=120, lx=650)
+dim_h(100, 740, 44, "LED area 320", ext=128, lx=650)
 dim_v(84, 336, 22, "126", ext=34)
-leader(48, 94, 30, 50, "12× Ø3,4", "start", "sm", dy=-4)
-leader(300, 190, 250, 405, "⑳ Netzteil (verdeckt)", "middle")
-leader(*F(FL_L / 6, -8), 540, 405, "⑪ 2× Schlüsselloch, Deckenschrauben Abstand 127,3 (Detail C)", "middle")
-leader(*F(179, -48), 720, 425, "③ Diffusor (verdeckt)", "middle")
+leader(48, 94, 30, 50, "12× Ø3.4", "start", "sm", dy=-4)
+leader(300, 190, 250, 405, "⑳ Power supply (hidden)", "middle")
+leader(*F(FL_L / 6, -8), 540, 405, "⑪ 2× keyhole, ceiling screws 127.3 apart (detail C)", "middle")
+leader(*F(179, -48), 720, 425, "③ Diffuser (hidden)", "middle")
 
-# ---------- Schnitt A-A (x = 0), Decke oben
+# ---------- Section A-A (x = 0), ceiling at the top
 def A(y, z):
     return 1150 + 2.6 * y, 82 + 2.6 * z
 
 
-text(1150, 40, "Schnitt A–A (1,3×)", "ttl", "middle")
+text(1150, 40, "Section A–A (1.3×)", "ttl", "middle")
 a1, a2 = A(-70, -4), A(70, 0)
 rect(a1[0], a1[1], a2[0], a2[1], fill="url(#ceil)")
 line(*A(-70, 0), *A(70, 0), stroke="#111", sw=1.6)
-text(A(-70, 0)[0] - 6, 84, "Decke", "lbl", "end")
+text(A(-70, 0)[0] - 6, 84, "Ceiling", "lbl", "end")
 hp = [(-49, 0), (49, 0), (49, FL), (63, FL), (63, FR), (53, FR), (53, DF), (46, DF), (46, 3),
       (-46, 3), (-46, DF), (-53, DF), (-53, FR), (-63, FR), (-63, FL), (-49, FL)]
 path(poly([A(y, z) for y, z in hp]), fill="url(#h45)", stroke="#111", sw=1.4)
@@ -256,7 +256,7 @@ for s in (-1, 1):
 for s_ in (-1, 1):
     k1, k2 = A(s_ * 46, Z_GLAND - 8.1), A(s_ * 48.2, Z_GLAND + 8.1)
     rect(k1[0], k1[1], k2[0], k2[1], fill="#fff", stroke="#111", sw=0.8)
-leader(*A(48, Z_GLAND), 1400, 150, "Prägung", "start", "sm")
+leader(*A(48, Z_GLAND), 1400, 150, "Knockout", "start", "sm")
 b1, b2 = A(-40, Z_PSU1), A(40, Z_BAR1)
 rect(b1[0], b1[1], b2[0], b2[1], fill="#ddd", stroke="#111", sw=0.8)
 s1, s2 = A(-26, Z_PSU0), A(26, Z_PSU1)
@@ -282,11 +282,11 @@ text(A(53, DF)[0] + 30, A(53, DF)[1] - 24, "B", "ttl")
 dim_v(A(0, 0)[1], A(0, BZ)[1], 1385, fmt(BZ), ext=1345, right=True)
 dim_v(A(0, Z_LED)[1], A(0, Z_DIFF)[1], A(-30, 0)[0], "20", right=True)
 dim_v(A(0, 0)[1], A(0, Z_PLATE)[1], 965, fmt(Z_PLATE), ext=1003)
-leader(*A(-12, 20), 905, 140, "⑳ Netzteil", "end")
-leader(*A(-30, Z_PSU1 + 2), 905, 180, "㉒ Klemmbügel", "end")
+leader(*A(-12, 20), 905, 140, "⑳ Power supply", "end")
+leader(*A(-30, Z_PSU1 + 2), 905, 180, "㉒ Clamp bar", "end")
 leader(*A(-36, Z_PLATE + 1), 905, 215, "④ Alu 2", "end")
-leader(*A(-22, Z_PLATE + 3), 905, 245, "⑤ Matrix flexibel", "end")
-leader(*A(-20, DF + 1.5), 905, 290, "③ Diffusor 3", "end")
+leader(*A(-22, Z_PLATE + 3), 905, 245, "⑤ Matrix, flexible", "end")
+leader(*A(-20, DF + 1.5), 905, 290, "③ Diffuser 3", "end")
 
 # ---------- Detail B (4:1)
 def D(y, z):
@@ -321,18 +321,18 @@ leader(*D(44, DF + 1.5), 1212, 470, "③", "start", "sm", dy=-3)
 leader(*D(60.5, BZ + 1.5), 1425, 585, "⑦", "start", "sm")
 leader(*D(50, BZ - 2), 1240, 590, "②", "start", "sm")
 leader(*D(55, FL - 2), 1425, 470, "①", "start", "sm")
-text(1310, 610, "Nut 3,5 × 2,3 · Tasche 3 tief · Vorbohrung Ø2,5 × 7", "sm", "middle")
+text(1310, 610, "Groove 3.5 × 2.3 · pocket 3 deep · pilot hole Ø2.5 × 7", "sm", "middle")
 
-# ---------- Seitenansicht Kabelseite (von hinten, gespiegelt)
+# ---------- Side view, cable side (from behind, mirrored)
 def S(x, z):
     return 420 - 2 * x, 480 + 2 * z
 
 
-text(420, 455, "Seitenansicht (montiert)", "ttl", "middle")
+text(420, 455, "Side view (mounted)", "ttl", "middle")
 c1, c2 = S(200, -6), S(-200, 0)
 rect(c1[0], c1[1], c2[0], c2[1], fill="url(#ceil)")
 line(*S(200, 0), *S(-200, 0), stroke="#111", sw=1.6)
-text(100, 474, "Decke", "lbl")
+text(100, 474, "Ceiling", "lbl")
 for (xa, za, xb, zb) in ((-177, 0, 177, FL), (-191, FL, 191, FR), (-191, FR, 191, BZ)):
     a_, b_ = S(xa, za), S(xb, zb)
     rect(a_[0], a_[1], b_[0], b_[1], cls="o", fill="#fafafa")
@@ -341,18 +341,18 @@ for x in (-185, -93, 0, 93, 185):
     rect(a_[0], a_[1], b_[0], b_[1], fill="#bbb", stroke="#111", sw=0.6)
 gx_, gz_ = S(0, Z_GLAND)
 knock(gx_, gz_, 16.2)
-leader(gx_ - 12, gz_ + 12, 330, 600, "Prägung Ø16,2 mittig – bei Bedarf aufbohren", "end", "sm")
+leader(gx_ - 12, gz_ + 12, 330, 600, "Knockout Ø16.2 centred – drill out if needed", "end", "sm")
 dim_v(S(0, 0)[1], S(0, BZ)[1], 32, fmt(BZ), ext=S(191, 0)[0] - 4)
 dim_h(S(177, 0)[0], gx_, S(0, BZ)[1] + 22, "177", ext=gz_ + 22)
 dim_v(S(0, 0)[1], gz_, 800, fmt(Z_GLAND), ext=gx_ + 22, right=True)
 dim_h(S(191, 0)[0], S(-191, 0)[0], S(0, BZ)[1] + 44, "382", ext=S(0, BZ)[1] + 10)
 
-# ---------- Stirnseite links
+# ---------- Left end
 def E(y, z):
     return 990 + 2 * y, 400 + 2 * z
 
 
-text(990, 380, "Stirnseite links", "ttl", "middle")
+text(990, 380, "Left end", "ttl", "middle")
 c1, c2 = E(-70, -5), E(70, 0)
 rect(c1[0], c1[1], c2[0], c2[1], fill="url(#ceil)")
 line(*E(-70, 0), *E(70, 0), stroke="#111", sw=1.6)
@@ -364,10 +364,10 @@ knock(vx, vy, 16.2)
 line(E(-60, Z_GLAND)[0], vy, E(60, Z_GLAND)[0], vy, cls="cl")
 line(vx, E(0, -3)[1], vx, E(0, FL + 3)[1], cls="cl")
 dim_v(E(0, 0)[1], vy, 872, fmt(Z_GLAND), ext=E(-49, 0)[0])
-leader(vx + 12, vy + 12, 1010, 505, "Prägung Ø16,2 mittig", "start", "sm")
-text(990, 600, "Stirnseite rechts gleich", "sm", "middle")
+leader(vx + 12, vy + 12, 1010, 505, "Knockout Ø16.2 centred", "start", "sm")
+text(990, 600, "Right end the same", "sm", "middle")
 
-# ---------- Detail C: Schlüsselloch (4:1), u = längs (Schiebeweg), 0 = Endstellung der Schraube
+# ---------- Detail C: keyhole (4:1), u = lengthwise (slide distance), 0 = final position of the screw
 def T(u, v):
     return 1090 + 4 * u, 712 - 4 * v
 
@@ -376,7 +376,7 @@ def C(u, z):
     return 1330 + 4 * u, 690 + 4 * z
 
 
-text(1230, 640, "Detail C – Schlüsselloch (4:1)", "ttl", "middle")
+text(1230, 640, "Detail C – keyhole (4:1)", "ttl", "middle")
 path(rrect_d(*T(-18, 8), *T(8, -8), 32), cls="hid")
 path(rrect_d(*T(-15, 5), *T(5, -5), 20), cls="hid")
 ui = -10 + (25 - 2.25 ** 2) ** 0.5
@@ -386,9 +386,9 @@ path(f"M{n(a_[0])},{n(a_[1])} L{n(b_[0])},{n(b_[1])} A9,9 0 0 1 {n(c_[0])},{n(c_
 circle(*T(0, 0), 2, fill="#111")
 line(*T(-22, 0), *T(12, 0), cls="cl")
 dim_h(T(-10, 0)[0], T(0, 0)[0], 676, "10", ext=T(0, 5)[1])
-text(T(-4, 0)[0], 782, "Ø10 · Schlitz 4,5", "sm", "middle")
+text(T(-4, 0)[0], 782, "Ø10 · slot 4.5", "sm", "middle")
 path(f"M{n(T(4, -11)[0])},{n(T(4, -11)[1])} h-36", cls="ld", marker_end="url(#ar)")
-text(T(6, -11)[0], T(6, -11)[1] + 4, "Lampe schieben", "sm")
+text(T(6, -11)[0], T(6, -11)[1] + 4, "slide the light", "sm")
 c1, c2 = C(-26, -6), C(16, 0)
 rect(c1[0], c1[1], c2[0], c2[1], fill="url(#ceil)")
 line(*C(-26, 0), *C(16, 0), stroke="#111", sw=1.4)
@@ -400,27 +400,27 @@ rect(h1[0], h1[1], h2[0], h2[1], fill="#bbb", stroke="#111", sw=0.8)
 h1, h2 = C(-4, 2), C(4, 4.8)
 rect(h1[0], h1[1], h2[0], h2[1], fill="#bbb", stroke="#111", sw=0.8)
 dim_v(C(0, 0)[1], C(0, 2)[1], C(18, 0)[0], "2", ext=C(14, 0)[0], right=True)
-dim_v(C(0, 2)[1], C(0, 5.5)[1], C(18, 0)[0] + 22, "5,5", ext=C(5, 0)[0], right=True)
-text(1330, 760, "Schnitt längs · Restwand innen 1,5", "sm", "middle")
+dim_v(C(0, 2)[1], C(0, 5.5)[1], C(18, 0)[0] + 22, "5.5", ext=C(5, 0)[0], right=True)
+text(1330, 760, "Lengthwise section · remaining wall inside 1.5", "sm", "middle")
 
 
-# ---------- Hinweise + Schriftfeld
+# ---------- Notes + title block
 notes = [
-    "1. Deckenmontage, Lichtseite nach unten, Netzteil ⑳ innen. Wand 3 mm, Radien 6 / 8, ISO 2768-m, Maße in mm.",
-    "2. Je eine Prägung Ø16,2 mittig an allen 4 Seiten (0,8 mm Restwand): eine für ⑨, eine für ⑩ mit Stufenbohrer öffnen.",
-    "3. Matrix 8×32 ist flexibel: mit Wärmeleitkleber ㉓ auf Alu-Platte ④ kleben (Lötpunkte in den Fenstern), flach beschweren, 24 h aushärten. Anschlüsse oben: Einspeisung Mitte, JST an den Enden.",
-    "4. Alle Schrauben direkt ins Harz (M3 selbstschneidend, Senkkopf, Senkung 90° Ø6,3, Vorbohrung Ø2,5) – keine Einsätze. Netzteil mit 2 Bügeln ㉒.",
-    "5. Decke: 2 Schlüssellöcher (Detail C, nach innen geschlossen). Lampe fertig montiert einhängen und 10 mm schieben.",
-    "6. Vor dem Öffnen Netzstecker ziehen. 230-V-Klemmen nur WAGO 221 (fingersicher). Abstand LED → Diffusor 20.",
+    "1. Ceiling mount, light side down, power supply ⑳ inside. Wall 3 mm, radii 6 / 8, ISO 2768-m, dimensions in mm.",
+    "2. One knockout Ø16.2 centred on each of the 4 sides (0.8 mm remaining wall): open one for ⑨ and one for ⑩ with a step drill.",
+    "3. The 8×32 matrix is flexible: glue it onto the alu plate ④ with thermal adhesive ㉓ (solder pads in the windows), weigh it down flat, cure 24 h. Connections at the top: feed in the middle, JST at the ends.",
+    "4. All screws go straight into the resin (M3 self-tapping, countersunk, 90° countersink Ø6.3, pilot hole Ø2.5) – no inserts. Power supply with 2 bars ㉒.",
+    "5. Ceiling: 2 keyholes (detail C, closed towards the inside). Hang the fully assembled light on and slide it 10 mm.",
+    "6. Unplug the mains plug before opening. 230 V terminals only WAGO 221 (finger-safe). Distance LED → diffuser 20.",
 ]
-text(40, 735, "Hinweise", "ttl")
+text(40, 735, "Notes", "ttl")
 for i, s in enumerate(notes):
     text(40, 760 + 20 * i, s)
-title_block(900, 820, 580, 165, "BalkonLampe – Gehäuse",
-            [[("Benennung", "Deckenleuchte 8×32 LED"), ("Material", "9000HE Resin (JLC3DP), UV-Klarlack")],
-             [("Maßstab", "Ansichten 2 px/mm, Schnitt 1,3×, Detail 4:1"), ("Datum / Blatt", "04.12.2026 · 1/3")]])
+title_block(900, 820, 580, 165, "Outdoor Light – Housing",
+            [[("Description", "Ceiling light 8×32 LED"), ("Material", "9000HE Resin (JLC3DP), UV clear coat")],
+             [("Scale", "Views 2 px/mm, section 1.3×, detail 4:1"), ("Date / sheet", "2026-12-04 · 1/3")]])
 
-# ======================================================== BLATT 2
+# ======================================================== SHEET 2
 rect(10, 1010, 1490, 1910, fill="none", stroke="#111", sw=2)
 
 
@@ -433,7 +433,7 @@ def irect(x1, y1, x2, y2, **kw):
     rect(a_[0], a_[1], b_[0], b_[1], **kw)
 
 
-text(560, 1050, "Innenansicht – Blende, Diffusor, Platte abgenommen", "ttl", "middle")
+text(560, 1050, "Inside view – bezel, diffuser, plate removed", "ttl", "middle")
 path(rrect_d(*I(-191, 63), *I(191, -63), 20), fill="#f4f4f4", stroke="#111", sw=1.4)
 path(rrect_d(*I(-181, 53), *I(181, -53), 5), fill="none", stroke="#111", sw=0.8)
 path(rrect_d(*I(-179.25, 51.25), *I(179.25, -51.25), 9), fill="none", stroke="#888", sw=0.6)
@@ -441,7 +441,7 @@ path(rrect_d(*I(-175.75, 47.75), *I(175.75, -47.75), 2), fill="none", stroke="#8
 path(rrect_d(*I(-174, 46), *I(174, -46), 7.5), fill="#e3e3e3", stroke="#111", sw=1.4)
 for x, y in SCREWS:
     circle(*I(x, y), 5, fill="#d9b84a", stroke="#111", sw=0.6)
-# Platte: Kerben 12 × 6 an den Stirnseiten, 6 Fenster 24 × 24 für die Lötpunkte der Matrix
+# Plate: notches 12 × 6 at the short ends, 6 windows 24 × 24 for the matrix solder pads
 plate = [(-172, 44), (172, 44), (172, 6), (166, 6), (166, -6), (172, -6), (172, -44),
          (-172, -44), (-172, -6), (-166, -6), (-166, 6), (-172, 6)]
 path(poly([I(x, y) for x, y in plate]), cls="hid")
@@ -451,7 +451,7 @@ for xw in (-121, 0, 121):
 for x, y in STANDOFFS:
     circle(*I(x, y), 11.25, fill="#cfcfcf", stroke="#111", sw=0.8)
     circle(*I(x, y), 5, fill="#d9b84a", stroke="#111", sw=0.6)
-# Netzteil + Klemmbügel
+# Power supply + clamp bars
 irect(-PSU_L / 2, -PSU_W / 2, PSU_L / 2, PSU_W / 2, fill="#6c757d", stroke="#111", rx=4)
 for x, y in MOUNTS:
     path(rrect_d(*I(x - 18, y + 8), *I(x + 8, y - 8), 20), fill="none", stroke="#ddd", sw=0.9, da="5 4")
@@ -462,7 +462,7 @@ for xb in (-45, 45):
 for x, y in PILLARS:
     circle(*I(x, y), 10, fill="#cfcfcf", stroke="#111", sw=0.6)
     circle(*I(x, y), 6.5, fill="#999", stroke="#111", sw=0.6)
-# 230-V-Bereich (Beispiel: 230 V durch die linke Stirnseite, Belüftung rechts)
+# 230 V area (example: 230 V through the left end, vent on the right)
 irect(-174, -11, -169, 11, fill="#333")
 irect(169, -8, 174, 8, fill="#333")
 irect(-197, -9, -177, 9, cls="hid")
@@ -487,8 +487,8 @@ for (xk, yk) in ((0, 47.5), (0, -47.5), (175.5, 0)):
     w_, h_ = (40.5, 6) if abs(yk) > 40 else (6, 40.5)
     rect(cx_ - w_ / 2, cy_ - h_ / 2, cx_ + w_ / 2, cy_ + h_ / 2, fill="#fff", stroke="#111", sw=0.8, da="3 2")
 irect(-173.5, -15, -108, 36, fill="none", stroke="#d62828", sw=1.2, da="6 4")
-text(*I(-136.5, -21), "230-V-Bereich", "sm", "middle", fill="#d62828")
-# 5-V-Bereich
+text(*I(-136.5, -21), "230 V area", "sm", "middle", fill="#d62828")
+# 5 V area
 wire(I, [(95, 0), (99, 0)], "cab")
 for y0 in (8, -26.6):
     irect(130, y0, 161.1, y0 + 18.6, fill="#e8eef2", stroke="#555", rx=2)
@@ -516,35 +516,35 @@ wire(I, [(161.1, -12), (167, -12), (167, 30.5), (133, 30.5), (133, 25)], "wb")
 for dx, cls in ((0, "wg"), (3, "wr"), (6, "wb")):
     a_, b_ = I(99 + dx, 14), I(96, -27 - dx * 1.2)
     add(f'<path d="M{n(a_[0])},{n(a_[1])} C{n(a_[0] - 30)},{n(a_[1] + 40)} {n(b_[0] - 40)},{n(b_[1] - 40)} {n(b_[0])},{n(b_[1])}" class="{cls}"/>')
-# Beschriftung rechts
-for (x, y, ty, s) in ((132, 25, 1080, "⑤ JST-Eingang: DIN + GND (Fenster)"), (104, 30, 1110, "⑫ XIAO ESP32-S3"),
-                      (122, 24, 1140, "W11/W12 → 5V-Pin"), (158, 20, 1180, "⑰ WAGO +5V"),
-                      (171, -6, 1220, "⑩ Belüftung M16 (Beispiel)"), (158, -20, 1260, "⑰ WAGO GND"), (111, -38, 1340, "⑬ Pegelwandler (optional)"),
+# Labels on the right
+for (x, y, ty, s) in ((132, 25, 1080, "⑤ JST input: DIN + GND (window)"), (104, 30, 1110, "⑫ XIAO ESP32-S3"),
+                      (122, 24, 1140, "W11/W12 → 5V pin"), (158, 20, 1180, "⑰ WAGO +5V"),
+                      (171, -6, 1220, "⑩ Vent M16 (example)"), (158, -20, 1260, "⑰ WAGO GND"), (111, -38, 1340, "⑬ Level shifter (optional)"),
                       (131, -32, 1380, "⑭ 330 Ω (optional)")):
     leader(*I(x, y), 1052, ty, s)
 leader(*I(-141, 33), 200, 1090, "⑲ WAGO L / N / PE", "middle")
-leader(*I(-175, 8), 90, 1450, "⑨ M16 (Beispiel)", "middle")
-leader(*I(45, -34), 640, 1470, "㉒ Klemmbügel auf Säulen", "middle")
-leader(*I(0, -47.5), 240, 1470, "Prägungen mittig: nur benötigte aufbohren", "middle")
-leader(*I(-FL_L / 6, -8), 380, 1450, "⑪ Schlüsselloch unter dem Netzteil", "middle")
-leader(*I(0, 25), 520, 1080, "⑤ Einspeisung Mitte (Fenster)", "middle")
-leader(*I(16, 33), 650, 1080, "⑮ Elko", "middle")
+leader(*I(-175, 8), 90, 1450, "⑨ M16 (example)", "middle")
+leader(*I(45, -34), 640, 1470, "㉒ Clamp bars on pillars", "middle")
+leader(*I(0, -47.5), 240, 1470, "Knockouts centred: drill out only those needed", "middle")
+leader(*I(-FL_L / 6, -8), 380, 1450, "⑪ Keyhole under the power supply", "middle")
+leader(*I(0, 25), 520, 1080, "⑤ Feed, middle (window)", "middle")
+leader(*I(16, 33), 650, 1080, "⑮ Capacitor", "middle")
 
-# ---------- Verdrahtungsplan
+# ---------- Wiring diagram
 ox, oy = 40, 1530
 def V(x, y):
     return ox + x, oy + y
 
 
-text(*V(0, 0), "Verdrahtung", "ttl")
+text(*V(0, 0), "Wiring", "ttl")
 rect(*V(150, 14), *V(830, 350), fill="none", stroke="#777", sw=1, da="8 4")
-text(*V(160, 30), "im Gehäuse", "sm")
+text(*V(160, 30), "in the housing", "sm")
 rect(*V(0, 30), *V(110, 74), fill="#fff", stroke="#111")
-text(*V(55, 48), "230 V Steckdose", "lbl", "middle")
+text(*V(55, 48), "230 V socket", "lbl", "middle")
 text(*V(55, 64), "IP44", "sm", "middle")
 rect(*V(146, 30), *V(154, 92), fill="#555")
 text(*V(150, 106), "⑨", "sm", "middle")
-text(*V(55, 92), "K3 3×1,0", "sm", "middle")
+text(*V(55, 92), "K3 3×1.0", "sm", "middle")
 path(poly([V(110, 44), V(200, 44)], close=False), cls="wbr")
 path(poly([V(110, 56), V(180, 56), V(180, 64), V(200, 64)], close=False), cls="wbl")
 path(poly([V(110, 68), V(170, 68), V(170, 84), V(200, 84)], close=False), cls="wy")
@@ -552,7 +552,7 @@ path(poly([V(110, 68), V(170, 68), V(170, 84), V(200, 84)], close=False), cls="w
 for yy, lab in ((36, "⑲ L"), (56, "⑲ N"), (76, "⑲ PE")):
     rect(*V(200, yy), *V(240, yy + 16), fill="#f6d2b0", stroke="#111")
     text(*V(220, yy + 12), lab, "sm", "middle")
-text(*V(200, 106), "PE nur isoliert", "sm")
+text(*V(200, 106), "PE insulated only", "sm")
 rect(*V(290, 30), *V(410, 110), fill="#e9ecef", stroke="#111")
 text(*V(350, 60), "⑳ LPV-100-5", "lbl", "middle", fw=600)
 text(*V(350, 76), "230 V → 5 V 12 A", "sm", "middle")
@@ -565,11 +565,11 @@ text(*V(540, 44), "⑰ +5V", "sm", "middle")
 text(*V(540, 104), "⑰ GND", "sm", "middle")
 rect(*V(700, 30), *V(820, 150), fill="#e6f2e8", stroke="#111")
 text(*V(760, 24), "⑤ Matrix 8×32", "lbl", "middle")
-for yy, lab in ((54, "+5V Mitte"), (94, "GND Mitte"), (114, "DIN (JST)"), (139, "GND (JST)")):
+for yy, lab in ((54, "+5V middle"), (94, "GND middle"), (114, "DIN (JST)"), (139, "GND (JST)")):
     text(*V(706, yy), lab, "sm")
 path(poly([V(662, 90), V(662, 135), V(700, 135)], close=False), cls="wb")
-text(*V(706, 172), "JST-Ausgang am anderen Ende:", "sm")
-text(*V(706, 186), "isolieren, nicht anschließen", "sm")
+text(*V(706, 172), "JST output at the other end:", "sm")
+text(*V(706, 186), "insulate, do not connect", "sm")
 path(f"M{n(V(685, 50)[0])},{n(V(685, 50)[1])} V{n(V(0, 66)[1])} M{n(V(685, 74)[0])},{n(V(685, 74)[1])} V{n(V(0, 90)[1])}",
      stroke="#111", sw=1.2)
 line(*V(677, 66), *V(693, 66), stroke="#111", sw=2)
@@ -578,14 +578,14 @@ path(f"M{n(V(677, 75)[0])},{n(V(677, 75)[1])} Q{n(V(685, 70)[0])},{n(V(685, 70)[
 text(*V(612, 34), "⑮ 1000 µF", "sm", "middle")
 path(poly([V(478, 50), V(478, 150)], close=False), cls="wr")
 path(poly([V(492, 90), V(492, 150)], close=False), cls="wb")
-text(*V(466, 138), "an 5V-Pin / GND-Pin", "sm", "end")
+text(*V(466, 138), "to 5V pin / GND pin", "sm", "end")
 rect(*V(440, 150), *V(530, 225), fill="#dfe7f3", stroke="#111")
 text(*V(485, 186), "⑫ XIAO", "lbl", "middle")
 text(*V(485, 201), "ESP32-S3", "sm", "middle")
 for yy, lab in ((169, "5V"), (189, "GND"), (209, "D0")):
     text(*V(526, yy), lab, "sm", "end")
 rect(*V(560, 150), *V(630, 225), fill="#e6efe8", stroke="#111")
-text(*V(595, 144), "⑬ Modul (optional)", "sm", "middle")
+text(*V(595, 144), "⑬ Module (optional)", "sm", "middle")
 for yy, lab in ((169, "VCC"), (189, "GND"), (209, "A1")):
     text(*V(564, yy), lab, "sm")
 text(*V(626, 169), "Y1", "sm", "end")
@@ -599,114 +599,114 @@ path(poly([V(692, 110), V(700, 110)], close=False), cls="wg")
 text(*V(636, 104), "⑭ 330 Ω (opt.)", "sm", "end")
 for (x, y) in ((662, 90), (685, 50), (685, 90), (478, 50), (492, 90)):
     circle(*V(x, y), 2.5, fill="#111")
-for i, s in enumerate(("OE des Moduls auf GND, falls nicht schon auf der Platine",
+for i, s in enumerate(("Module OE to GND, unless already done on the board",
                        "Firmware: GPIO1 (D0), SK6812 RGBW, 256 LEDs",
-                       "ABL 10 A in der Firmware – Netzteil kann 12 A")):
+                       "ABL 10 A in the firmware – power supply can do 12 A")):
     text(*V(170, 280 + 18 * i), s, "sm")
 
-# ---------- Montage + Sicherheit
-text(1032, 1478, "Montage", "ttl")
-text(1110, 1478, "0. Prägungen für ⑨ und ⑩ mit Stufenbohrer öffnen.", "sm")
-for i, s in enumerate(("1. Firmware per USB flashen (Netzteil getrennt), mit der Matrix testen.",
-                       "2. Am Tisch: Netzteil auflegen, 2 Klemmbügel ㉒.",
-                       "3. 230-V-Kabel durch ⑨ an ⑲; Netzteiladern kürzen.",
-                       "4. 5-V-Seite verdrahten, XIAO + Modul aufkleben ⑯.",
-                       "5. Matrix (auf ④) anschließen, Platte festschrauben.",
-                       "6. Dichtschnur, Diffusor, Blende.",
-                       "7. Decke: 2× ⑪ im Abstand 127,3, Köpfe 2,5 mm vorstehen.",
-                       "8. Lampe einhängen, 10 mm schieben, Stecker rein.")):
+# ---------- Assembly + safety
+text(1032, 1478, "Assembly", "ttl")
+text(1110, 1478, "0. Open the knockouts for ⑨ and ⑩ with a step drill.", "sm")
+for i, s in enumerate(("1. Flash the firmware via USB (power supply unplugged), test with the matrix.",
+                       "2. On the table: put the power supply in, 2 clamp bars ㉒.",
+                       "3. 230 V cable through ⑨ to ⑲; shorten the supply wires.",
+                       "4. Wire the 5 V side, stick on XIAO + module ⑯.",
+                       "5. Connect the matrix (on ④), screw the plate down.",
+                       "6. Sealing cord, diffuser, bezel.",
+                       "7. Ceiling: 2× ⑪ 127.3 apart, heads stick out 2.5 mm.",
+                       "8. Hang the light on, slide 10 mm, plug in.")):
     text(1032, 1500 + 17 * i, s, "sm")
-text(1032, 1650, "Sicherheit", "ttl")
-for i, s in enumerate(("230 V nur im linken Bereich, nur WAGO 221.",
-                       "PE nur isoliert in eigener Klemme (Netzteil SK II).",
-                       "Vor dem Öffnen immer Stecker ziehen.")):
+text(1032, 1650, "Safety", "ttl")
+for i, s in enumerate(("230 V only in the left area, only WAGO 221.",
+                       "PE insulated only, own terminal (supply class II).",
+                       "Always unplug before opening.")):
     text(1032, 1672 + 17 * i, s, "sm")
-title_block(900, 1745, 580, 150, "BalkonLampe – Innenaufbau",
-            [[("Benennung", "Elektronik, Verdrahtung"), ("Ausführung", "Netzteil im Gehäuse")],
-             [("Maßstab", "Innenansicht 2,5 px/mm"), ("Datum / Blatt", "04.12.2026 · 2/3")]])
+title_block(900, 1745, 580, 150, "Outdoor Light – Internal layout",
+            [[("Description", "Electronics, wiring"), ("Variant", "Power supply in the housing")],
+             [("Scale", "Inside view 2.5 px/mm"), ("Date / sheet", "2026-12-04 · 2/3")]])
 
-# ======================================================== BLATT 3
+# ======================================================== SHEET 3
 rect(10, 1920, 1490, 2690, fill="none", stroke="#111", sw=2)
 cab = [
-    ("W1", "Schukostecker", "durch ⑨ (gewählte Prägung)", "K3 3×1,0", "–", "nach Bedarf"),
-    ("W2", "K3 braun (L)", "⑲ WAGO L", "K3-Ader", "braun", "5 cm"),
-    ("W3", "K3 blau (N)", "⑲ WAGO N", "K3-Ader", "blau", "5 cm"),
-    ("W4", "K3 grün-gelb (PE)", "⑲ WAGO PE (nur isoliert)", "K3-Ader", "grün-gelb", "5 cm"),
-    ("W5", "⑳ AC braun", "⑲ WAGO L", "werkseitig", "braun", "kürzen"),
-    ("W6", "⑳ AC blau", "⑲ WAGO N", "werkseitig", "blau", "kürzen"),
-    ("W7", "⑳ DC rot", "⑰ WAGO +5V, Port 1", "werkseitig", "rot", "kürzen"),
-    ("W8", "⑳ DC schwarz", "⑰ WAGO GND, Port 1", "werkseitig", "schwarz", "kürzen"),
-    ("W9", "⑰ +5V, Port 2", "⑤ Einspeisung Mitte rot", "K1 1,5 mm²", "rot", "25 cm"),
-    ("W10", "⑰ GND, Port 2", "⑤ Einspeisung Mitte schwarz", "K1 1,5 mm²", "schwarz", "25 cm"),
-    ("W11", "⑰ +5V, Port 3", "⑫ XIAO 5V-Pin (angelötet)", "K2 0,25 mm²", "rot", "15 cm"),
-    ("W12", "⑰ GND, Port 3", "⑫ XIAO GND-Pin (angelötet)", "K2 0,25 mm²", "schwarz", "15 cm"),
-    ("W13", "⑫ XIAO D0", "⑬ Modul A1", "㉑ Dupont", "grün", "10 cm"),
-    ("W14", "⑫ XIAO 5V", "⑬ Modul VCC", "㉑ Dupont", "rot", "10 cm"),
-    ("W15", "⑫ XIAO GND", "⑬ Modul GND", "㉑ Dupont", "schwarz", "10 cm"),
-    ("W16", "⑬ Y1 bzw. XIAO D0 (→ ⑭)", "⑤ JST-Eingang DIN", "K2 0,25 mm²", "grün", "15 cm"),
-    ("W17", "⑰ GND, Port 4", "⑤ JST-Eingang GND", "K2 0,25 mm²", "schwarz", "20 cm"),
-    ("—", "⑤ JST-Eingang +5V", "isolieren (Strom kommt über Mitte)", "", "", ""),
-    ("—", "⑤ JST-Ausgang (anderes Ende)", "isolieren, nicht anschließen", "", "", ""),
-    ("W18", "⑮ Elko + / −", "an W9 / W10 an der Einspeisung", "Beinchen", "Streifen = GND", "–"),
+    ("W1", "Schuko plug", "through ⑨ (chosen knockout)", "K3 3×1.0", "–", "as needed"),
+    ("W2", "K3 brown (L)", "⑲ WAGO L", "K3 core", "brown", "5 cm"),
+    ("W3", "K3 blue (N)", "⑲ WAGO N", "K3 core", "blue", "5 cm"),
+    ("W4", "K3 green-yellow (PE)", "⑲ WAGO PE (insulated only)", "K3 core", "green-yellow", "5 cm"),
+    ("W5", "⑳ AC brown", "⑲ WAGO L", "factory", "brown", "shorten"),
+    ("W6", "⑳ AC blue", "⑲ WAGO N", "factory", "blue", "shorten"),
+    ("W7", "⑳ DC red", "⑰ WAGO +5V, port 1", "factory", "red", "shorten"),
+    ("W8", "⑳ DC black", "⑰ WAGO GND, port 1", "factory", "black", "shorten"),
+    ("W9", "⑰ +5V, port 2", "⑤ feed, middle, red", "K1 1.5 mm²", "red", "25 cm"),
+    ("W10", "⑰ GND, port 2", "⑤ feed, middle, black", "K1 1.5 mm²", "black", "25 cm"),
+    ("W11", "⑰ +5V, port 3", "⑫ XIAO 5V pin (soldered)", "K2 0.25 mm²", "red", "15 cm"),
+    ("W12", "⑰ GND, port 3", "⑫ XIAO GND pin (soldered)", "K2 0.25 mm²", "black", "15 cm"),
+    ("W13", "⑫ XIAO D0", "⑬ module A1", "㉑ Dupont", "green", "10 cm"),
+    ("W14", "⑫ XIAO 5V", "⑬ module VCC", "㉑ Dupont", "red", "10 cm"),
+    ("W15", "⑫ XIAO GND", "⑬ module GND", "㉑ Dupont", "black", "10 cm"),
+    ("W16", "⑬ Y1 or XIAO D0 (→ ⑭)", "⑤ JST input DIN", "K2 0.25 mm²", "green", "15 cm"),
+    ("W17", "⑰ GND, port 4", "⑤ JST input GND", "K2 0.25 mm²", "black", "20 cm"),
+    ("—", "⑤ JST input +5V", "insulate (power via the middle)", "", "", ""),
+    ("—", "⑤ JST output (other end)", "insulate, do not connect", "", "", ""),
+    ("W18", "⑮ capacitor + / −", "to W9 / W10 at the feed", "leads", "stripe = GND", "–"),
 ]
 cw = [0, 44, 230, 460, 580, 700, 800]
-text(40, 1958, "Kabelliste", "ttl")
+text(40, 1958, "Cable list", "ttl")
 RH = 24
 CH = 28 + RH * len(cab) + 8
 rect(40, 1970, 840, 1970 + CH, fill="none", stroke="#111", sw=1.2)
 line(40, 1998, 840, 1998, stroke="#111")
 for x in cw[1:-1]:
     line(40 + x, 1970, 40 + x, 1970 + CH, stroke="#111", sw=0.6)
-for j, hd in enumerate(("Nr", "Von", "Nach", "Leitung", "Farbe", "Länge")):
+for j, hd in enumerate(("No", "From", "To", "Cable", "Colour", "Length")):
     text(46 + cw[j], 1989, hd, "lbl", fw=600)
 for i, r in enumerate(cab):
     for j, v in enumerate(r):
         text(46 + cw[j], 2018 + RH * i, v)
 for i, s in enumerate((
-        "WAGO 221: 11 mm abisolieren. Lötstellen mit Schrumpfschlauch. +5V immer rot, GND immer schwarz.",
-        "Netzteil: Adern auf Länge kürzen. Kurzschluss- und Überlastschutz hat das Netzteil eingebaut.",
-        "Matrix: Eingang = JST mit Pfeil weg vom Stecker (auf der Platine prüfen). JST abschneiden oder Gegenstück nehmen.",
-        "⑬ und ⑭ optional: erst ohne testen (D0 direkt an DIN, W13–W15 entfallen). Wenn es flackert: 74AHCT125 (kein TXS0108E/BSS138) + 330 Ω.",
-        "XIAO: Dupont mit Heißkleber sichern. Strom über 5V-Pin – kein USB zum PC, solange das Netzteil versorgt (zum Flashen trennen).",
-        "Kabel im Gehäuse mit Kabelbinder-Sockeln führen, Kabel oben entlang zur Einspeisung in der Mitte.")):
+        "WAGO 221: strip 11 mm. Heat-shrink over solder joints. +5V always red, GND always black.",
+        "Power supply: cut the wires to length. Short-circuit and overload protection are built in.",
+        "Matrix: input = JST with the arrow pointing away from it (check on the board). Cut off the JST or use the mating plug.",
+        "⑬ and ⑭ optional: test without them first (D0 straight to DIN, no W13–W15). If it flickers: 74AHCT125 (not TXS0108E/BSS138) + 330 Ω.",
+        "XIAO: secure Dupont with hot glue. Power via the 5V pin – no USB to the PC while the supply is on (unplug it for flashing).",
+        "Route cables in the housing with cable tie mounts, along the top to the feed in the middle.")):
     text(40, 1970 + CH + 22 + 17 * i, s, "sm")
 
 rows = [
-    ("①", "1", "Gehäuse mit Flansch", "9000HE Resin, UV-Klarlack"),
-    ("②", "1", "Blende 382×126×4", "9000HE Resin, UV-Klarlack"),
-    ("③", "1", "Diffusor 361×105×3", "PMMA opal, Zuschnitt"),
-    ("④", "1", "Trägerplatte 344×88×2, 4× Ø3,4, 6 Fenster", "Alu 2 mm, JLCCNC (DXF)"),
-    ("⑤", "1", "LED-Matrix 8×32 SK6812 RGBW, flexibel", "320×80, Einspeisung Mitte"),
-    ("⑥", "1", "Dichtschnur Ø3, 1 m", "Silikon"),
-    ("⑦", "16", "Schraube M3×10 (Blende, Bügel)", "selbstschneidend, Senkkopf"),
-    ("⑧", "4", "Schraube M3×8 (Platte)", "selbstschneidend, Senkkopf"),
-    ("⑨", "1", "Kabelverschraubung M16", "IP68, Kabel Ø4,5–10"),
-    ("⑩", "1", "Druckausgleichselement M16", "IP68, Membran"),
-    ("⑪", "2", "Linsenkopfschraube 4×40 + Betondübel 6", "A2, Kopf ≤ Ø8, Bohrung Ø6 × 40"),
-    ("⑫", "1", "Seeed XIAO ESP32-S3", "mit Stiftleisten"),
-    ("⑬", "1", "Pegelwandler-Modul 74AHCT125", "optional, fertig bestückt"),
-    ("⑭", "1", "Widerstand 330 Ω", "optional, 0,25 W"),
-    ("⑮", "1", "Elko 1000 µF", "≥ 10 V"),
-    ("⑯", "1", "Montageband doppelseitig", "für XIAO + Modul"),
-    ("⑰", "2", "WAGO 221-415", "5-polig, 5 V"),
-    ("⑲", "3", "WAGO 221-412", "2-polig, 230 V"),
-    ("⑳", "1", "Netzteil MeanWell LPV-100-5", "5 V 12 A, im Gehäuse"),
-    ("㉑", "3", "Dupont-Kabel Buchse–Buchse", "10 cm"),
-    ("㉒", "2", "Klemmbügel 80×10×4 + Gummi", "9000HE Resin"),
-    ("㉓", "1", "Wärmeleitkleber Silikon 2 W/mK, 100 g", "aushärtend, neutral vernetzend"),
-    ("K1", "1,5 m", "Litze 1,5 mm² rot + schwarz", "H07V-K"),
-    ("K2", "0,5 m", "Litze 0,25 mm² grün + rot + schwarz", "Daten, XIAO 5V/GND"),
-    ("K3", "–", "Gummikabel 3×1,0 + Schukostecker", "H07RN-F"),
+    ("①", "1", "Housing with flange", "9000HE Resin, UV clear coat"),
+    ("②", "1", "Bezel 382×126×4", "9000HE Resin, UV clear coat"),
+    ("③", "1", "Diffuser 361×105×3", "PMMA opal, cut to size"),
+    ("④", "1", "Carrier plate 344×88×2, 4× Ø3.4, 6 windows", "Alu 2 mm, JLCCNC (DXF)"),
+    ("⑤", "1", "LED matrix 8×32 SK6812 RGBW, flexible", "320×80, feed in the middle"),
+    ("⑥", "1", "Sealing cord Ø3, 1 m", "Silicone"),
+    ("⑦", "16", "Screw M3×10 (bezel, bars)", "self-tapping, countersunk"),
+    ("⑧", "4", "Screw M3×8 (plate)", "self-tapping, countersunk"),
+    ("⑨", "1", "Cable gland M16", "IP68, cable Ø4.5–10"),
+    ("⑩", "1", "Pressure compensation element M16", "IP68, membrane"),
+    ("⑪", "2", "Pan head screw 4×40 + concrete plug 6", "A2, head ≤ Ø8, hole Ø6 × 40"),
+    ("⑫", "1", "Seeed XIAO ESP32-S3", "with pin headers"),
+    ("⑬", "1", "Level shifter module 74AHCT125", "optional, assembled"),
+    ("⑭", "1", "Resistor 330 Ω", "optional, 0.25 W"),
+    ("⑮", "1", "Electrolytic capacitor 1000 µF", "≥ 10 V"),
+    ("⑯", "1", "Double-sided mounting tape", "for XIAO + module"),
+    ("⑰", "2", "WAGO 221-415", "5-pole, 5 V"),
+    ("⑲", "3", "WAGO 221-412", "2-pole, 230 V"),
+    ("⑳", "1", "Power supply MeanWell LPV-100-5", "5 V 12 A, in the housing"),
+    ("㉑", "3", "Dupont cable female–female", "10 cm"),
+    ("㉒", "2", "Clamp bar 80×10×4 + rubber", "9000HE Resin"),
+    ("㉓", "1", "Thermal adhesive, silicone 2 W/mK, 100 g", "curing, neutral cure"),
+    ("K1", "1.5 m", "Stranded wire 1.5 mm² red + black", "H07V-K"),
+    ("K2", "0.5 m", "Stranded wire 0.25 mm² green + red + black", "data, XIAO 5V/GND"),
+    ("K3", "–", "Rubber cable 3×1.0 + Schuko plug", "H07RN-F"),
 ]
 sx, sy, SR = 860, 1958, 22
-text(sx, sy, "Stückliste", "ttl")
+text(sx, sy, "Parts list", "ttl")
 SH = 28 + SR * len(rows) + 6
 rect(sx, sy + 12, sx + 620, sy + 12 + SH, fill="none", stroke="#111", sw=1.2)
 line(sx, sy + 40, sx + 620, sy + 40, stroke="#111")
 for x in (34, 84, 380):
     line(sx + x, sy + 12, sx + x, sy + 12 + SH, stroke="#111", sw=0.6)
 line(sx, sy + 40 + SR * 22 + 3, sx + 620, sy + 40 + SR * 22 + 3, stroke="#111", sw=0.6)
-for x, hd in ((6, "Pos"), (40, "Stk"), (90, "Benennung"), (386, "Material / Norm")):
+for x, hd in ((6, "Pos"), (40, "Qty"), (90, "Description"), (386, "Material / standard")):
     text(sx + x, sy + 31, hd, "lbl", fw=600)
 for i, (a1, b1, c1, d1) in enumerate(rows):
     y = sy + 58 + SR * i
@@ -714,8 +714,8 @@ for i, (a1, b1, c1, d1) in enumerate(rows):
     text(sx + 40, y, b1)
     text(sx + 90, y, c1)
     text(sx + 386, y, d1)
-title_block(860, 2600, 620, 80, "BalkonLampe – Verkabelung",
-            [[("Inhalt", "Kabelliste, Stückliste"), ("Datum / Blatt", "04.12.2026 · 3/3")]])
+title_block(860, 2600, 620, 80, "Outdoor Light – Wiring",
+            [[("Contents", "Cable list, parts list"), ("Date / sheet", "2026-12-04 · 3/3")]])
 
 add("</svg>")
 OUT.write_text("\n".join(P), encoding="utf-8")

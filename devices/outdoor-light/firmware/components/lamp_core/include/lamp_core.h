@@ -1,5 +1,5 @@
 /*
- * lamp_core: pure C logic of the BalkonLampe, without any ESP-IDF dependency,
+ * lamp_core: pure C logic of the Outdoor Light, without any ESP-IDF dependency,
  * so it can be unit tested in isolation.
  */
 #pragma once
@@ -27,7 +27,7 @@ typedef struct {
     uint8_t r, g, b, w;
 } light_pixel_t;
 
-/** Parameters of the current estimation and limit (from menuconfig "BalkonLampe"). */
+/** Parameters of the current estimation and limit (from menuconfig "Outdoor Light"). */
 typedef struct {
     uint32_t current_limit_ma; /**< Upper bound of the estimated current, 0 = no limit */
     uint32_t ma_per_channel;   /**< Current of one channel at level 255 */
@@ -103,7 +103,7 @@ void light_halves_output(const light_state_t *left, const light_state_t *right, 
 uint8_t power_cycle_next(uint8_t prev, bool is_poweron, uint8_t threshold, bool *trigger);
 
 /**
- * Check WLAN credentials: SSID 1..32 bytes, password empty (open network) or 8..63 bytes.
+ * Check Wi-Fi credentials: SSID 1..32 bytes, password empty (open network) or 8..63 bytes.
  * A NULL password counts as empty, a NULL SSID is invalid.
  */
 bool wifi_cred_valid(const char *ssid, const char *pw);

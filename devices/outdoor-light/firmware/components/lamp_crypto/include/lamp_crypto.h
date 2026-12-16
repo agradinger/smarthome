@@ -19,6 +19,7 @@ extern "C" {
 #define CRYPTO_SHA256_LEN 32
 #define CRYPTO_KEY_DER_MAX 160  /**< SEC1 DER of a P-256 key pair is about 121 bytes */
 #define CRYPTO_CRT_DER_MAX 1024 /**< the certificate is about 500 bytes */
+#define CRYPTO_CERT_NAMES_MAX 2 /**< DNS names in one certificate: <slug>.local and <slug> */
 
 /** Fill buf with random bytes from the hardware RNG (PSA). */
 esp_err_t crypto_random(void *buf, size_t len);
@@ -51,23 +52,27 @@ esp_err_t crypto_pbkdf2_sha256_pair(const crypto_pbkdf2_job_t *a, const crypto_p
 
 /**
  * Create a new P-256 key pair and a self-signed certificate (valid 2025-01-01 .. 2049-12-31,
- * 16-byte random serial number, SAN DNS=<hostname> and IP=<ip>, server authentication).
+ * 16-byte random serial number, CN=names[0], SAN DNS=<every name in order> and IP=<ip>, server authentication).
  *
- * @param hostname   DNS name, e.g. "balkon-sued.local"
+ * @param names      DNS names, e.g. { "front-door.local", "front-door" }; none NULL, empty or containing
+ *                   one of , = + \ " < > ;
+ * @param name_count 1..CRYPTO_CERT_NAMES_MAX (else ESP_ERR_INVALID_ARG)
  * @param ip         IPv4 address, network byte order as 4 bytes (a.b.c.d)
  * @param key_der    out: private key, SEC1 DER (caller wipes it after use)
  * @param key_len    in: size of key_der (CRYPTO_KEY_DER_MAX), out: length
  * @param crt_der    out: certificate, DER
  * @param crt_len    in: size of crt_der (CRYPTO_CRT_DER_MAX), out: length
  */
-esp_err_t crypto_make_cert(const char *hostname, const uint8_t ip[4], uint8_t *key_der, size_t *key_len,
-                           uint8_t *crt_der, size_t *crt_len);
+esp_err_t crypto_make_cert(const char *const names[], size_t name_count, const uint8_t ip[4], uint8_t *key_der,
+                           size_t *key_len, uint8_t *crt_der, size_t *crt_len);
 
 /**
- * Check a certificate: parsable, P-256 key and SAN contains DNS=<hostname> (case-insensitive) and IP=<ip>.
- * @return true if all of that holds
+ * Check a certificate: parsable, P-256 key, the SAN contains every one of the names as DNS entry
+ * (case-insensitive, exact length) and IP=<ip>.
+ * @return true if all of that holds; false for name_count 0 or above CRYPTO_CERT_NAMES_MAX or NULL names
  */
-bool crypto_cert_matches(const uint8_t *crt_der, size_t crt_len, const char *hostname, const uint8_t ip[4]);
+bool crypto_cert_matches(const uint8_t *crt_der, size_t crt_len, const char *const names[], size_t name_count,
+                         const uint8_t ip[4]);
 
 /**
  * Check that a private key (DER) belongs to the certificate.

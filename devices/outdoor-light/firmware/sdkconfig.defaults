@@ -8,10 +8,12 @@ CONFIG_SPIRAM=y
 CONFIG_SPIRAM_MODE_OCT=y
 CONFIG_SPIRAM_USE_MALLOC=y
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
-# 240 MHz: PBKDF2 for the login is CPU bound (see CONFIG_BALKON_PBKDF2_ITERATIONS)
+# 240 MHz: PBKDF2 for the login is CPU bound (see CONFIG_OUTDOOR_LIGHT_PBKDF2_ITERATIONS)
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
 # Two web servers (HTTPS 443 with 6 sockets, redirect on 80) plus DNS/mDNS
 CONFIG_LWIP_MAX_SOCKETS=20
+# Fallback DHCP host name; net.c sets the device slug (outdoor-light-xxxx) before Wi-Fi starts
+CONFIG_LWIP_LOCAL_HOSTNAME="outdoor-light"
 CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
 # pool.ntp.org and the gateway
 CONFIG_LWIP_SNTP_MAX_SERVERS=2

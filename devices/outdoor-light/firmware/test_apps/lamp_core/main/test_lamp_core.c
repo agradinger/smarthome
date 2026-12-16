@@ -235,12 +235,12 @@ TEST_CASE("wifi credentials: SSID and password length", "[wifi_cred]")
     TEST_ASSERT_FALSE(wifi_cred_valid(NULL, ""));
     TEST_ASSERT_FALSE(wifi_cred_valid(ssid33, ""));
     TEST_ASSERT_TRUE(wifi_cred_valid(ssid32, ""));
-    TEST_ASSERT_FALSE(wifi_cred_valid("Netz", pw7));
-    TEST_ASSERT_TRUE(wifi_cred_valid("Netz", ""));
-    TEST_ASSERT_TRUE(wifi_cred_valid("Netz", NULL));
-    TEST_ASSERT_TRUE(wifi_cred_valid("Netz", pw8));
-    TEST_ASSERT_TRUE(wifi_cred_valid("Netz", pw63));
-    TEST_ASSERT_FALSE(wifi_cred_valid("Netz", pw64));
+    TEST_ASSERT_FALSE(wifi_cred_valid("HomeNet", pw7));
+    TEST_ASSERT_TRUE(wifi_cred_valid("HomeNet", ""));
+    TEST_ASSERT_TRUE(wifi_cred_valid("HomeNet", NULL));
+    TEST_ASSERT_TRUE(wifi_cred_valid("HomeNet", pw8));
+    TEST_ASSERT_TRUE(wifi_cred_valid("HomeNet", pw63));
+    TEST_ASSERT_FALSE(wifi_cred_valid("HomeNet", pw64));
 }
 
 /* ---- edge cases added in review (Zelenka) ---- */

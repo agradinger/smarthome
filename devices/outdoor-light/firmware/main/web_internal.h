@@ -1,6 +1,6 @@
 /*
  * Shared helpers of web.c (servers, setup endpoints, redirect) and web_api.c (HTTPS API).
- * Error texts in the JSON are German, for display on the page.
+ * Error texts in the JSON are plain English, for display on the page.
  */
 #pragma once
 
@@ -10,7 +10,7 @@
 #include "cJSON.h"
 #include "esp_http_server.h"
 
-#define WEB_POST_HEADER "X-BalkonLampe"
+#define WEB_POST_HEADER "X-Outdoor-Light"
 #define WEB_HTTP_401 "401 Unauthorized"
 #define WEB_HTTP_403 "403 Forbidden"
 #define WEB_HTTP_409 "409 Conflict"
@@ -39,13 +39,13 @@ esp_err_t web_send_json(httpd_req_t *req, const char *status, cJSON *root);
 esp_err_t web_send_error(httpd_req_t *req, const char *status, const char *message);
 esp_err_t web_send_ok(httpd_req_t *req, const char *status, const char *message);
 
-/** Host header is an IP or <slug>.local. */
+/** Host header is an IP, the bare <slug> or <slug>.local (never <slug>.fritz.box or another suffix). */
 bool web_host_allowed(httpd_req_t *req);
 
 /** Sends 403 and returns false if the Host header is not allowed. */
 bool web_check_host(httpd_req_t *req);
 
-/** Header X-BalkonLampe: 1 present (a cross-site form or fetch cannot send it without a preflight). */
+/** Header X-Outdoor-Light: 1 present (a cross-site form or fetch cannot send it without a preflight). */
 bool web_post_header_ok(httpd_req_t *req);
 
 /** Host check and custom header for a POST; sends 403 and returns false otherwise. */

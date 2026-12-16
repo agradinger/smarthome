@@ -1,6 +1,6 @@
 /*
  * Device tests for lamp_crypto. Flash, then read the console: the timing lines give the PBKDF2 speed for
- * CONFIG_BALKON_PBKDF2_ITERATIONS. Only public data is logged (lengths, times, pass/fail), never keys.
+ * CONFIG_OUTDOOR_LIGHT_PBKDF2_ITERATIONS. Only public data is logged (lengths, times, pass/fail), never keys.
  */
 #include <inttypes.h>
 #include <string.h>
@@ -155,18 +155,27 @@ TEST_CASE("self-signed certificate: P-256, SAN DNS and IP, key matches", "[crypt
     static uint8_t crt[CRYPTO_CRT_DER_MAX];
     static const uint8_t ip[4] = { 192, 168, 178, 42 };
     static const uint8_t other_ip[4] = { 192, 168, 178, 43 };
+    static const char *const names[] = { "front-door.local", "front-door" };
+    static const char *const names_upper[] = { "FRONT-DOOR.local", "Front-Door" };
+    static const char *const names_local[] = { "front-door.local" };
+    static const char *const names_bare[] = { "front-door" };
+    static const char *const names_other[] = { "outdoor-light-0a1b.local", "outdoor-light-0a1b" };
     size_t key_len = sizeof(key);
     size_t crt_len = sizeof(crt);
     const int64_t t0 = esp_timer_get_time();
-    TEST_ASSERT_EQUAL(ESP_OK, crypto_make_cert("balkon-sued.local", ip, key, &key_len, crt, &crt_len));
+    TEST_ASSERT_EQUAL(ESP_OK, crypto_make_cert(names, 2, ip, key, &key_len, crt, &crt_len));
     const int64_t us = esp_timer_get_time() - t0;
     TEST_ASSERT_GREATER_THAN(100, key_len);
     TEST_ASSERT_GREATER_THAN(300, crt_len);
+    TEST_ASSERT_LESS_THAN(CRYPTO_CRT_DER_MAX, crt_len);
 
-    TEST_ASSERT_TRUE(crypto_cert_matches(crt, crt_len, "balkon-sued.local", ip));
-    TEST_ASSERT_TRUE(crypto_cert_matches(crt, crt_len, "BALKON-SUED.local", ip));
-    TEST_ASSERT_FALSE(crypto_cert_matches(crt, crt_len, "balkonlampe-0a1b.local", ip));
-    TEST_ASSERT_FALSE(crypto_cert_matches(crt, crt_len, "balkon-sued.local", other_ip));
+    TEST_ASSERT_TRUE(crypto_cert_matches(crt, crt_len, names, 2, ip));
+    TEST_ASSERT_TRUE(crypto_cert_matches(crt, crt_len, names_upper, 2, ip));
+    TEST_ASSERT_TRUE(crypto_cert_matches(crt, crt_len, names_local, 1, ip));
+    TEST_ASSERT_TRUE(crypto_cert_matches(crt, crt_len, names_bare, 1, ip));
+    TEST_ASSERT_FALSE(crypto_cert_matches(crt, crt_len, names_other, 2, ip));
+    TEST_ASSERT_FALSE(crypto_cert_matches(crt, crt_len, names, 2, other_ip));
+    TEST_ASSERT_FALSE(crypto_cert_matches(crt, crt_len, names, 0, ip));
     TEST_ASSERT_TRUE(crypto_key_matches_cert(key, key_len, crt, crt_len));
 
     /* a second certificate has another key and serial */
@@ -174,9 +183,16 @@ TEST_CASE("self-signed certificate: P-256, SAN DNS and IP, key matches", "[crypt
     static uint8_t crt2[CRYPTO_CRT_DER_MAX];
     size_t key2_len = sizeof(key2);
     size_t crt2_len = sizeof(crt2);
-    TEST_ASSERT_EQUAL(ESP_OK, crypto_make_cert("balkon-sued.local", ip, key2, &key2_len, crt2, &crt2_len));
+    TEST_ASSERT_EQUAL(ESP_OK, crypto_make_cert(names, 2, ip, key2, &key2_len, crt2, &crt2_len));
     TEST_ASSERT_FALSE(crypto_key_matches_cert(key2, key2_len, crt, crt_len));
     TEST_ASSERT_FALSE(crt_len == crt2_len && memcmp(crt, crt2, crt_len) == 0);
+
+    /* an old certificate with only <slug>.local must be replaced: it does not match both names */
+    key2_len = sizeof(key2);
+    crt2_len = sizeof(crt2);
+    TEST_ASSERT_EQUAL(ESP_OK, crypto_make_cert(names_local, 1, ip, key2, &key2_len, crt2, &crt2_len));
+    TEST_ASSERT_TRUE(crypto_cert_matches(crt2, crt2_len, names_local, 1, ip));
+    TEST_ASSERT_FALSE(crypto_cert_matches(crt2, crt2_len, names, 2, ip));
 
     ESP_LOGI(TAG, "certificate: %u bytes DER, P-256, SAN DNS + IP ok, created in %" PRId64 " ms",
              (unsigned)crt_len, us / 1000);
@@ -189,12 +205,24 @@ TEST_CASE("certificate rejects bad arguments", "[crypto]")
     static uint8_t key[CRYPTO_KEY_DER_MAX];
     static uint8_t crt[CRYPTO_CRT_DER_MAX];
     static const uint8_t ip[4] = { 10, 0, 0, 1 };
+    static const char *const comma[] = { "a,b.local" };
+    static const char *const comma2[] = { "x.local", "a,b" };
+    static const char *const empty2[] = { "x.local", "" };
+    static const char *const three[] = { "x.local", "x", "y" };
+    static const char *const one[] = { "x.local" };
     size_t key_len = sizeof(key);
     size_t crt_len = sizeof(crt);
-    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, crypto_make_cert("a,b.local", ip, key, &key_len, crt, &crt_len));
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, crypto_make_cert(comma, 1, ip, key, &key_len, crt, &crt_len));
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, crypto_make_cert(comma2, 2, ip, key, &key_len, crt, &crt_len));
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, crypto_make_cert(empty2, 2, ip, key, &key_len, crt, &crt_len));
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, crypto_make_cert(one, 0, ip, key, &key_len, crt, &crt_len));
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, crypto_make_cert(three, 3, ip, key, &key_len, crt, &crt_len));
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, crypto_make_cert(NULL, 1, ip, key, &key_len, crt, &crt_len));
     key_len = 10;
-    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, crypto_make_cert("x.local", ip, key, &key_len, crt, &crt_len));
-    TEST_ASSERT_FALSE(crypto_cert_matches((const uint8_t *)"garbage", 7, "x.local", ip));
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, crypto_make_cert(one, 1, ip, key, &key_len, crt, &crt_len));
+    TEST_ASSERT_FALSE(crypto_cert_matches((const uint8_t *)"garbage", 7, one, 1, ip));
+    TEST_ASSERT_FALSE(crypto_cert_matches((const uint8_t *)"garbage", 7, one, 0, ip));
+    TEST_ASSERT_FALSE(crypto_cert_matches((const uint8_t *)"garbage", 7, NULL, 1, ip));
 }
 
 void app_main(void)

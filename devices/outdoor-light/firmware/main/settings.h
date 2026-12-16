@@ -7,10 +7,10 @@
  *   dev  name, tls_key, tls_crt     device specific, never exported
  *   hub  data                       hub blob (lamp_hub.h), written as a whole
  *        sess                       login sessions (lamp_auth.h), not part of the hub blob
- *   wlan sta                        tested WLAN credentials (SSID + password), handed to the driver at boot
+ *   wlan sta                        tested Wi-Fi credentials (SSID + password), handed to the driver at boot
  *   light state                     brightness, r, g, b, w (5 bytes), written 3 s after the last change;
  *                                   erased by both resets
- * The WLAN driver keeps its own data in NVS as well; it is not relied on (it did not persist in setup).
+ * The Wi-Fi driver keeps its own data in NVS as well; it is not relied on (it did not persist in setup).
  */
 #pragma once
 
@@ -48,13 +48,13 @@ esp_err_t settings_init(void);
  */
 bool settings_power_cycle_check(void);
 
-/** Factory reset: erase the whole NVS (WLAN, passwords, sessions, name, certificate, saved light) and init it again. */
+/** Factory reset: erase the whole NVS (Wi-Fi, passwords, sessions, name, certificate, saved light) and init it again. */
 esp_err_t settings_factory_reset(void);
 
-/** Erase the namespaces hub, dev and light (passwords, sessions, name, certificate, saved light). WLAN stays. */
+/** Erase the namespaces hub, dev and light (passwords, sessions, name, certificate, saved light). Wi-Fi stays. */
 esp_err_t settings_reset_accounts(void);
 
-/** Erase the saved WLAN credentials (namespace wlan). */
+/** Erase the saved Wi-Fi credentials (namespace wlan). */
 esp_err_t settings_wlan_clear(void);
 
 /**

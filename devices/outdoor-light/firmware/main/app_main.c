@@ -1,6 +1,6 @@
 /*
- * BalkonLampe firmware: SK6812 RGBW matrix on a XIAO ESP32-S3.
- * Light comes on with the last brightness and colour (default: white, brightness 60 %); WLAN, web and OTA follow.
+ * Outdoor Light firmware: SK6812 RGBW matrix on a XIAO ESP32-S3.
+ * Light comes on with the last brightness and colour (default: white, brightness 60 %); Wi-Fi, web and OTA follow.
  */
 #include <stdbool.h>
 
@@ -72,7 +72,7 @@ void app_main(void)
     };
     err = net_start(factory_reset, &identity);
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "WLAN start: %s", esp_err_to_name(err));
+        ESP_LOGE(TAG, "Wi-Fi start: %s", esp_err_to_name(err));
     }
     err = web_start();
     if (err != ESP_OK) {

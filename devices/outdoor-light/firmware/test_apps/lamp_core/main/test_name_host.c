@@ -8,23 +8,23 @@
 TEST_CASE("slug: umlauts, spaces and punctuation", "[name]")
 {
     char slug[NAME_SLUG_SIZE];
-    name_slug("Balkon S\xC3\xBC" "d!", "fallback", slug, sizeof(slug));
-    TEST_ASSERT_EQUAL_STRING("balkon-sued", slug);
-    name_slug("  Gro\xC3\x9F" "e  \xC3\x84pfel--Lampe 2 ", "fallback", slug, sizeof(slug));
-    TEST_ASSERT_EQUAL_STRING("grosse-aepfel-lampe-2", slug);
-    name_slug("BalkonLampe-0A1B", "fallback", slug, sizeof(slug));
-    TEST_ASSERT_EQUAL_STRING("balkonlampe-0a1b", slug);
+    name_slug("Front Door S\xC3\xBC" "d!", "fallback", slug, sizeof(slug));
+    TEST_ASSERT_EQUAL_STRING("front-door-sued", slug);
+    name_slug("  Gro\xC3\x9F" "e  \xC3\x84pfel--Light 2 ", "fallback", slug, sizeof(slug));
+    TEST_ASSERT_EQUAL_STRING("grosse-aepfel-light-2", slug);
+    name_slug("Outdoor-Light-0A1B", "fallback", slug, sizeof(slug));
+    TEST_ASSERT_EQUAL_STRING("outdoor-light-0a1b", slug);
 }
 
 TEST_CASE("slug: empty or only special characters gives the fallback", "[name]")
 {
     char slug[NAME_SLUG_SIZE];
-    name_slug("", "balkonlampe-0a1b", slug, sizeof(slug));
-    TEST_ASSERT_EQUAL_STRING("balkonlampe-0a1b", slug);
-    name_slug("!!! ??? \xE2\x98\x80", "balkonlampe-0a1b", slug, sizeof(slug));
-    TEST_ASSERT_EQUAL_STRING("balkonlampe-0a1b", slug);
-    name_slug(NULL, "balkonlampe-0a1b", slug, sizeof(slug));
-    TEST_ASSERT_EQUAL_STRING("balkonlampe-0a1b", slug);
+    name_slug("", "outdoor-light-0a1b", slug, sizeof(slug));
+    TEST_ASSERT_EQUAL_STRING("outdoor-light-0a1b", slug);
+    name_slug("!!! ??? \xE2\x98\x80", "outdoor-light-0a1b", slug, sizeof(slug));
+    TEST_ASSERT_EQUAL_STRING("outdoor-light-0a1b", slug);
+    name_slug(NULL, "outdoor-light-0a1b", slug, sizeof(slug));
+    TEST_ASSERT_EQUAL_STRING("outdoor-light-0a1b", slug);
 }
 
 TEST_CASE("slug: longest valid name fits, small buffer is cut cleanly", "[name]")
@@ -55,12 +55,12 @@ TEST_CASE("name: length, control characters and UTF-8", "[name]")
     n32[32] = '\0';
     memset(n33, 'a', 33);
     n33[33] = '\0';
-    TEST_ASSERT_TRUE(name_valid("Balkon S\xC3\xBC" "d!"));
+    TEST_ASSERT_TRUE(name_valid("Front Door S\xC3\xBC" "d!"));
     TEST_ASSERT_TRUE(name_valid(n32));
     TEST_ASSERT_FALSE(name_valid(n33));
     TEST_ASSERT_FALSE(name_valid(""));
     TEST_ASSERT_FALSE(name_valid(NULL));
-    TEST_ASSERT_FALSE(name_valid("Balkon\nS\xC3\xBC" "d"));
+    TEST_ASSERT_FALSE(name_valid("Front\nDoor S\xC3\xBC" "d"));
     TEST_ASSERT_FALSE(name_valid("Tab\there"));
     TEST_ASSERT_FALSE(name_valid("del\x7F"));
     TEST_ASSERT_FALSE(name_valid("c1\xC2\x85"));      /* U+0085 */
@@ -74,12 +74,41 @@ TEST_CASE("host: allowed names, IPs and ports", "[host]")
     TEST_ASSERT_TRUE(host_check_allowed("x.local", "x"));
     TEST_ASSERT_TRUE(host_check_allowed("x.local.", "x"));
     TEST_ASSERT_TRUE(host_check_allowed("X.LOCAL:443", "x"));
-    TEST_ASSERT_TRUE(host_check_allowed("balkon-sued.local", "balkon-sued"));
+    TEST_ASSERT_TRUE(host_check_allowed("front-door.local", "front-door"));
     TEST_ASSERT_TRUE(host_check_allowed("192.168.178.20", "x"));
     TEST_ASSERT_TRUE(host_check_allowed("192.168.178.20:80", "x"));
     TEST_ASSERT_TRUE(host_check_allowed("[::1]", "x"));
     TEST_ASSERT_TRUE(host_check_allowed("[::1]:8443", "x"));
     TEST_ASSERT_TRUE(host_check_allowed("10.0.0.1", NULL));
+}
+
+TEST_CASE("host: bare DHCP name, exact match only", "[host]")
+{
+    TEST_ASSERT_TRUE(host_check_allowed("x", "x"));
+    TEST_ASSERT_TRUE(host_check_allowed("X", "x"));
+    TEST_ASSERT_TRUE(host_check_allowed("x:80", "x"));
+    TEST_ASSERT_TRUE(host_check_allowed("x:443", "x"));
+    TEST_ASSERT_TRUE(host_check_allowed("Outdoor-Light-D165:443", "outdoor-light-d165"));
+
+    TEST_ASSERT_FALSE(host_check_allowed("xx", "x"));
+    TEST_ASSERT_FALSE(host_check_allowed("x.", "x"));
+    TEST_ASSERT_FALSE(host_check_allowed("x-", "x"));
+    TEST_ASSERT_FALSE(host_check_allowed("-x", "x"));
+    TEST_ASSERT_FALSE(host_check_allowed("x.evil.com", "x"));
+    TEST_ASSERT_FALSE(host_check_allowed("x.local.evil", "x"));
+    TEST_ASSERT_FALSE(host_check_allowed("x:", "x"));
+    TEST_ASSERT_FALSE(host_check_allowed("x:abc", "x"));
+    TEST_ASSERT_FALSE(host_check_allowed("x:80:80", "x"));
+    TEST_ASSERT_FALSE(host_check_allowed(" x", "x"));
+    TEST_ASSERT_FALSE(host_check_allowed("x ", "x"));
+    TEST_ASSERT_FALSE(host_check_allowed("x.fritz.box:443", "x"));
+    TEST_ASSERT_FALSE(host_check_allowed("localhost", "x"));
+    TEST_ASSERT_TRUE(host_check_allowed("x.local:443", "x"));
+    TEST_ASSERT_FALSE(host_check_allowed("x", "xx"));
+    TEST_ASSERT_FALSE(host_check_allowed("x", ""));
+    TEST_ASSERT_FALSE(host_check_allowed("x", NULL));
+    TEST_ASSERT_FALSE(host_check_allowed("localhost", "localhost"));
+    TEST_ASSERT_FALSE(host_check_allowed("LOCALHOST", "localhost"));
 }
 
 TEST_CASE("host: rejected names", "[host]")
@@ -110,6 +139,8 @@ TEST_CASE("host: strip port", "[host]")
     TEST_ASSERT_EQUAL_STRING("[::1]", out);
     TEST_ASSERT_TRUE(host_check_strip_port("10.0.0.1", out, sizeof(out)));
     TEST_ASSERT_EQUAL_STRING("10.0.0.1", out);
+    TEST_ASSERT_TRUE(host_check_strip_port("x:80", out, sizeof(out)));
+    TEST_ASSERT_EQUAL_STRING("x", out);
     char tiny[4];
     TEST_ASSERT_FALSE(host_check_strip_port("x.local", tiny, sizeof(tiny)));
     TEST_ASSERT_EQUAL_STRING("", tiny);

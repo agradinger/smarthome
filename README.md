@@ -1,20 +1,20 @@
 # smarthome
 
-Selbstgebautes Smarthome: eigene Geräte (ESP32) und später ein eigener Server.
+Home-built smart home: own devices (ESP32) and later an own server.
 
-## Aufbau
+## Layout
 
-| Ordner | Inhalt |
+| Folder | Contents |
 |---|---|
-| [devices/](devices/) | Ein Ordner pro Gerät: Firmware, CAD, Exporte, Stückliste |
-| [devices/balkonlampe/](devices/balkonlampe/STUECKLISTE.md) | LED-Deckenleuchte für den Balkon (XIAO ESP32-S3, SK6812-RGBW-Matrix) |
-| [shared/](shared/) | Teile, die mehrere Geräte nutzen (z. B. ESP-IDF-Komponenten) |
-| [server/](server/) | Smarthome-Server (folgt) |
+| [devices/](devices/) | One folder per device: firmware, CAD, exports, parts list |
+| [devices/outdoor-light/](devices/outdoor-light/BOM.md) | LED ceiling light for outdoors (XIAO ESP32-S3, SK6812 RGBW matrix) |
+| [shared/](shared/) | Parts used by several devices (e.g. ESP-IDF components) |
+| [server/](server/) | Smart home server (to come) |
 
-## Konventionen
+## Conventions
 
-- Ein Gerät = ein Ordner unter `devices/`, Name klein und ohne Leerzeichen.
-- Je Gerät: `firmware/` (ESP-IDF-Projekt), `fusion/` (Fusion-Skripte), `export/` (STEP/STL/DXF für die Fertigung),
-  `tools/`, dazu eine `STUECKLISTE.md` oder `README.md` als Einstieg.
-- Eine Komponente wandert erst nach `shared/`, wenn ein zweites Gerät sie braucht.
-- Nicht ins Repo: Build-Ordner, `managed_components/`, Logs und Geheimnisse (WLAN-Passwörter, Schlüssel, Tokens).
+- One device = one folder under `devices/`, name in lower case and without spaces.
+- Per device: `firmware/` (ESP-IDF project), `fusion/` (Fusion scripts), `export/` (STEP/STL/DXF for manufacturing),
+  `tools/`, plus a `BOM.md` or `README.md` as the entry point.
+- A component only moves to `shared/` once a second device needs it.
+- Not in the repo: build folders, `managed_components/`, logs and secrets (Wi-Fi passwords, keys, tokens).

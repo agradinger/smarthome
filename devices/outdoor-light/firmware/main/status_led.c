@@ -21,15 +21,15 @@ typedef struct {
 
 static const pattern_t P_OK = { "#", "on: all fine" };
 static const pattern_t P_SETUP = { "##########..........", "slow blink: hotspot waiting for setup" };
-static const pattern_t P_CONNECTING = { "##..", "fast blink: connecting to the WLAN" };
-static const pattern_t P_NO_WEB = { "#.#.................", "double flash: WLAN ok, web server not running" };
+static const pattern_t P_CONNECTING = { "##..", "fast blink: connecting to the Wi-Fi" };
+static const pattern_t P_NO_WEB = { "#.#.................", "double flash: Wi-Fi ok, web server not running" };
 static const pattern_t P_EXPIRED = { "#.................................................",
                                      "short flash every 5 s: hotspot timed out, re-plug" };
 
 /* XIAO ESP32-S3 user LED: active low */
 static void led_set(bool on)
 {
-    gpio_set_level(CONFIG_BALKON_STATUS_LED_GPIO, on ? 0 : 1);
+    gpio_set_level(CONFIG_OUTDOOR_LIGHT_STATUS_LED_GPIO, on ? 0 : 1);
 }
 
 static const pattern_t *current_pattern(void)
@@ -81,7 +81,7 @@ static void status_task(void *arg)
 esp_err_t status_led_start(void)
 {
     const gpio_config_t io = {
-        .pin_bit_mask = 1ULL << CONFIG_BALKON_STATUS_LED_GPIO,
+        .pin_bit_mask = 1ULL << CONFIG_OUTDOOR_LIGHT_STATUS_LED_GPIO,
         .mode = GPIO_MODE_OUTPUT,
     };
     esp_err_t err = gpio_config(&io);

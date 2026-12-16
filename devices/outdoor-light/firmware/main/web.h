@@ -1,12 +1,12 @@
 /*
  * Web servers.
  *
- * Setup mode (no WLAN saved): HTTP on port 80 with the setup page and the WLAN endpoints only.
+ * Setup mode (no Wi-Fi saved): HTTP on port 80 with the setup page and the Wi-Fi endpoints only.
  * Normal mode: HTTPS on port 443 (self-signed certificate, login with session cookie) with page and API;
  * port 80 only answers with 308 to https://<host>/<path>.
  *
- * Every POST needs the header "X-BalkonLampe: 1". Against DNS rebinding the Host header must be an IP address
- * or <slug>.local; router names such as <slug>.fritz.box are rejected with 403.
+ * Every POST needs the header "X-Outdoor-Light: 1". Against DNS rebinding the Host header must be an IP address,
+ * the bare <slug> (router DNS) or <slug>.local; longer router names such as <slug>.fritz.box are rejected with 403.
  */
 #pragma once
 

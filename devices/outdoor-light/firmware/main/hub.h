@@ -1,8 +1,8 @@
 /*
  * Identity of this lamp and the lamp list of the hub. Stage 1: the hub is this lamp alone.
  *
- * name  user-chosen name (NVS dev/name), default "BalkonLampe-XXXX" (XXXX as in the setup hotspot)
- * slug  host name derived from the name: <slug>.local
+ * name  user-chosen name (NVS dev/name), default "Outdoor-Light-XXXX" (XXXX as in the setup hotspot)
+ * slug  host name derived from the name: <slug> (DHCP name in the router's DNS) and <slug>.local (mDNS)
  * id    station MAC as 12 lower-case hex digits
  */
 #pragma once
