@@ -72,7 +72,7 @@ The firmware limits the current (**ABL 10 A**, power supply can do 12 A). Use th
 - Flash the **own firmware** ([firmware/](firmware/README.md)) to the XIAO over USB **before** it is fitted. After that, updates over Wi-Fi (website)
 - **Never plug in USB to a PC while the power supply is on – unplug the power supply for flashing.**
 - Fixed settings: SK6812 RGBW, GPIO1 (D0), 256 LEDs, ABL 10 A in the firmware. After power-on the light is on with the last brightness and colour (default white 60 %)
-- Setup through the hotspot "Outdoor-Light-XXXX" (only on first start and after a Wi-Fi reset, at most 15 min), then https://outdoor-light-xxxx (or https://outdoor-light-xxxx.local / IP). Reset: website or 3 quick power cycles (details: [firmware/README.md](firmware/README.md))
+- Setup through the hotspot "Outdoor-Light-XXXX" (only on first start and after a Wi-Fi reset, at most 15 min), then https://outdoor-light-xxxx (or https://outdoor-light-xxxx.local / IP). Reset: website or 5 quick power cycles (details: [firmware/README.md](firmware/README.md))
 - **Matter:** later
 
 ## Total

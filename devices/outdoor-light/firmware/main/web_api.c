@@ -297,7 +297,7 @@ static esp_err_t setup_admin_post(httpd_req_t *req)
         cJSON *e = cJSON_CreateObject();
         if (e != NULL) {
             cJSON_AddStringToObject(e, "error", st == AUTH_SETUP_DAMAGED
-                                                    ? "Data damaged – factory reset needed (power cycle 3×)"
+                                                    ? "Data damaged – factory reset needed (power cycle 5×)"
                                                     : "Time window expired – unplug the light briefly and plug it back in");
             cJSON_AddStringToObject(e, "setup", setup_name(st));
         }

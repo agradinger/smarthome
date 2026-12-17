@@ -51,14 +51,14 @@ menu "Outdoor Light"
     config OUTDOOR_LIGHT_RESET_POWER_CYCLES
         int "Quick power cycles for a factory reset"
         range 2 10
-        default 3
+        default 5
         help
             Erases the whole NVS: Wi-Fi, passwords, sessions, name and TLS certificate.
 
     config OUTDOOR_LIGHT_RESET_STABLE_S
         int "Seconds of uptime after which a power cycle no longer counts"
         range 3 60
-        default 10
+        default 5
 
     config OUTDOOR_LIGHT_PBKDF2_ITERATIONS
         int "PBKDF2-HMAC-SHA256 iterations for new password hashes"

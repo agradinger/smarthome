@@ -78,8 +78,8 @@ the left and blue on the right for 10 s.
   light. Wi-Fi stays.
   Afterwards set an admin password again within the first 30 minutes.
 - **Reset Wi-Fi** (Admin area): restart into the hotspot.
-- **Factory reset without the website**: plug in, unplug again within 10 s – do that twice. Leave it plugged in
-  the third time: Wi-Fi, passwords, logins, name, certificate and the saved light are erased, the hotspot
+- **Factory reset without the website**: plug in, unplug again within 5 s – do that four times. Leave it plugged in
+  the fifth time: Wi-Fi, passwords, logins, name, certificate and the saved light are erased, the hotspot
   starts.
 
 ## Update (OTA)

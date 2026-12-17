@@ -35,7 +35,7 @@ void app_main(void)
 {
     ESP_ERROR_CHECK(settings_init());
 
-    /* 3 quick power cycles: factory reset before anything reads the settings */
+    /* 5 quick power cycles: factory reset before anything reads the settings */
     const bool factory_reset = settings_power_cycle_check();
     if (factory_reset) {
         ESP_ERROR_CHECK(settings_factory_reset());

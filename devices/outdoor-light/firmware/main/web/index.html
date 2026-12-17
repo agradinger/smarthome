@@ -385,8 +385,8 @@ function showLogin(setup) {
       $("blocked_title").textContent = "Time window expired – unplug the light briefly and plug it back in";
       $("blocked_text").textContent = "The admin password can only be set within the first 30 minutes after power-on. Unplug briefly, plug back in and reload this page.";
     } else {
-      $("blocked_title").textContent = "Data damaged – factory reset needed (power cycle 3×)";
-      $("blocked_text").textContent = "Factory reset needed: plug in, unplug again within 10 s – twice. Leave it plugged in the third time. Then set the light up again through its hotspot.";
+      $("blocked_title").textContent = "Data damaged – factory reset needed (power cycle 5×)";
+      $("blocked_text").textContent = "Factory reset needed: plug in, unplug again within 5 s – four times. Leave it plugged in the fifth time. Then set the light up again through its hotspot.";
     }
   } else {
     form.hidden = false;

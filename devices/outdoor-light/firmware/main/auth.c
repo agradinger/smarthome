@@ -179,7 +179,7 @@ esp_err_t auth_init(void)
     esp_err_t err = settings_get_blob(SETTINGS_NS_HUB, SETTINGS_KEY_HUB, buf, &len);
     if (err == ESP_OK && !hub_data_decode(buf, len, &s_hub)) {
         /* unknown schema (newer firmware?) or damaged: never overwrite it silently */
-        ESP_LOGE(TAG, "hub data unreadable (%u bytes): factory reset needed (3 power cycles)",
+        ESP_LOGE(TAG, "hub data unreadable (%u bytes): factory reset needed (5 power cycles)",
                  (unsigned)len);
         memset(&s_hub, 0, sizeof(s_hub));
         s_hub_damaged = true;
@@ -188,7 +188,7 @@ esp_err_t auth_init(void)
         err = ESP_OK;
     } else if (err != ESP_OK) {
         /* e.g. ESP_ERR_NVS_INVALID_LENGTH for a larger blob of a newer schema after a rollback */
-        ESP_LOGE(TAG, "hub data not readable (%s): factory reset needed (3 power cycles)",
+        ESP_LOGE(TAG, "hub data not readable (%s): factory reset needed (5 power cycles)",
                  esp_err_to_name(err));
         memset(&s_hub, 0, sizeof(s_hub));
         s_hub_damaged = true;
