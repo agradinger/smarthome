@@ -16,32 +16,60 @@ export function bleSupported(nav = globalThis.navigator) {
   return !!(nav && nav.bluetooth) && !isIOS(nav);
 }
 
+// Devices handed out by the chooser or getDevices() during this page session, by device id.
+// Such an object reconnects with gatt.connect() without a new chooser, while getDevices() is often
+// missing or empty (Android Chrome). Memory only: the browser does not let the object outlive the page.
+const devices = new Map();
+
+export function rememberLight(device) {
+  if (device && device.id) devices.set(device.id, device);
+  return device;
+}
+
+export function forgetLight(bleId) {
+  devices.delete(bleId);
+}
+
+export function cachedLight(bleId) {
+  return (bleId && devices.get(bleId)) || null;
+}
+
 // Opens the browser's device chooser (needs a user gesture).
-export function chooseLight() {
-  return navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE] }] });
+export async function chooseLight(nav = globalThis.navigator) {
+  return rememberLight(await nav.bluetooth.requestDevice({ filters: [{ services: [SERVICE] }] }));
 }
 
 // Previously permitted device with this id, or null if getDevices() is missing or does not know it.
-export async function knownLight(bleId) {
-  if (!bleId || !navigator.bluetooth.getDevices) return null;
+export async function knownLight(bleId, nav = globalThis.navigator) {
+  if (!bleId || !nav.bluetooth.getDevices) return null;
   try {
-    const list = await navigator.bluetooth.getDevices();
-    return list.find((d) => d.id === bleId) || null;
+    const list = await nav.bluetooth.getDevices();
+    return rememberLight(list.find((d) => d.id === bleId) || null);
   } catch (e) {
     return null;
   }
 }
 
+// The device for a stored light without the chooser: first the one kept from this session, else getDevices().
+// cached tells whether it came from this session (then it can connect at once, no advertisement needed).
+export async function findLight(bleId, nav = globalThis.navigator) {
+  const kept = cachedLight(bleId);
+  if (kept) return { device: kept, cached: true };
+  const device = await knownLight(bleId, nav);
+  return device ? { device, cached: false } : null;
+}
+
 // Chrome connects more reliably to a remembered device after it has seen an advertisement.
-// Waits up to ms for one; returns quietly if the browser cannot watch advertisements.
+// Waits up to ms for one. Returns true when one came, false when none came in time,
+// null when the browser cannot watch advertisements (then nothing is known).
 export async function waitForAdvertisement(device, ms) {
-  if (!device.watchAdvertisements) return;
+  if (!device.watchAdvertisements) return null;
   const ctrl = new AbortController();
   try {
-    await new Promise((resolve) => {
-      const t = setTimeout(resolve, ms);
-      device.addEventListener("advertisementreceived", () => { clearTimeout(t); resolve(); }, { once: true });
-      device.watchAdvertisements({ signal: ctrl.signal }).catch(() => { clearTimeout(t); resolve(); });
+    return await new Promise((resolve) => {
+      const t = setTimeout(() => resolve(false), ms);
+      device.addEventListener("advertisementreceived", () => { clearTimeout(t); resolve(true); }, { once: true });
+      device.watchAdvertisements({ signal: ctrl.signal }).catch(() => { clearTimeout(t); resolve(null); });
     });
   } finally {
     ctrl.abort();
@@ -54,46 +82,71 @@ function withTimeout(promise, ms, text) {
     .finally(() => clearTimeout(t));
 }
 
+// The newest connect() per device. All connects on one BluetoothDevice share its single gatt link, so only
+// the newest may call gatt.disconnect(): a stale one (user left and came back) would end the fresh one's link.
+const newestConnect = new WeakMap();
+
+export const CONNECT_TIMEOUT_MS = 20000;
+
 // Connects and returns a Client wired to the RX/TX characteristics.
-export async function connect(device, opts) {
+// opts.connectTimeoutMs limits gatt.connect() (default CONNECT_TIMEOUT_MS); opts also goes to the Client.
+export async function connect(device, opts = {}) {
+  const token = {};
+  newestConnect.set(device, token);
+  const newest = () => newestConnect.get(device) === token;
   let server;
   try {
-    server = await withTimeout(device.gatt.connect(), 20000, "The light did not answer. Is it switched on and nearby?");
+    server = await withTimeout(device.gatt.connect(), opts.connectTimeoutMs || CONNECT_TIMEOUT_MS, "The light did not answer. Is it switched on and nearby?");
   } catch (e) {
-    if (device.gatt.connected) device.gatt.disconnect();
+    // also when not connected: per the Web Bluetooth spec, disconnect() aborts a connect() still pending,
+    // which could otherwise connect later in the background (not verified in Chrome)
+    if (newest()) device.gatt.disconnect();
     throw e;
   }
   let client = null;
+  let tx = null;
+  let onValue = null;
+  let onDisconnected = null;
+  // removes this connection's listeners, so reconnects on the same device object do not pile them up
+  const unwire = () => {
+    if (tx && onValue) tx.removeEventListener("characteristicvaluechanged", onValue);
+    if (onDisconnected) device.removeEventListener("gattserverdisconnected", onDisconnected);
+  };
   try {
     const svc = await server.getPrimaryService(SERVICE);
     const rx = await svc.getCharacteristic(RX);
-    const tx = await svc.getCharacteristic(TX);
-    client = new Client(
+    tx = await svc.getCharacteristic(TX);
+    const c = new Client(
       {
         write: (p) => (rx.writeValueWithResponse ? rx.writeValueWithResponse(p) : rx.writeValue(p)),
       },
       opts,
     );
-    const onValue = (e) => {
+    client = c;
+    onValue = (e) => {
       const v = e.target.value;
-      client.receivePacket(new Uint8Array(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength)));
+      c.receivePacket(new Uint8Array(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength)));
     };
     const onGone = () => {
-      tx.removeEventListener("characteristicvaluechanged", onValue);
-      device.removeEventListener("gattserverdisconnected", onGone);
-      client.close("Connection to the light lost");
+      unwire();
+      c.close("Connection to the light lost");
+    };
+    // a late event from an earlier connection must not end this one
+    onDisconnected = () => {
+      if (!device.gatt.connected) onGone();
     };
     tx.addEventListener("characteristicvaluechanged", onValue);
-    device.addEventListener("gattserverdisconnected", onGone);
+    device.addEventListener("gattserverdisconnected", onDisconnected);
     await tx.startNotifications();
-    client.disconnect = () => {
+    c.disconnect = () => {
       onGone();
-      if (device.gatt.connected) device.gatt.disconnect();
+      if (newest() && device.gatt.connected) device.gatt.disconnect();
     };
-    return client;
+    return c;
   } catch (e) {
+    unwire();
     if (client) client.close("Connection failed");
-    if (device.gatt.connected) device.gatt.disconnect();
+    if (newest() && device.gatt.connected) device.gatt.disconnect();
     throw e;
   }
 }

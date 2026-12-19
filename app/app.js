@@ -1,7 +1,7 @@
 // App shell: views, pairing flow and the light screen. Bluetooth details live in lib/ble.js,
 // the protocol in lib/client.js, the controls in ui.js (window.OLUI).
 
-import { bleSupported, chooseLight, connect, knownLight, waitForAdvertisement } from "./lib/ble.js";
+import { bleSupported, chooseLight, connect, findLight, forgetLight, waitForAdvertisement } from "./lib/ble.js";
 import { PAIR_TIMEOUT_MS, PairingRun } from "./lib/pairing.js";
 import { layout } from "./lib/patterns.js";
 import { deleteLight, listLights, putLight } from "./lib/store.js";
@@ -110,9 +110,9 @@ async function goHome(message, isErr) {
 }
 
 // Connects for the flow that is running; if the user left meanwhile, hangs up again.
-async function connectTo(device, flow) {
+async function connectTo(device, flow, opts) {
   hangUp();
-  const c = await connect(device);
+  const c = await connect(device, opts);
   if (flow !== flowId) {
     c.disconnect();
     throw Object.assign(new Error("cancelled"), { code: "cancelled" });
@@ -225,12 +225,20 @@ async function openLight(light) {
   const flow = ++flowId;
   busy("Connecting to " + light.name + "…");
   let c = null;
-  const device = await knownLight(light.ble_id);
-  if (device) {
+  // chooseLight() and getDevices() results are kept for the page session, so going back to the list
+  // and tapping the light again reconnects without the chooser
+  const found = await findLight(light.ble_id);
+  if (flow !== flowId) return;
+  if (found) {
     try {
-      await waitForAdvertisement(device, 6000);
+      // wait to see the light first where the browser can watch advertisements. A device from this session
+      // that stayed silent is still tried, but only briefly: watching may deliver nothing (Android, scan
+      // permission), and an out-of-range light should not hold the user for the full timeout.
+      // Without watchAdvertisements (null) it connects directly.
+      const seen = await waitForAdvertisement(found.device, 6000);
       if (flow !== flowId) return;
-      c = await connectTo(device, flow);
+      const opts = found.cached && seen === false ? { connectTimeoutMs: 8000 } : undefined;
+      c = await connectTo(found.device, flow, opts);
     } catch (e) {
       c = null;
     }
@@ -256,26 +264,30 @@ async function chooseAndOpen(light) {
   busy("Connecting to " + light.name + "…");
   try {
     const c = await connectTo(device, flow);
-    if (device.id !== light.ble_id) {
-      light.ble_id = device.id;
-      await putLight(light);
-    }
-    await openSession(c, light);
+    await openSession(c, light, device.id);
   } catch (e) {
     if (flow === flowId) goHome(errText(e), true);
   }
 }
 
-async function openSession(c, light) {
+// bleId: the device id picked in the chooser; stored for the light only once hello shows it is this light.
+async function openSession(c, light, bleId) {
   const flow = flowId;
   try {
     busy("Connecting to " + light.name + "…");
     const hello = await c.hello();
     if (hello.dev.id !== light.dev_id) throw new Error("This is a different light (" + (hello.dev.name || hello.dev.id) + "). Pick the right one from the list.");
+    let changed = false;
+    if (bleId && bleId !== light.ble_id) {
+      forgetLight(light.ble_id);
+      light.ble_id = bleId;
+      changed = true;
+    }
     if (hello.dev.name && hello.dev.name !== light.name) {
       light.name = hello.dev.name;
-      await putLight(light);
+      changed = true;
     }
+    if (changed) await putLight(light);
     await c.startSession(light.phone_id, light.key);
     const sd = await c.request("schema.get");
     const schema = sd && sd.controls ? sd : sd && sd.schema;
@@ -317,6 +329,7 @@ $("light_forget").onclick = async () => {
   if (!l || !confirm("Forget " + l.name + " on this phone? To control it again you pair once more.")) return;
   try {
     await deleteLight(l.dev_id);
+    forgetLight(l.ble_id);
     goHome("Forgot " + l.name);
   } catch (e) {
     toast(errText(e), true);
