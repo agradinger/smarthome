@@ -436,7 +436,7 @@ static esp_err_t start_https(const uint8_t ip[4])
     cfg.httpd.max_open_sockets = 6;
     cfg.httpd.lru_purge_enable = true;
     cfg.httpd.stack_size = 10240;
-    cfg.httpd.max_uri_handlers = 24;
+    cfg.httpd.max_uri_handlers = 28; /* 25 registered (web_api.c); one pointer each */
     cfg.httpd.max_resp_headers = 12;
     cfg.port_secure = 443;
     cfg.servercert = cert.crt;

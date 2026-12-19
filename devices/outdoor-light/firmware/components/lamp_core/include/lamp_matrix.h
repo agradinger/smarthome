@@ -1,5 +1,5 @@
 /*
- * LED matrix layout: which LED index belongs to the left or right half. Pure C.
+ * LED matrix layout: position of an LED on the data line in the matrix, and which half it belongs to. Pure C.
  */
 #pragma once
 
@@ -21,6 +21,14 @@ typedef enum {
     MATRIX_LEFT = 0,
     MATRIX_RIGHT = 1,
 } matrix_half_t;
+
+/**
+ * Column x (0..width-1) and row y (0..height-1) of the LED with this index (position on the data line).
+ * Vertical: index runs down column 0, then column 1 (upwards if serpentine), ... Horizontal: along row 0,
+ * then row 1 (backwards if serpentine), ... Row 0 is the row where the data line enters.
+ * @return false for an index beyond width * height, an invalid layout (NULL, width or height 0) or x/y NULL
+ */
+bool matrix_xy_of(const matrix_layout_t *layout, uint32_t index, uint16_t *x, uint16_t *y);
 
 /**
  * Half of the LED with this index (position on the data line). Columns 0..width/2-1 are left.

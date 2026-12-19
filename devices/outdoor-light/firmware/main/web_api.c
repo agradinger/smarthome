@@ -1,7 +1,8 @@
 /*
  * HTTPS handlers: page, login, light and admin API.
  *
- * Access levels: public (page, icons, /api/me, login, setup), user (light, info), admin (everything).
+ * Access levels: public (page, ui.js, icons, /api/me, login, setup), user (light, schema, events, info),
+ * admin (everything).
  * Without a valid session the API answers 401, a user on an admin endpoint 403.
  */
 #include <inttypes.h>
@@ -11,16 +12,24 @@
 
 #include "esp_app_desc.h"
 #include "esp_app_format.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
+#include "esp_system.h"
 #include "esp_timer.h"
+#include "nvs.h"
 #include "auth.h"
+#include "ble.h"
+#include "cmd.h"
 #include "hub.h"
 #include "lamp_name.h"
 #include "light.h"
 #include "net.h"
+#include "pair.h"
+#include "phones.h"
 #include "settings.h"
 #include "web_internal.h"
+#include "weblog.h"
 
 #define JSON_BODY_MAX 256
 #define PW_BODY_MAX 1024 /* 128 bytes of password, JSON-escaped */
@@ -34,6 +43,8 @@
 /* image header + first segment header + app description must be in the first block */
 #define OTA_DESC_OFFSET (sizeof(esp_image_header_t) + sizeof(esp_image_segment_header_t))
 #define OTA_HEAD_LEN (OTA_DESC_OFFSET + sizeof(esp_app_desc_t))
+#define STR_(x) #x
+#define STR(x) STR_(x)
 
 static const char *TAG = "web_api";
 
@@ -214,6 +225,13 @@ static esp_err_t root_get(httpd_req_t *req)
     httpd_resp_set_hdr(req, "Content-Security-Policy", CSP);
     return send_static(req, "text/html; charset=utf-8", web_index_html_start,
                        (size_t)(web_index_html_end - web_index_html_start - 1), false);
+}
+
+/* The control renderer shared with the app (app/ui.js). Not cached: it changes with the firmware. */
+static esp_err_t ui_js_get(httpd_req_t *req)
+{
+    return send_static(req, "text/javascript; charset=utf-8", web_ui_js_start,
+                       (size_t)(web_ui_js_end - web_ui_js_start - 1), false);
 }
 
 static esp_err_t manifest_get(httpd_req_t *req)
@@ -442,9 +460,6 @@ static esp_err_t passwords_post(httpd_req_t *req)
 
 static cJSON *lamp_json(const light_state_t *s)
 {
-    uint32_t ma = 0;
-    bool limited = false;
-    light_get_power(&ma, &limited);
     cJSON *o = cJSON_CreateObject();
     if (o == NULL) {
         return NULL;
@@ -454,15 +469,8 @@ static cJSON *lamp_json(const light_state_t *s)
     cJSON_AddStringToObject(o, "role", "hub");
     cJSON_AddBoolToObject(o, "self", true);
     cJSON_AddBoolToObject(o, "online", true);
-    cJSON_AddBoolToObject(o, "on", s->on);
-    cJSON_AddNumberToObject(o, "brightness", s->brightness);
-    cJSON_AddNumberToObject(o, "r", s->r);
-    cJSON_AddNumberToObject(o, "g", s->g);
-    cJSON_AddNumberToObject(o, "b", s->b);
-    cJSON_AddNumberToObject(o, "w", s->w);
-    cJSON_AddNumberToObject(o, "current_ma", ma);
+    cmd_state_add(o, s); /* on, brightness, r, g, b, w, current_ma, limited */
     cJSON_AddNumberToObject(o, "limit_ma", CONFIG_OUTDOOR_LIGHT_CURRENT_LIMIT_MA);
-    cJSON_AddBoolToObject(o, "limited", limited);
     return o;
 }
 
@@ -491,25 +499,6 @@ static esp_err_t lamps_get(httpd_req_t *req)
     return send_lamps(req);
 }
 
-/* Optional integer 0..255: sets *present and *out if given. Returns false if present but invalid. */
-static bool read_channel(const cJSON *root, const char *key, bool *present, uint8_t *out)
-{
-    const cJSON *item = cJSON_GetObjectItemCaseSensitive(root, key);
-    if (item == NULL) {
-        return true;
-    }
-    if (!cJSON_IsNumber(item)) {
-        return false;
-    }
-    const double v = item->valuedouble;
-    if (!(v >= 0.0 && v <= 255.0) || v != (double)(int)v) {
-        return false;
-    }
-    *out = (uint8_t)v;
-    *present = true;
-    return true;
-}
-
 static esp_err_t lamp_state_post(httpd_req_t *req)
 {
     if (!guard(req, true, NEED_USER, NULL)) {
@@ -535,25 +524,11 @@ static esp_err_t lamp_state_post(httpd_req_t *req)
         return web_send_error(req, "404 Not Found", "Light not found");
     }
 
-    light_change_t change = { 0 };
-    bool valid = true;
-    const cJSON *on = cJSON_GetObjectItemCaseSensitive(root, "on");
-    if (on != NULL) {
-        if (cJSON_IsBool(on)) {
-            change.has_on = true;
-            change.value.on = cJSON_IsTrue(on);
-        } else {
-            valid = false;
-        }
-    }
-    valid = valid && read_channel(root, "brightness", &change.has_brightness, &change.value.brightness);
-    valid = valid && read_channel(root, "r", &change.has_r, &change.value.r);
-    valid = valid && read_channel(root, "g", &change.has_g, &change.value.g);
-    valid = valid && read_channel(root, "b", &change.has_b, &change.value.b);
-    valid = valid && read_channel(root, "w", &change.has_w, &change.value.w);
+    light_change_t change;
+    const bool valid = cmd_values_to_change(root, &change); /* "id" and other keys are ignored */
     cJSON_Delete(root);
     if (!valid) {
-        return web_send_error(req, HTTPD_400, "Invalid value (on: true/false, all others: integer 0-255)");
+        return web_send_error(req, HTTPD_400, CMD_VALUES_ERROR);
     }
     light_state_t now;
     if (light_update(&change, &now) != ESP_OK) {
@@ -574,6 +549,33 @@ static esp_err_t lamps_all_off_post(httpd_req_t *req)
         return web_send_error(req, HTTPD_500, "Could not set the light. Please try again");
     }
     return send_lamps(req);
+}
+
+/* The control schema (main/schema.json) for ui.js. */
+static esp_err_t schema_get(httpd_req_t *req)
+{
+    if (!guard(req, false, NEED_USER, NULL)) {
+        return ESP_OK;
+    }
+    size_t len = 0;
+    const char *text = cmd_schema_text(&len);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    web_security_headers(req);
+    return httpd_resp_send(req, text, (ssize_t)len);
+}
+
+/* Live state (Server-Sent Events, web_sse.c). */
+static esp_err_t events_get(httpd_req_t *req)
+{
+    if (!guard(req, false, NEED_USER, NULL)) {
+        return ESP_OK;
+    }
+    char token[AUTH_TOKEN_STR_SIZE];
+    read_token(req, token);
+    const esp_err_t err = web_sse_begin(req, token);
+    web_wipe(token, sizeof(token));
+    return err;
 }
 
 static esp_err_t info_get(httpd_req_t *req)
@@ -806,6 +808,167 @@ static esp_err_t ota_post(httpd_req_t *req)
     return send_err;
 }
 
+/* Phones of the app (BLE): counts and the pairing window. */
+static cJSON *phones_json(void)
+{
+    uint8_t total = 0;
+    uint8_t admins = 0;
+    bool open = false;
+    uint8_t runs_left = 0;
+    phones_count(&total, &admins);
+    pair_status(&open, &runs_left);
+    cJSON *o = cJSON_CreateObject();
+    if (o != NULL) {
+        cJSON_AddNumberToObject(o, "count", total);
+        cJSON_AddNumberToObject(o, "admins", admins);
+        cJSON_AddNumberToObject(o, "max", PHONE_MAX);
+        cJSON_AddNumberToObject(o, "window_min", CONFIG_OUTDOOR_LIGHT_PAIR_WINDOW_MIN);
+        cJSON_AddBoolToObject(o, "pairing_open", open);
+        cJSON_AddNumberToObject(o, "runs_left", runs_left);
+    }
+    return o;
+}
+
+static esp_err_t phones_list_get(httpd_req_t *req)
+{
+    if (!guard(req, false, NEED_ADMIN, NULL)) {
+        return ESP_OK;
+    }
+    return web_send_json(req, HTTPD_200, phones_json());
+}
+
+/* {"action":"open"} opens pairing for the window, {"action":"forget_all"} removes every phone. */
+static esp_err_t phones_action_post(httpd_req_t *req)
+{
+    if (!guard(req, true, NEED_ADMIN, NULL)) {
+        return ESP_OK;
+    }
+    char buf[JSON_BODY_MAX];
+    const int len = web_read_body(req, buf, sizeof(buf));
+    if (len < 0) {
+        return ESP_OK;
+    }
+    cJSON *root = cJSON_ParseWithLength(buf, (size_t)len);
+    const char *action = cJSON_IsObject(root) ? json_string(root, "action") : NULL;
+    const bool open = action != NULL && strcmp(action, "open") == 0;
+    const bool forget = action != NULL && strcmp(action, "forget_all") == 0;
+    cJSON_Delete(root);
+    const char *message = NULL;
+    if (open) {
+        pair_open_window();
+        message = "Pairing open for " STR(CONFIG_OUTDOOR_LIGHT_PAIR_WINDOW_MIN) " minutes";
+    } else if (forget) {
+        if (phones_forget_all() != ESP_OK) {
+            return web_send_error(req, HTTPD_500, "Saving failed. Please try again");
+        }
+        message = "All phones forgotten. They must pair again";
+    } else {
+        return web_send_error(req, HTTPD_400, "Invalid request (action: \"open\" or \"forget_all\")");
+    }
+    cJSON *res = phones_json();
+    if (res != NULL) {
+        cJSON_AddBoolToObject(res, "ok", true);
+        cJSON_AddStringToObject(res, "message", message);
+    }
+    return web_send_json(req, HTTPD_200, res);
+}
+
+/* The RAM log (weblog.h): there is no serial console in the housing. */
+static esp_err_t log_get(httpd_req_t *req)
+{
+    if (!guard(req, false, NEED_ADMIN, NULL)) {
+        return ESP_OK;
+    }
+    char *buf = heap_caps_malloc(WEBLOG_SIZE + 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (buf == NULL) {
+        return web_send_error(req, HTTPD_500, "Not enough memory. Please try again");
+    }
+    uint32_t dropped = 0;
+    const size_t len = weblog_copy(buf, WEBLOG_SIZE + 1, &dropped);
+    char head[64];
+    const int hlen = snprintf(head, sizeof(head), "[%" PRIu32 " lines dropped while busy]\n", dropped);
+    httpd_resp_set_type(req, "text/plain; charset=utf-8");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    web_security_headers(req);
+    esp_err_t err = httpd_resp_send_chunk(req, head, hlen > 0 ? hlen : 0);
+    if (err == ESP_OK && len > 0) {
+        err = httpd_resp_send_chunk(req, buf, (ssize_t)len);
+    }
+    if (err == ESP_OK) {
+        err = httpd_resp_send_chunk(req, NULL, 0);
+    }
+    free(buf);
+    return err;
+}
+
+static const char *reset_reason_name(esp_reset_reason_t r)
+{
+    switch (r) {
+    case ESP_RST_POWERON:
+        return "power-on";
+    case ESP_RST_EXT:
+        return "external pin";
+    case ESP_RST_SW:
+        return "software restart";
+    case ESP_RST_PANIC:
+        return "crash (panic)";
+    case ESP_RST_INT_WDT:
+        return "interrupt watchdog";
+    case ESP_RST_TASK_WDT:
+        return "task watchdog";
+    case ESP_RST_WDT:
+        return "other watchdog";
+    case ESP_RST_DEEPSLEEP:
+        return "deep sleep";
+    case ESP_RST_BROWNOUT:
+        return "brownout";
+    case ESP_RST_SDIO:
+        return "SDIO";
+    case ESP_RST_USB:
+        return "USB";
+    case ESP_RST_JTAG:
+        return "JTAG";
+    default:
+        return "unknown";
+    }
+}
+
+/* Memory, NVS, BLE and reset reason for the Diagnostics card. */
+static esp_err_t diag_get(httpd_req_t *req)
+{
+    if (!guard(req, false, NEED_ADMIN, NULL)) {
+        return ESP_OK;
+    }
+    nvs_stats_t nvs = { 0 };
+    const bool have_nvs = nvs_get_stats(NULL, &nvs) == ESP_OK;
+    int rssi = 0;
+    const bool have_rssi = ble_last_pair_rssi(&rssi);
+    cJSON *root = cJSON_CreateObject();
+    if (root != NULL) {
+        cJSON_AddNumberToObject(root, "heap_internal_free", (double)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+        cJSON_AddNumberToObject(root, "heap_internal_largest",
+                                (double)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+        cJSON_AddNumberToObject(root, "psram_free", (double)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+        if (have_nvs) {
+            cJSON *n = cJSON_AddObjectToObject(root, "nvs");
+            cJSON_AddNumberToObject(n, "used", (double)nvs.used_entries);
+            cJSON_AddNumberToObject(n, "free", (double)nvs.free_entries);
+            cJSON_AddNumberToObject(n, "total", (double)nvs.total_entries);
+        } else {
+            cJSON_AddNullToObject(root, "nvs");
+        }
+        cJSON_AddNumberToObject(root, "ble_connections", ble_connection_count());
+        if (have_rssi) {
+            cJSON_AddNumberToObject(root, "pair_rssi", rssi);
+        } else {
+            cJSON_AddNullToObject(root, "pair_rssi");
+        }
+        cJSON_AddNumberToObject(root, "uptime_s", (double)(esp_timer_get_time() / 1000000));
+        cJSON_AddStringToObject(root, "reset_reason", reset_reason_name(esp_reset_reason()));
+    }
+    return web_send_json(req, HTTPD_200, root);
+}
+
 static esp_err_t wifi_reset_post(httpd_req_t *req)
 {
     if (!guard(req, true, NEED_ADMIN, NULL)) {
@@ -828,8 +991,8 @@ static esp_err_t reset_post(httpd_req_t *req)
     }
     clear_session_cookie(req);
     const esp_err_t err = web_send_ok(req, HTTPD_200,
-                                      "Passwords, name, certificate and saved light erased. The light "
-                                      "restarts, Wi-Fi stays");
+                                      "Passwords, phones, name, certificate and saved light erased. The "
+                                      "light restarts, Wi-Fi stays");
     web_restart_later(RESTART_DELAY_MS);
     return err;
 }
@@ -841,7 +1004,11 @@ static esp_err_t matrix_test_post(httpd_req_t *req)
     }
     light_state_t red = { .on = true, .brightness = 255, .r = 255 };
     light_state_t blue = { .on = true, .brightness = 255, .b = 255 };
-    if (light_show_halves(&red, &blue, MATRIX_TEST_MS) != ESP_OK) {
+    const esp_err_t err = light_show_halves(&red, &blue, MATRIX_TEST_MS);
+    if (err == ESP_ERR_INVALID_STATE) {
+        return web_send_error(req, WEB_HTTP_409, "Pairing in progress");
+    }
+    if (err != ESP_OK) {
         return web_send_error(req, HTTPD_500, "Matrix test not possible");
     }
     return web_send_ok(req, HTTPD_200, "10 seconds: red left, blue right");
@@ -857,8 +1024,13 @@ static esp_err_t not_found(httpd_req_t *req, httpd_err_code_t error)
 
 esp_err_t web_api_register(httpd_handle_t server)
 {
+    const esp_err_t sse_err = web_sse_init();
+    if (sse_err != ESP_OK) {
+        ESP_LOGE(TAG, "live updates: %s", esp_err_to_name(sse_err)); /* the page falls back to polling */
+    }
     const httpd_uri_t uris[] = {
         { .uri = "/", .method = HTTP_GET, .handler = root_get },
+        { .uri = "/ui.js", .method = HTTP_GET, .handler = ui_js_get },
         { .uri = "/manifest.webmanifest", .method = HTTP_GET, .handler = manifest_get },
         { .uri = "/icon-192.png", .method = HTTP_GET, .handler = icon192_get },
         { .uri = "/icon-512.png", .method = HTTP_GET, .handler = icon512_get },
@@ -870,7 +1042,13 @@ esp_err_t web_api_register(httpd_handle_t server)
         { .uri = "/api/lamps", .method = HTTP_GET, .handler = lamps_get },
         { .uri = "/api/lamps/state", .method = HTTP_POST, .handler = lamp_state_post },
         { .uri = "/api/lamps/all_off", .method = HTTP_POST, .handler = lamps_all_off_post },
+        { .uri = "/api/schema", .method = HTTP_GET, .handler = schema_get },
+        { .uri = "/api/events", .method = HTTP_GET, .handler = events_get },
         { .uri = "/api/info", .method = HTTP_GET, .handler = info_get },
+        { .uri = "/api/phones", .method = HTTP_GET, .handler = phones_list_get },
+        { .uri = "/api/phones", .method = HTTP_POST, .handler = phones_action_post },
+        { .uri = "/api/log", .method = HTTP_GET, .handler = log_get },
+        { .uri = "/api/diag", .method = HTTP_GET, .handler = diag_get },
         { .uri = "/api/name", .method = HTTP_POST, .handler = name_post },
         { .uri = "/api/ota", .method = HTTP_POST, .handler = ota_post },
         { .uri = "/api/wifi/reset", .method = HTTP_POST, .handler = wifi_reset_post },

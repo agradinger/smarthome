@@ -1,0 +1,82 @@
+# Outdoor Light app (Bluetooth)
+
+A web app (PWA) that controls the outdoor light over Bluetooth Low Energy. It is published on
+GitHub Pages, works offline once opened, and needs no Wi-Fi on the light. It runs in Chrome on
+Android (and Chrome / Edge on a computer); iPhone browsers have no Web Bluetooth.
+
+- Add a light: the browser's Bluetooth chooser, then a one-time pairing. Light and phone each show
+  a picture of red, green, blue and white stripes; if they look the same (the light's may be turned
+  around), tap **Matches**. Hold the phone close to the light.
+- Pairing works only for 5 minutes after the light is plugged in (3 tries), or after an admin presses
+  **Open pairing** on the light's web page (Admin area → Phones). If the app says "Pairing is closed",
+  unplug the light and plug it back in once (slowly: 5 quick power cycles are a factory reset), or use
+  **Open pairing**.
+- Afterwards the phone reconnects on its own and shows the same controls as the light's web page.
+  The controls come from the light (`schema.json`) and are drawn by `ui.js`, which the light's own
+  page uses as well.
+
+## Files
+
+| Path | Contents |
+|---|---|
+| `index.html`, `app.js`, `style.css` | App shell: views, pairing screen, light screen |
+| `ui.js` | Shared renderer `OLUI` (classic script; also used by the light's web page) |
+| `sw.js` | Service worker: precache, cache-first, "Update available" |
+| `lib/ble.js` | The only Web Bluetooth code (thin) |
+| `lib/client.js` | Requests, responses, events over any packet transport |
+| `lib/frame.js` | GATT fragmentation and reassembly |
+| `lib/proto.js` | Plain and sealed messages, session keys, counters |
+| `lib/pairing.js` | OLP1 pairing (ECDH P-256, HKDF, HMAC, SHA-256 via Web Crypto) |
+| `lib/patterns.js` | Comparison pictures |
+| `lib/store.js` | IndexedDB `lights` (key stored as a non-extractable CryptoKey) |
+| `test/` | Node tests, test vectors (`vectors/pair-v1.json`) and their generator |
+
+No dependencies, no build step.
+
+## Publishing
+
+The workflow `.github/workflows/pages.yml` tests and publishes the app on every push to `main`
+that touches `app/`. **One-time manual step:** in the repository, *Settings → Pages → Source:
+GitHub Actions*. Each deploy stamps `sw.js` with the commit, so open apps show "Update available".
+
+## Local testing
+
+```
+node --test "app/test/*.test.mjs"
+python -m http.server 8000 -d app
+```
+
+Open http://localhost:8000 in Chrome. `localhost` counts as a secure context, so Web Bluetooth and
+the service worker work without HTTPS. The local `sw.js` keeps `VERSION = "dev"` and serves from its
+cache: while editing, tick *DevTools → Application → Service workers → Update on reload*.
+
+Test vectors: `node app/test/gen-vectors.mjs --write` regenerates `test/vectors/pair-v1.json`
+from fixed inputs with `node:crypto` (independent of `lib/`). The firmware tests use the same file.
+
+## Protocol overview
+
+**GATT.** Service `e42c0001-3a56-4cf2-afc4-d02c9b039f77`; RX `…0002…` (phone writes, with response),
+TX `…0003…` (light notifies).
+
+**Framing.** Each packet starts with a header byte: bit 7 FIRST, bit 6 LAST, bits 0–5 the fragment
+index mod 64. The FIRST packet carries the total message length (2 bytes, big-endian) after the
+header. Messages are 1–4096 bytes; any error drops the whole message. Packets are 20 bytes until the
+light's `hello` reports its ATT MTU (`mtu`), then `mtu − 3` (at most 512).
+
+**Messages.** First byte `0x01` = plain JSON, `0x02` = sealed:
+`[0x02][counter u64 BE][AES-256-GCM ciphertext ‖ tag]`, nonce = 4 zero bytes ‖ counter,
+AAD = the first 9 bytes. Requests `{"id","op","args"}`, responses `{"id","ok","data"|"error"}`,
+events `{"ev":"state","values"}`. Binary fields are base64url without padding.
+
+**Pairing (OLP1).** Fresh P-256 keys on both sides per run. The light commits to its key and nonce
+(`pair.start`), then reveals the nonce (`pair.nonce`); the phone checks the commitment. Both derive
+two pattern numbers A and B (0–34) from a hash of keys and nonces and show them as a picture
+(A in the outer rows, B in the middle, each as mirrored stripes). On **Matches** the phone sends a
+MAC over the transcript (`pair.confirm`); the light stores the phone and answers with its id, the
+role (admin/user) and its own MAC. The phone keeps `K_phone` (from HKDF over the ECDH secret)
+as a non-extractable key. A mismatch, **Does not match**, 120 s or a disconnect abort the run.
+
+**Session.** `session.start{phone_id, n_p}` → `{n_d}`; both sides derive one AES key per direction
+from `K_phone` and the two nonces. Counters start at 1 and must strictly increase. After that every
+request except `hello` is sealed: `schema.get`, `state.get`, `state.set{values}`, `pair.open`
+(admin), `auth.elevate{password}`.

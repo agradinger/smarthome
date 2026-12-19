@@ -50,9 +50,33 @@ void light_get_power(uint32_t *est_ma, bool *limited);
 /**
  * Show two colours, one per matrix half (layout from menuconfig), for ms milliseconds, then the normal
  * state again. Changes made meanwhile are kept and shown afterwards. The current limit covers both halves.
- * The two halves are never saved.
+ * The two halves are never saved. A running matrix test is replaced.
+ * @return ESP_ERR_INVALID_STATE while a pairing pattern is shown (it is never replaced by a matrix test)
  */
 esp_err_t light_show_halves(const light_state_t *left, const light_state_t *right, uint32_t ms);
+
+/**
+ * Show the pairing patterns a (outer bands) and b (centre band), see lamp_pair.h, for ms milliseconds, then the
+ * normal state again. Pure red, green, blue or the white channel alone at brightness 128, under the current
+ * limit. Replaces a matrix test or an earlier pairing pattern. Never saved.
+ * @return ESP_ERR_INVALID_ARG for a or b >= PAIR_PATTERNS or ms 0
+ */
+esp_err_t light_show_pair_pattern(uint8_t a, uint8_t b, uint32_t ms);
+
+/** End the pairing pattern now (no-op if none is shown; a matrix test is not touched). */
+void light_end_pair_pattern(void);
+
+/**
+ * Called after every light_set()/light_update() with the new state, in the caller's task and outside the light
+ * mutex. It must only notify (e.g. queue a message) and return quickly; it must not block.
+ */
+typedef void (*light_listener_t)(const light_state_t *state);
+
+/**
+ * Register a listener (at most 2). Call after light_init().
+ * @return ESP_ERR_NO_MEM if 2 are registered already
+ */
+esp_err_t light_add_listener(light_listener_t cb);
 
 /**
  * Stop saving the light until the next boot (also no save before the restart). Call before the saved light is

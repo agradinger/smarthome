@@ -1,0 +1,10 @@
+{
+  "name": "outdoor-light-app",
+  "private": true,
+  "type": "module",
+  "description": "Bluetooth PWA for the outdoor light. No dependencies; tests use the Node built-in test runner.",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "vectors": "node test/gen-vectors.mjs --write"
+  }
+}

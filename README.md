@@ -8,6 +8,7 @@ Home-built smart home: own devices (ESP32) and later an own server.
 |---|---|
 | [devices/](devices/) | One folder per device: firmware, CAD, exports, parts list |
 | [devices/outdoor-light/](devices/outdoor-light/BOM.md) | LED ceiling light for outdoors (XIAO ESP32-S3, SK6812 RGBW matrix) |
+| [app/](app/README.md) | Bluetooth app (PWA) for the outdoor light, published on GitHub Pages by `.github/workflows/pages.yml` |
 | [shared/](shared/) | Parts used by several devices (e.g. ESP-IDF components) |
 | [server/](server/) | Smart home server (to come) |
 | [docs/](docs/) | Ideas and outlooks, e.g. [devices without a central server](docs/outlook-decentralized.md) |

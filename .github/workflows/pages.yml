@@ -1,0 +1,63 @@
+# Tests the Bluetooth app (app/) and publishes it on GitHub Pages.
+# One-time setup: Settings -> Pages -> Source: GitHub Actions.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "devices/outdoor-light/firmware/main/schema.json" # the app tests check it
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      # quoted glob: Node expands it; a bare directory is not accepted by node --test
+      - run: node --test "app/test/*.test.mjs"
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Assemble the site
+        run: |
+          mkdir _site
+          cp -R app/. _site/
+          rm -r _site/test _site/package.json
+      - name: Stamp the service worker version
+        run: |
+          sed -i "s/^const VERSION = \"dev\";$/const VERSION = \"${GITHUB_SHA}\";/" _site/sw.js
+          grep -q "^const VERSION = \"${GITHUB_SHA}\";$" _site/sw.js
+      # Stage C: the firmware goes here. Build it (or download it from a firmware job) and
+      # write the images and their manifest to _site/fw/ before the upload below.
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

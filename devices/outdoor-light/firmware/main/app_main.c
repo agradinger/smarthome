@@ -5,23 +5,51 @@
 #include <stdbool.h>
 
 #include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "esp_app_desc.h"
 #include "esp_event.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_ota_ops.h"
 #include "esp_timer.h"
 #include "auth.h"
+#include "ble.h"
 #include "hub.h"
 #include "light.h"
 #include "net.h"
+#include "pair.h"
+#include "phones.h"
 #include "settings.h"
 #include "status_led.h"
 #include "web.h"
+#include "weblog.h"
 
 #define ROLLBACK_TIMEOUT_MS (5 * 60 * 1000)
+#define ROLLBACK_POLL_MS 1000
 
 static const char *TAG = "main";
+
+/* Free internal RAM (BLE and TLS compete for it). */
+static void log_heap(const char *when)
+{
+    ESP_LOGI(TAG, "internal heap %s: %u bytes free, largest block %u", when,
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+}
+
+static void log_nvs_stats(void)
+{
+    nvs_stats_t st;
+    const esp_err_t err = nvs_get_stats(NULL, &st);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "NVS stats: %s", esp_err_to_name(err));
+        return;
+    }
+    ESP_LOGI(TAG, "NVS entries: %u used, %u free, %u available, %u total, %u namespaces", (unsigned)st.used_entries,
+             (unsigned)st.free_entries, (unsigned)st.available_entries, (unsigned)st.total_entries,
+             (unsigned)st.namespace_count);
+}
 
 static bool ota_pending_verify(void)
 {
@@ -33,6 +61,10 @@ static bool ota_pending_verify(void)
 
 void app_main(void)
 {
+    /* first: the web log is the only log once the light is built in */
+    if (weblog_init() != ESP_OK) {
+        ESP_LOGE(TAG, "web log: no memory, /api/log stays empty");
+    }
     ESP_ERROR_CHECK(settings_init());
 
     /* 5 quick power cycles: factory reset before anything reads the settings */
@@ -40,8 +72,10 @@ void app_main(void)
     if (factory_reset) {
         ESP_ERROR_CHECK(settings_factory_reset());
     }
+    log_nvs_stats();
 
     esp_err_t err = light_init();
+    const bool light_ok = err == ESP_OK;
     if (err != ESP_OK) {
         /* keep going: web and OTA stay reachable to fix it */
         ESP_LOGE(TAG, "light init: %s", esp_err_to_name(err));
@@ -49,7 +83,7 @@ void app_main(void)
 
     const bool pending = ota_pending_verify();
     if (pending) {
-        ESP_LOGW(TAG, "new firmware: confirmed after IP + HTTPS, else rollback in 5 min");
+        ESP_LOGW(TAG, "new firmware: confirmed by HTTPS (light working), else rollback in 5 min");
     }
 
     err = hub_init();
@@ -60,6 +94,24 @@ void app_main(void)
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "auth init: %s", esp_err_to_name(err));
     }
+
+    err = phones_init();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "phones init: %s", esp_err_to_name(err));
+    }
+    err = pair_init();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "pairing init: %s", esp_err_to_name(err));
+    }
+
+    /* after light, hub, auth, phones and pairing (and so after a factory reset), before Wi-Fi */
+    err = ble_start();
+    if (err != ESP_OK) {
+        /* keep going: Wi-Fi, HTTPS and OTA are the only way back in */
+        ESP_LOGE(TAG, "Bluetooth start failed: %s. The app cannot connect; web and update keep working",
+                 esp_err_to_name(err));
+    }
+    log_heap("after BLE start");
 
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
@@ -84,18 +136,38 @@ void app_main(void)
     }
 
     if (pending) {
-        const int64_t start_ms = esp_timer_get_time() / 1000;
-        bool ok = net_wait_ip(pdMS_TO_TICKS(ROLLBACK_TIMEOUT_MS));
-        if (ok) {
-            const int64_t left_ms = ROLLBACK_TIMEOUT_MS - (esp_timer_get_time() / 1000 - start_ms);
-            ok = left_ms > 0 && web_wait_running(pdMS_TO_TICKS((uint32_t)left_ms));
+        /*
+         * Self-test of a new image: the light started AND HTTPS runs (normal mode; the setup page does not count).
+         * The device is built in, with no USB: web OTA is the only way to install a fix, so an image must prove that
+         * HTTPS works before it is kept. A paired phone alone does not confirm it until updates over Bluetooth exist
+         * (stage C). A failed Bluetooth start was handled above and does not block HTTPS; a crash anywhere restarts
+         * the unconfirmed image, and the bootloader then rolls back. If the light failed, the image is never
+         * confirmed, but HTTPS and the web log stay reachable for the 5 minutes.
+         */
+        if (!light_ok) {
+            ESP_LOGE(TAG, "new firmware: the light did not start, it will roll back in 5 min");
         }
-        if (ok) {
+        const int64_t start_ms = esp_timer_get_time() / 1000;
+        const char *by = NULL;
+        while (by == NULL && esp_timer_get_time() / 1000 - start_ms < ROLLBACK_TIMEOUT_MS) {
+            if (light_ok && !net_in_setup() && web_is_running()) {
+                by = "HTTPS";
+            } else {
+                vTaskDelay(pdMS_TO_TICKS(ROLLBACK_POLL_MS));
+            }
+        }
+        if (by != NULL) {
             err = esp_ota_mark_app_valid_cancel_rollback();
-            ESP_LOGI(TAG, "firmware confirmed: %s", esp_err_to_name(err));
+            ESP_LOGI(TAG, "firmware confirmed by %s: %s", by, esp_err_to_name(err));
         } else {
-            ESP_LOGE(TAG, "no IP or HTTPS within 5 min: rolling back");
+            ESP_LOGE(TAG, "%s within 5 min: rolling back",
+                     light_ok ? "no HTTPS" : "light not working");
             esp_ota_mark_app_invalid_rollback_and_reboot();
         }
+    }
+
+    /* HTTPS (or the setup page) running: returns at once after the check above */
+    if (web_wait_running(pdMS_TO_TICKS(ROLLBACK_TIMEOUT_MS))) {
+        log_heap(net_in_setup() ? "after setup server start" : "after HTTPS start");
     }
 }

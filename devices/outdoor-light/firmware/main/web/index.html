@@ -102,8 +102,6 @@
   input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -8px; border-radius: 50%;
                                             background: #fff; border: 3px solid var(--bg); box-shadow: 0 2px 8px #0008; }
   input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 3px solid var(--bg); }
-  #bri { --track: linear-gradient(90deg, #222 0%, #fff 100%); }
-  #wht { --track: linear-gradient(90deg, #222 0%, #fff4dc 100%); }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
   .chip { border: 1px solid var(--line); background: var(--card2); color: var(--text); border-radius: 999px; padding: 9px 14px;
           font-size: .92rem; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
@@ -122,6 +120,12 @@
   input[type=file] { width: 100%; margin-top: 10px; color: var(--muted); }
   .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .8rem; background: var(--card2); color: var(--muted); }
   .pill.set { background: #123326; color: var(--ok); }
+  details.card > summary { font-size: 1.05rem; font-weight: 700; cursor: pointer; list-style: none; }
+  details.card > summary::-webkit-details-marker { display: none; }
+  details.card > summary::after { content: "▸"; float: right; color: var(--muted); }
+  details.card[open] > summary::after { content: "▾"; }
+  pre.log { max-height: 55vh; overflow: auto; margin: 12px 0 0; padding: 10px; background: var(--card2); border: 1px solid var(--line);
+            border-radius: 12px; font: 12px/1.35 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 
   #toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px);
            background: #262e3d; color: var(--text); padding: 12px 18px; border-radius: 14px; box-shadow: 0 8px 30px #000a;
@@ -182,26 +186,15 @@
 
 <!-- one light or all lights -->
 <section data-view="detail" id="detail" hidden>
-  <header class="top">
+  <header class="top" id="d_header">
     <button class="icon-btn" type="button" data-back aria-label="Back">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
     </button>
     <h1><span id="d_title"></span><span class="sub" id="d_sub"></span></h1>
-    <button class="switch" id="d_power" data-control="power" type="button" role="switch" aria-label="On/Off"></button>
+    <!-- ui.js puts the power switch (data-control="power") here -->
   </header>
-  <div class="card">
-    <div class="wheel-wrap" id="wheel_wrap" data-control="wheel"><canvas id="wheel" aria-label="Colour wheel"></canvas></div>
-    <div class="chips" id="chips"></div>
-    <div class="slider">
-      <div class="lab"><span>Brightness</span><b id="bri_v"></b></div>
-      <input id="bri" data-control="brightness" type="range" min="0" max="255" aria-label="Brightness">
-    </div>
-    <div class="slider">
-      <div class="lab"><span>White</span><b id="wht_v"></b></div>
-      <input id="wht" data-control="white" type="range" min="0" max="255" aria-label="White">
-    </div>
-    <div class="stat" id="d_stat"></div>
-  </div>
+  <!-- controls from /api/schema, rendered by ui.js: data-control="wheel|chips|brightness|white|current", data-preset -->
+  <div class="card" id="d_card"></div>
 </section>
 
 <!-- admin -->
@@ -250,6 +243,15 @@
     <div class="msg" id="upw_msg"></div>
   </form>
 
+  <div class="card" id="phones_card">
+    <h2>Phones</h2>
+    <div class="muted">Phones paired with the app over Bluetooth. New phones can pair for <span id="phones_window">a few</span> minutes after the light is plugged in, or after you press "Open pairing". The phone must be close to the light.</div>
+    <table class="info" id="phones_info"></table>
+    <button class="btn sec" type="button" id="phones_open">Open pairing</button>
+    <button class="btn warn" type="button" id="phones_forget">Forget all phones</button>
+    <div class="msg" id="phones_msg"></div>
+  </div>
+
   <div class="card">
     <h2>Matrix test</h2>
     <div class="muted">10 seconds red left, blue right. If the sides are swapped or striped, adjust the matrix settings in menuconfig.</div>
@@ -271,11 +273,22 @@
     <table class="info" id="info"></table>
   </div>
 
+  <details class="card" id="diag_card">
+    <summary>Diagnostics</summary>
+    <table class="info" id="diag"></table>
+    <div class="row">
+      <button class="btn sec" type="button" id="diag_refresh">Refresh</button>
+      <button class="btn sec" type="button" id="log_btn">Show log</button>
+    </div>
+    <pre class="log" id="log" hidden></pre>
+    <div class="msg" id="diag_msg"></div>
+  </details>
+
   <div class="card">
     <h2>Reset</h2>
     <div class="muted">Reset Wi-Fi: the light then opens its setup hotspot.</div>
     <button class="btn warn" type="button" id="wifi_reset">Reset Wi-Fi</button>
-    <div class="muted" style="margin-top:16px">Erase passwords, name and certificate. Wi-Fi stays. Afterwards set a new admin password within the first 30 minutes.</div>
+    <div class="muted" style="margin-top:16px">Erase passwords, paired phones, name and certificate. Wi-Fi stays. Afterwards set a new admin password within the first 30 minutes.</div>
     <button class="btn warn" type="button" id="acc_reset">Reset accounts &amp; settings (Wi-Fi stays)</button>
   </div>
 </section>
@@ -283,6 +296,8 @@
 </main>
 <div id="toast" role="status"></div>
 
+<!-- shared control renderer (OLUI); if it fails to load, only the light controls are missing -->
+<script src="/ui.js"></script>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
@@ -301,7 +316,7 @@ let setupState = null;
 /* ---------------------------------------------------------------- helpers */
 
 const pct = (v) => Math.round((v * 100) / 255) + " %";
-const amps = (ma) => (ma / 1000).toFixed(1) + " A";
+const uptime = (up) => Math.floor(up / 86400) + " d " + Math.floor((up % 86400) / 3600) + " h " + Math.floor((up % 3600) / 60) + " min";
 
 let toastTimer = null;
 function toast(text, isErr) {
@@ -570,141 +585,26 @@ async function allOff() {
   } catch (e) { if (e.status !== 401) toast(e.message, true); }
 }
 
-/* ---------------------------------------------------------------- colour wheel */
+/* ---------------------------------------------------------------- detail (controls from /api/schema via ui.js) */
 
-function hsv2rgb(h, s, v) {
-  const f = (n) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
-  return [Math.round(f(5) * 255), Math.round(f(3) * 255), Math.round(f(1) * 255)];
-}
-function rgb2hs(r, g, b) {
-  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-  let h = 0;
-  if (d) {
-    if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
-    h *= 60; if (h < 0) h += 360;
-  }
-  return [h, mx ? d / mx : 0];
-}
+// ui.js (window.OLUI) renders the controls. Without it only the controls are missing; admin and update still work.
+const OLUI = window.OLUI || null;
+let schema = null;      // /api/schema, loaded once
+let ui = null;          // OLUI instance of the detail view
+let detailSeq = 0;      // increases when the detail view is rebuilt; stale async steps check it
 
-const wheel = {
-  canvas: $("wheel"), base: null, size: 0, h: 0, s: 0, show: false,
-  draw() {
-    const c = this.canvas, dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const size = Math.round(c.clientWidth * dpr);
-    if (!size) return;
-    if (size !== this.size) {
-      this.size = size;
-      c.width = c.height = size;
-      const img = new ImageData(size, size), R = size / 2;
-      for (let y = 0; y < size; y++) {
-        for (let x = 0; x < size; x++) {
-          const dx = x + 0.5 - R, dy = y + 0.5 - R, d = Math.hypot(dx, dy);
-          const i = (y * size + x) * 4;
-          if (d > R) continue;
-          const [r, g, b] = hsv2rgb((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, Math.min(1, d / (R - 1)), 1);
-          img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b;
-          img.data[i + 3] = d > R - 1.5 ? Math.max(0, (R - d) / 1.5) * 255 : 255;
-        }
-      }
-      this.base = document.createElement("canvas");
-      this.base.width = this.base.height = size;
-      this.base.getContext("2d").putImageData(img, 0, 0);
-    }
-    const ctx = c.getContext("2d");
-    ctx.clearRect(0, 0, size, size);
-    ctx.drawImage(this.base, 0, 0);
-    if (!this.show) return;
-    const R = size / 2, a = this.h * Math.PI / 180, rr = this.s * (R - 1);
-    const x = R + Math.cos(a) * rr, y = R + Math.sin(a) * rr, m = size * 0.045;
-    const [r, g, b] = hsv2rgb(this.h, this.s, 1);
-    ctx.beginPath(); ctx.arc(x, y, m + 3 * dpr, 0, Math.PI * 2); ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.fill();
-    ctx.beginPath(); ctx.arc(x, y, m, 0, Math.PI * 2); ctx.fillStyle = "rgb(" + r + "," + g + "," + b + ")"; ctx.fill();
-    ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#fff"; ctx.stroke();
-  },
-  setRGB(r, g, b) {
-    this.show = r + g + b > 0;
-    [this.h, this.s] = rgb2hs(r, g, b);
-    this.draw();
-  },
-  pick(e) {
-    const rect = this.canvas.getBoundingClientRect();
-    const R = rect.width / 2, dx = e.clientX - rect.left - R, dy = e.clientY - rect.top - R;
-    this.h = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
-    this.s = Math.min(1, Math.hypot(dx, dy) / R);
-    this.show = true;
-    this.draw();
-    const [r, g, b] = hsv2rgb(this.h, this.s, 1);
-    change({ r, g, b, on: true });
-  },
-};
-let dragging = false;
-$("wheel_wrap").addEventListener("pointerdown", (e) => {
-  dragging = true;
-  $("wheel_wrap").setPointerCapture(e.pointerId);
-  wheel.pick(e);
-});
-$("wheel_wrap").addEventListener("pointermove", (e) => { if (dragging) wheel.pick(e); });
-const endDrag = () => { dragging = false; };
-$("wheel_wrap").addEventListener("pointerup", endDrag);
-$("wheel_wrap").addEventListener("pointercancel", endDrag);
-window.addEventListener("resize", () => { wheel.size = 0; if (!$("wheel").closest("section").hidden) wheel.draw(); });
+// Sends at most every 150 ms; the last value always arrives (OLUI.sender).
+const sender = OLUI ? OLUI.sender(sendValues, 150) : null;
+const changeBusy = () => !!(sender && sender.busy());
 
-const PRESETS = [
-  { key: "warm", name: "Warm white", c: "#ffe6b8", v: { r: 0, g: 0, b: 0, w: 255 } },
-  { key: "cozy", name: "Cozy", c: "#ffb050", v: { r: 255, g: 90, b: 0, w: 60 } },
-  { key: "red", name: "Red", c: "#ff3b3b", v: { r: 255, g: 0, b: 0, w: 0 } },
-  { key: "green", name: "Green", c: "#3ddc6a", v: { r: 0, g: 255, b: 40, w: 0 } },
-  { key: "blue", name: "Blue", c: "#3b7bff", v: { r: 0, g: 60, b: 255, w: 0 } },
-  { key: "purple", name: "Purple", c: "#b45cff", v: { r: 170, g: 0, b: 255, w: 0 } },
-];
-for (const p of PRESETS) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.className = "chip";
-  b.dataset.preset = p.key;
-  const i = document.createElement("i");
-  i.style.background = p.c;
-  b.append(i, p.name);
-  b.onclick = () => { change(Object.assign({ on: true }, p.v)); applyLocal(Object.assign({ on: true }, p.v)); };
-  $("chips").append(b);
-}
-const offChip = document.createElement("button");
-offChip.type = "button";
-offChip.className = "chip";
-offChip.dataset.preset = "off";
-offChip.textContent = "White only";
-offChip.onclick = () => { change({ r: 0, g: 0, b: 0 }); applyLocal({ r: 0, g: 0, b: 0 }); };
-$("chips").append(offChip);
-
-/* ---------------------------------------------------------------- detail */
-
-// Send at most every 150 ms; the last value always arrives.
-let pending = {};
-let sendTimer = null;
-let sending = false;
-let lastInput = 0;
-
-function change(part) {
-  Object.assign(pending, part);
-  lastInput = Date.now();
-  if (!sendTimer) sendTimer = setTimeout(flush, 150);
-}
-
-async function flush() {
-  sendTimer = null;
-  if (sending) { sendTimer = setTimeout(flush, 50); return; }
-  const body = pending;
-  pending = {};
-  if (Object.keys(body).length === 0) return;
-  sending = true;
+async function sendValues(part) {
   const ids = target === "all" ? lamps.map((l) => l.id) : [target];
   try {
-    for (const id of ids) mergeLamp(await post("/api/lamps/state", Object.assign({ id }, body)));
-    renderDetail(true); // also the power switch: e.g. the wheel switches the light on
+    for (const id of ids) mergeLamp(await post("/api/lamps/state", Object.assign({ id }, part)));
+    if (ui) ui.update(detailValues(), { response: true });
+    renderDetailHead();
   } catch (e) {
     if (e.status !== 401) toast(e.message, true);
-  } finally {
-    sending = false;
   }
 }
 
@@ -713,58 +613,73 @@ function detailLamp() {
   return lamps.find((l) => l.id === target) || null;
 }
 
-// Show values right away while the request is under way.
-function applyLocal(part) {
+// Values for the controls; for "All lights": on if any is on, current summed, limited if any is.
+function detailValues() {
+  const l = detailLamp();
+  if (!l) return null;
+  if (target !== "all") return l;
+  return Object.assign({}, l, {
+    on: lamps.some((x) => x.on),
+    current_ma: lamps.reduce((s, x) => s + (x.current_ma || 0), 0),
+    limited: lamps.some((x) => x.limited),
+  });
+}
+
+function renderDetailHead() {
   const l = detailLamp();
   if (!l) return;
-  Object.assign(l, part);
-  renderDetail(true);
-}
-
-function renderDetailStatus() {
-  const all = target === "all";
-  const list = all ? lamps : lamps.filter((l) => l.id === target);
-  const ma = list.reduce((s, l) => s + (l.current_ma || 0), 0);
-  const limited = list.some((l) => l.limited);
-  const st = $("d_stat");
-  st.textContent = "Estimated current: " + amps(ma);
-  if (limited) {
-    const b = document.createElement("span");
-    b.className = "badge";
-    b.textContent = "Current limit active";
-    st.append(b);
-  }
-}
-
-function renderDetail(keepInputs) {
-  const l = detailLamp();
-  if (!l) { go("#/"); return; }
   const all = target === "all";
   $("detail").dataset.lampId = all ? "all" : l.id;
-  const anyOn = all ? lamps.some((x) => x.on) : l.on;
   $("d_title").textContent = all ? "All lights" : l.name;
   $("d_sub").textContent = all ? lamps.length + (lamps.length === 1 ? " light" : " lights") : lampText(l);
-  $("d_power").className = "switch" + (anyOn ? " on" : "");
-  $("d_power").setAttribute("aria-checked", anyOn ? "true" : "false");
-  const busy = keepInputs || Date.now() - lastInput < 800;
-  if (!busy || document.activeElement !== $("bri")) $("bri").value = l.brightness;
-  if (!busy || document.activeElement !== $("wht")) $("wht").value = l.w;
-  $("bri_v").textContent = pct(+$("bri").value);
-  $("wht_v").textContent = pct(+$("wht").value);
-  if (!dragging && (!busy || keepInputs)) wheel.setRGB(l.r, l.g, l.b);
-  renderDetailStatus();
 }
 
-$("d_power").onclick = () => {
-  const l = detailLamp();
-  if (!l) return;
-  const on = target === "all" ? !lamps.some((x) => x.on) : !l.on;
-  if (target === "all") { for (const x of lamps) x.on = on; } else { l.on = on; }
-  change({ on });
-  renderDetail(true);
-};
-$("bri").oninput = (e) => { $("bri_v").textContent = pct(+e.target.value); change({ brightness: +e.target.value, on: true }); };
-$("wht").oninput = (e) => { $("wht_v").textContent = pct(+e.target.value); change({ w: +e.target.value, on: true }); };
+function closeDetail() {
+  detailSeq++;
+  if (sender) sender.cancel();
+  if (ui) { ui.destroy(); ui = null; }
+}
+
+function detailMessage(text) {
+  const m = document.createElement("div");
+  m.className = "muted";
+  m.textContent = text;
+  $("d_card").replaceChildren(m);
+}
+
+// Build the controls for the current target.
+async function openDetail() {
+  closeDetail();
+  const seq = detailSeq;
+  if (!detailLamp()) { go("#/"); return; }
+  renderDetailHead();
+  if (!OLUI) { detailMessage("The controls could not be loaded. Please reload the page."); return; }
+  if (!schema) {
+    try {
+      schema = await api("/api/schema");
+    } catch (e) {
+      if (seq === detailSeq && e.status !== 401) detailMessage("The controls could not be loaded: " + e.message);
+      return;
+    }
+  }
+  if (seq !== detailSeq) return;
+  $("d_card").replaceChildren();
+  try {
+    ui = OLUI.render($("d_card"), schema, { onChange: sender.change, busy: sender.busy, switchHost: $("d_header") });
+  } catch (e) {
+    detailMessage("The controls could not be shown: " + e.message);
+    return;
+  }
+  ui.update(detailValues());
+  ui.redraw();
+}
+
+// New values from the poll or the live stream; OLUI holds them back while the user is changing something.
+function renderDetail() {
+  if (!detailLamp()) { go("#/"); return; }
+  renderDetailHead();
+  if (ui) ui.update(detailValues());
+}
 
 /* ---------------------------------------------------------------- admin */
 
@@ -779,7 +694,7 @@ async function loadInfo() {
       ["IP", i.ip || "–"],
       ["Signal", i.rssi === null ? "–" : i.rssi + " dBm"],
       ["Version", i.version],
-      ["Uptime", Math.floor(up / 86400) + " d " + Math.floor((up % 86400) / 3600) + " h " + Math.floor((up % 3600) / 60) + " min"],
+      ["Uptime", uptime(up)],
       ["Clock", i.time_valid ? "synced" : "not synced yet"],
       ["Firmware slot", i.partition],
       ["Light ID", i.id],
@@ -796,6 +711,91 @@ async function loadInfo() {
   } catch (e) { /* keep the old values */ }
 }
 
+function fillTable(id, rows) {
+  const t = $(id);
+  t.replaceChildren();
+  for (const [k, v] of rows) {
+    const tr = t.insertRow();
+    tr.insertCell().textContent = k;
+    tr.insertCell().textContent = v;
+  }
+}
+
+function renderPhones(p) {
+  fillTable("phones_info", [
+    ["Paired", p.count + " of " + p.max],
+    ["Admin phones", String(p.admins)],
+    ["Pairing", p.pairing_open ? "open, " + p.runs_left + (p.runs_left === 1 ? " try" : " tries") + " left" : "closed"],
+  ]);
+  $("phones_forget").disabled = p.count === 0;
+  if (Number.isInteger(p.window_min)) {
+    $("phones_window").textContent = String(p.window_min);
+    $("phones_open").textContent = "Open pairing (" + p.window_min + " min)";
+  }
+}
+
+async function loadPhones() {
+  try { renderPhones(await api("/api/phones")); } catch (e) { /* keep the old values */ }
+}
+
+$("phones_open").onclick = async () => {
+  try {
+    const j = await post("/api/phones", { action: "open" });
+    renderPhones(j);
+    setMsg("phones_msg", j.message + ". Start pairing in the app now, close to the light.", "ok");
+  } catch (err) { setMsg("phones_msg", err.message, "err"); }
+};
+
+$("phones_forget").onclick = async () => {
+  if (!confirm("Forget all phones? Every phone must pair again to control the light over Bluetooth.")) return;
+  try {
+    const j = await post("/api/phones", { action: "forget_all" });
+    renderPhones(j);
+    setMsg("phones_msg", j.message, "ok");
+  } catch (err) { setMsg("phones_msg", err.message, "err"); }
+};
+
+/* diagnostics: no serial console in the housing, so memory, NVS and the log are shown here */
+const kb = (b) => Math.round(b / 1024) + " KB";
+
+async function loadDiag() {
+  try {
+    const d = await api("/api/diag");
+    fillTable("diag", [
+      ["Internal RAM free", kb(d.heap_internal_free)],
+      ["Largest internal block", kb(d.heap_internal_largest)],
+      ["PSRAM free", kb(d.psram_free)],
+      ["Saved settings (NVS)", d.nvs ?d.nvs.used + " used, " + d.nvs.free + " free, " + d.nvs.total + " total" : "–"],
+      ["Bluetooth connections", String(d.ble_connections)],
+      ["Last pairing signal (RSSI)", d.pair_rssi === null ? "–" : d.pair_rssi + " dBm"],
+      ["Uptime", uptime(d.uptime_s)],
+      ["Last restart", d.reset_reason],
+    ]);
+    setMsg("diag_msg", "");
+  } catch (err) { if (err.status !== 401) setMsg("diag_msg", err.message, "err"); }
+}
+
+async function loadLog() {
+  let r;
+  try {
+    r = await fetch("/api/log", { cache: "no-store", credentials: "same-origin" });
+  } catch (e) {
+    setMsg("diag_msg", "Light not reachable. Check Wi-Fi", "err");
+    return;
+  }
+  if (r.status === 401) { showLogin(null); return; }
+  if (!r.ok) { setMsg("diag_msg", "The log could not be loaded (error " + r.status + "). Please try again.", "err"); return; }
+  const pre = $("log");
+  pre.textContent = await r.text();
+  pre.hidden = false;
+  pre.scrollTop = pre.scrollHeight;
+  $("log_btn").textContent = "Refresh log";
+}
+
+$("diag_card").addEventListener("toggle", () => { if ($("diag_card").open) loadDiag(); });
+$("diag_refresh").onclick = () => { loadDiag(); if (!$("log").hidden) loadLog(); };
+$("log_btn").onclick = loadLog;
+
 function renderAdmin() {
   const set = !!(me && me.user_password);
   $("user_pill").textContent = set ? "set" : "not set";
@@ -803,6 +803,8 @@ function renderAdmin() {
   $("upw_clear").hidden = !set;
   $("upw_set").textContent = set ? "Change user password" : "Set user password";
   loadInfo();
+  loadPhones();
+  if ($("diag_card").open) loadDiag();
 }
 
 $("name_form").onsubmit = async (e) => {
@@ -908,7 +910,7 @@ $("wifi_reset").onclick = async () => {
 };
 
 $("acc_reset").onclick = async () => {
-  if (!confirm("Erase all passwords, the name, the certificate and the saved light? Wi-Fi stays. Afterwards set a new admin password within the first 30 minutes.")) return;
+  if (!confirm("Erase all passwords, the paired phones, the name, the certificate and the saved light? Wi-Fi stays. Afterwards set a new admin password within the first 30 minutes.")) return;
   try {
     const j = await post("/api/reset");
     alert(j.message + "\nThe address is then the default name again (Outdoor-Light-XXXX).");
@@ -922,19 +924,53 @@ function go(hash) {
   if (location.hash === hash) route(); else location.hash = hash;
 }
 
+// Live state over Server-Sent Events (/api/events); the 5 s poll runs only while the stream is not open.
+let events = null;
+let eventsRetry = null;
+const liveOpen = () => events !== null && events.readyState === 1;
+
+function stopEvents() {
+  clearTimeout(eventsRetry);
+  eventsRetry = null;
+  if (events) { events.close(); events = null; }
+}
+
+function startEvents() {
+  if (events || !me || typeof EventSource === "undefined") return;
+  const es = new EventSource("/api/events");
+  events = es;
+  es.addEventListener("state", (e) => {
+    let v;
+    try { v = JSON.parse(e.data); } catch (err) { return; }
+    const l = lamps.find((x) => x.id === v.id);
+    if (!l) return;
+    Object.assign(l, v);
+    refreshView();
+  });
+  es.onerror = () => {
+    // closed for good (logged out, too many streams): try again later; the poll covers the gap
+    if (events === es && es.readyState === 2) {
+      events = null;
+      clearTimeout(eventsRetry);
+      eventsRetry = setTimeout(startEvents, 30000);
+    }
+  };
+}
+
 let pollTimer = null;
-function stopPolling() { clearInterval(pollTimer); pollTimer = null; }
+function stopPolling() { clearInterval(pollTimer); pollTimer = null; stopEvents(); }
 function startPolling() {
-  stopPolling();
+  clearInterval(pollTimer);
+  startEvents();
   pollTimer = setInterval(async () => {
-    if (document.hidden || !me || Date.now() - lastInput < 1500 || sending || dragging) return;
+    if (document.hidden || !me || liveOpen() || changeBusy()) return;
     try { await loadLamps(); refreshView(); } catch (e) { /* next round */ }
   }, 5000);
 }
 
 function refreshView() {
   const h = location.hash;
-  if (h.startsWith("#/light/") || h === "#/all") renderDetail(false);
+  if (h.startsWith("#/light/") || h === "#/all") renderDetail();
   else if (h !== "#/admin") renderHome();
 }
 
@@ -949,14 +985,20 @@ async function route() {
   }
   startPolling();
   if (h === "#/admin" && me.role === "admin") {
+    closeDetail();
     showView("admin");
     renderAdmin();
   } else if (h === "#/all" || h.startsWith("#/light/")) {
-    target = h === "#/all" ? "all" : decodeURIComponent(h.slice(8));
+    const next = h === "#/all" ? "all" : decodeURIComponent(h.slice(8));
     showView("detail");
-    wheel.size = 0;
-    renderDetail(false);
+    if (ui && next === target) {
+      renderDetail(); // same light again (e.g. back to the tab): keep the controls
+    } else {
+      target = next;
+      openDetail();
+    }
   } else {
+    closeDetail();
     showView("home");
     renderHome();
   }

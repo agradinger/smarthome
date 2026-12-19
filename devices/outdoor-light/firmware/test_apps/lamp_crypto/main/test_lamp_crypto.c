@@ -1,6 +1,9 @@
 /*
- * Device tests for lamp_crypto. Flash, then read the console: the timing lines give the PBKDF2 speed for
- * CONFIG_OUTDOOR_LIGHT_PBKDF2_ITERATIONS. Only public data is logged (lengths, times, pass/fail), never keys.
+ * Device tests for lamp_crypto: PBKDF2, certificate, and OLP1 (ECDH, HKDF, HMAC, AES-GCM) against
+ * app/test/vectors/pair-v1.json. Only public data is logged (lengths, times, pass/fail), never keys.
+ *
+ * BUILD ONLY: never flash this app onto the installed light. Its partition table differs from the firmware's
+ * and flashing it can damage the light's NVS (Wi-Fi, passwords, phones). Use a spare XIAO ESP32-S3 if it has to run.
  */
 #include <inttypes.h>
 #include <string.h>
@@ -9,6 +12,8 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "lamp_crypto.h"
+#include "lamp_pair.h"
+#include "lamp_pair_kdf.h"
 #include "psa/crypto.h"
 
 static const char *TAG = "crypto_test";
@@ -223,6 +228,184 @@ TEST_CASE("certificate rejects bad arguments", "[crypto]")
     TEST_ASSERT_FALSE(crypto_cert_matches((const uint8_t *)"garbage", 7, one, 1, ip));
     TEST_ASSERT_FALSE(crypto_cert_matches((const uint8_t *)"garbage", 7, one, 0, ip));
     TEST_ASSERT_FALSE(crypto_cert_matches((const uint8_t *)"garbage", 7, NULL, 1, ip));
+}
+
+/* ---------------------------------------------------------------- OLP1 (app/test/vectors/pair-v1.json) */
+
+static void hx(const char *hex, uint8_t *out, size_t n)
+{
+    TEST_ASSERT_EQUAL_UINT32(2 * n, strlen(hex));
+    TEST_ASSERT_TRUE(olp1_unhex(hex, out, n));
+}
+
+static void expect_hex(const char *hex, const uint8_t *got, size_t n)
+{
+    static uint8_t want[128];
+    TEST_ASSERT_TRUE(n <= sizeof(want));
+    hx(hex, want, n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(want, got, n);
+}
+
+#define V_D_P "c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721"
+#define V_D_D "7d7dc5f71eb29ddaf80d6214632eeae03d9058af1fb6d22ed80badb62bc1a534"
+#define V_PK_P "0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"
+#define V_PK_D "04ead218590119e8876b29146ff89ca61770c4edbbf97d38ce385ed281d8a6b23028af61281fd35e2fa7002523acc85a429cb06ee6648325389f59edfce1405141"
+#define V_N_P "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+#define V_N_D "b0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+#define V_DEV_ID "3c84279a1f60"
+#define V_PHONE_ID "0011223344556677"
+#define V_C "050fc5d71dc3907b7f3b94650cb8f27b8b9a15014b13e0fd53024fbfd3ad2137"
+#define V_SAS "ab731597a3d04f10e02d4d7d500c1bd587e5d6dd97188a9b1b6c836e7cdba72d"
+#define V_Z "61e109425a7adbb9d0137091cff10a55550b708d14ad0137b80fa0ec1328394f"
+#define V_T "db739064d5db9b56ca00660ca0987016ddbf7553f2254820ab9875abd93bd3df"
+#define V_K_PHONE "537df817b8f4257eb07266a960a860012d6fa74f43eae85df92e7883140e7c30"
+#define V_K_CP "5a1f61c390724ac65eceb8273235f5c16055d71db54d9fa48d94498de3c7a587"
+#define V_K_CL "942661443d64147a868928e0c6e7d94c3747684a55f22cef5413064ef4b357b9"
+#define V_MAC_P "c394d970c8b995c3aa2189424a430f517eb6efedecb2ba81ae22d65fec48f9de"
+#define V_MAC_L "ffb1f1b1dcc9bffa6d56c08e16d4cfa553b4a7295912af261e1d6d90cddb921e"
+#define V_S_N_P "c0c1c2c3c4c5c6c7c8c9cacbcccdcecf"
+#define V_S_N_D "d0d1d2d3d4d5d6d7d8d9dadbdcdddedf"
+#define V_K_P2D "76df3f8e00bd726370cc822b4a83a51b215d33c6be01aa58135cbd7ab28471dd"
+#define V_K_D2P "76ca7111a23c84c306a090c1c49713e032ab86120ab1ccc1b019e3ef4eebf63a"
+#define V_PT_P2D "{\"id\":7,\"op\":\"state.get\",\"args\":{}}"
+#define V_MSG_P2D "0200000000000000011770b3b82f2d97b1ce018c63c8462f6a58f7779d0471aa1b27bc660b85716344329bd90c4d0fe91803b9c87fd67d107eb7c553"
+#define V_PT_D2P "{\"ev\":\"state\",\"values\":{\"on\":true,\"brightness\":128}}"
+#define V_MSG_D2P "020000000000000001c339b32d0a2bbcf4eb2f5c8f1c7ca4bff5fef2f8ac78add5e6c836ac4090cf4c29ebc50edb146e8296deed40ef66fc1b1222feadbacfe83ce6609a6489397217f4349a1e"
+
+TEST_CASE("ECDH P-256: NIST CAVS known answer and the pair-v1 keys", "[olp1]")
+{
+    uint8_t d[32], pub[65], peer[65], z[32];
+    crypto_ecdh_key_t k = { 0 };
+    hx("7d7dc5f71eb29ddaf80d6214632eeae03d9058af1fb6d22ed80badb62bc1a534", d, 32);
+    TEST_ASSERT_EQUAL(ESP_OK, crypto_ecdh_import(d, &k, pub));
+    hx("04700c48f77f56584c5cc632ca65640db91b6bacce3a4df6b42ce7cc838833d287db71e509e3fd9b060ddb20ba5c51dcc5948d46fbf640dfe0441782cab85fa4ac",
+       peer, 65);
+    TEST_ASSERT_EQUAL(ESP_OK, crypto_ecdh_shared(&k, peer, z));
+    expect_hex("46fc62106420ff012e54a434fbdd2d25ccc5852060561e68040dd7778997bd7b", z, 32);
+    crypto_ecdh_destroy(&k);
+    TEST_ASSERT_EQUAL_UINT32(0, k.id);
+
+    /* light side: d_d gives pk_d, Z with pk_p */
+    hx(V_D_D, d, 32);
+    TEST_ASSERT_EQUAL(ESP_OK, crypto_ecdh_import(d, &k, pub));
+    expect_hex(V_PK_D, pub, 65);
+    hx(V_PK_P, peer, 65);
+    TEST_ASSERT_EQUAL(ESP_OK, crypto_ecdh_shared(&k, peer, z));
+    expect_hex(V_Z, z, 32);
+    /* a point off the curve is rejected */
+    peer[40] ^= 0x01;
+    TEST_ASSERT_NOT_EQUAL(ESP_OK, crypto_ecdh_shared(&k, peer, z));
+    crypto_ecdh_destroy(&k);
+
+    /* phone side gives the same Z */
+    hx(V_D_P, d, 32);
+    TEST_ASSERT_EQUAL(ESP_OK, crypto_ecdh_import(d, &k, pub));
+    expect_hex(V_PK_P, pub, 65);
+    hx(V_PK_D, peer, 65);
+    TEST_ASSERT_EQUAL(ESP_OK, crypto_ecdh_shared(&k, peer, z));
+    expect_hex(V_Z, z, 32);
+    crypto_ecdh_destroy(&k);
+
+    /* two fresh keys agree */
+    crypto_ecdh_key_t a = { 0 }, b = { 0 };
+    uint8_t pa[65], pb[65], za[32], zb[32];
+    TEST_ASSERT_EQUAL(ESP_OK, crypto_ecdh_generate(&a, pa));
+    TEST_ASSERT_EQUAL(ESP_OK, crypto_ecdh_generate(&b, pb));
+    TEST_ASSERT_EQUAL(ESP_OK, crypto_ecdh_shared(&a, pb, za));
+    TEST_ASSERT_EQUAL(ESP_OK, crypto_ecdh_shared(&b, pa, zb));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(za, zb, 32);
+    crypto_ecdh_destroy(&a);
+    crypto_ecdh_destroy(&b);
+}
+
+TEST_CASE("OLP1: commit, SAS, transcript, keys, MACs and session keys equal pair-v1", "[olp1]")
+{
+    uint8_t pk_p[65], pk_d[65], n_p[16], n_d[16], c[32], d[32], t[32], z[32], phone_id[8];
+    uint8_t k_phone[32], k_cp[32], k_cl[32], mac[32], k1[32], k2[32];
+    hx(V_PK_P, pk_p, 65);
+    hx(V_PK_D, pk_d, 65);
+    hx(V_N_P, n_p, 16);
+    hx(V_N_D, n_d, 16);
+    hx(V_Z, z, 32);
+    hx(V_PHONE_ID, phone_id, 8);
+    TEST_ASSERT_EQUAL(ESP_OK, olp1_commit(pk_d, pk_p, n_d, c));
+    expect_hex(V_C, c, 32);
+    TEST_ASSERT_EQUAL(ESP_OK, olp1_sas_digest(pk_p, pk_d, n_p, n_d, d));
+    expect_hex(V_SAS, d, 32);
+    uint8_t a = 0, b = 0;
+    pair_sas_from_digest(d, &a, &b);
+    TEST_ASSERT_EQUAL_UINT8(27, a);
+    TEST_ASSERT_EQUAL_UINT8(4, b);
+    TEST_ASSERT_EQUAL(ESP_OK, olp1_transcript(V_DEV_ID, pk_p, pk_d, c, n_p, n_d, t));
+    expect_hex(V_T, t, 32);
+    TEST_ASSERT_EQUAL(ESP_OK, olp1_pair_keys(z, t, k_phone, k_cp, k_cl));
+    expect_hex(V_K_PHONE, k_phone, 32);
+    expect_hex(V_K_CP, k_cp, 32);
+    expect_hex(V_K_CL, k_cl, 32);
+    TEST_ASSERT_EQUAL(ESP_OK, olp1_mac_phone(k_cp, t, mac));
+    expect_hex(V_MAC_P, mac, 32);
+    TEST_ASSERT_EQUAL(ESP_OK, olp1_mac_light(k_cl, t, phone_id, 1, mac));
+    expect_hex(V_MAC_L, mac, 32);
+    hx(V_S_N_P, n_p, 16);
+    hx(V_S_N_D, n_d, 16);
+    TEST_ASSERT_EQUAL(ESP_OK, olp1_session_keys(k_phone, n_p, n_d, k1, k2));
+    expect_hex(V_K_P2D, k1, 32);
+    expect_hex(V_K_D2P, k2, 32);
+}
+
+static void check_sealed(const char *key_hex, const char *pt, const char *msg_hex)
+{
+    static uint8_t msg[128], want[128], out[128];
+    uint8_t key[32];
+    hx(key_hex, key, 32);
+    const size_t len = strlen(msg_hex) / 2;
+    hx(msg_hex, want, len);
+    size_t n = 0;
+    TEST_ASSERT_EQUAL(ESP_OK, olp1_seal(key, 1, (const uint8_t *)pt, strlen(pt), msg, sizeof(msg), &n));
+    TEST_ASSERT_EQUAL_UINT32(len, n);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(want, msg, len);
+    uint64_t ctr = 0;
+    TEST_ASSERT_EQUAL(ESP_OK, olp1_open(key, msg, n, &ctr, out, sizeof(out), &n));
+    TEST_ASSERT_EQUAL_UINT32(1, (uint32_t)ctr);
+    TEST_ASSERT_EQUAL_UINT32(strlen(pt), n);
+    TEST_ASSERT_EQUAL_MEMORY(pt, out, n);
+}
+
+TEST_CASE("OLP1: both sealed frames of pair-v1, seal and open", "[olp1]")
+{
+    check_sealed(V_K_P2D, V_PT_P2D, V_MSG_P2D);
+    check_sealed(V_K_D2P, V_PT_D2P, V_MSG_D2P);
+}
+
+TEST_CASE("OLP1: tampered ciphertext, header or tag and a wrong key are rejected", "[olp1]")
+{
+    static uint8_t msg[128], out[128];
+    uint8_t key[32];
+    hx(V_K_P2D, key, 32);
+    const size_t len = strlen(V_MSG_P2D) / 2;
+    size_t n = 0;
+    uint64_t ctr = 0;
+    const size_t positions[] = { 1, 8, 9, 20, len - 1 }; /* counter, counter, ciphertext, ciphertext, tag */
+    for (size_t i = 0; i < sizeof(positions) / sizeof(positions[0]); i++) {
+        hx(V_MSG_P2D, msg, len);
+        msg[positions[i]] ^= 0x01;
+        memset(out, 0xaa, sizeof(out));
+        TEST_ASSERT_EQUAL(ESP_ERR_INVALID_RESPONSE, olp1_open(key, msg, len, &ctr, out, sizeof(out), &n));
+        TEST_ASSERT_EQUAL_UINT32(0, n);
+        TEST_ASSERT_EQUAL_HEX8(0, out[0]); /* wiped */
+    }
+    hx(V_MSG_P2D, msg, len);
+    uint8_t wrong[32];
+    hx(V_K_D2P, wrong, 32);
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_RESPONSE, olp1_open(wrong, msg, len, &ctr, out, sizeof(out), &n));
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, olp1_open(key, msg, OLP1_HDR_LEN + OLP1_TAG_LEN - 1, &ctr, out, sizeof(out), &n));
+    msg[0] = OLP1_KIND_PLAIN;
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, olp1_open(key, msg, len, &ctr, out, sizeof(out), &n));
+    /* plain GCM: a bad tag through the bare API */
+    uint8_t nonce[12] = { 0 }, ct[16 + 4];
+    TEST_ASSERT_EQUAL(ESP_OK, crypto_gcm_seal(key, nonce, NULL, 0, (const uint8_t *)"abcd", 4, ct, sizeof(ct)));
+    ct[sizeof(ct) - 1] ^= 0x80;
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_RESPONSE, crypto_gcm_open(key, nonce, NULL, 0, ct, sizeof(ct), out, sizeof(out)));
 }
 
 void app_main(void)

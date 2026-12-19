@@ -48,6 +48,9 @@ auth_setup_t auth_setup_state(void);
 /** True if a user password is set. */
 bool auth_has_user(void);
 
+/** True if an admin password is set (also if the stored data is damaged: then it is unknown). */
+bool auth_has_admin(void);
+
 /** Set the first admin password (setup window only) and log in: token receives the new session. */
 auth_result_t auth_setup_admin(const char *password, char token[AUTH_TOKEN_STR_SIZE]);
 
@@ -59,6 +62,14 @@ auth_result_t auth_setup_admin(const char *password, char token[AUTH_TOKEN_STR_S
  */
 auth_result_t auth_login(const char *password, auth_role_t *role, char token[AUTH_TOKEN_STR_SIZE],
                          uint32_t *retry_s);
+
+/**
+ * Check the admin password without creating a session (app: auth.elevate). Shares the global, persisted lockout
+ * with auth_login(): a wrong password counts as a failed login, a right one resets the count.
+ * @param retry_s out: seconds until the next try for AUTH_ERR_LOCKED (may be NULL)
+ * @return AUTH_OK, AUTH_ERR_WRONG, AUTH_ERR_LOCKED, AUTH_ERR_NO_ADMIN, AUTH_ERR_INVALID or AUTH_ERR_INTERNAL
+ */
+auth_result_t auth_verify_admin_password(const char *password, uint32_t *retry_s);
 
 /** Role of a valid session token. */
 bool auth_check(const char *token, auth_role_t *role);

@@ -27,6 +27,8 @@ extern const char web_icon192_start[] asm("_binary_icon_192_png_start");
 extern const char web_icon192_end[] asm("_binary_icon_192_png_end");
 extern const char web_icon512_start[] asm("_binary_icon_512_png_start");
 extern const char web_icon512_end[] asm("_binary_icon_512_png_end");
+extern const char web_ui_js_start[] asm("_binary_ui_js_start"); /* app/ui.js, shared with the app */
+extern const char web_ui_js_end[] asm("_binary_ui_js_end");
 
 /** memset that the compiler must not drop. */
 void web_wipe(void *p, size_t n);
@@ -62,3 +64,12 @@ void web_restart_later(uint32_t delay_ms);
 
 /** Register the HTTPS API handlers (web_api.c). */
 esp_err_t web_api_register(httpd_handle_t server);
+
+/** Start the live state stream task (web_sse.c). Called by web_api_register(); repeated calls do nothing. */
+esp_err_t web_sse_init(void);
+
+/**
+ * Take over an authorised GET /api/events as a Server-Sent Events stream. At most 2 streams; a third gets 503.
+ * token is the session token: it is checked again before every send and the stream closes once it fails.
+ */
+esp_err_t web_sse_begin(httpd_req_t *req, const char *token);

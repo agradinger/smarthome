@@ -72,7 +72,24 @@ light_pixel_t light_output(const light_state_t *state, const light_power_cfg_t *
                            uint32_t *est_ma, bool *limited);
 
 /**
- * Like light_output(), but for two LED groups (matrix halves) with their own state.
+ * Like light_output(), but for n LED groups, each with its own state (matrix halves, pairing pattern colours).
+ *
+ * The estimated current is the sum of all groups. If it exceeds the limit, all groups are scaled with the same
+ * factor (limit - idle) / LED current, rounded down, so their ratio stays the same.
+ *
+ * @param states  n light states, a NULL entry is treated as "off"
+ * @param counts  n numbers of LEDs per group
+ * @param n       number of groups (0 gives no output, est_ma 0)
+ * @param cfg     power parameters (must not be NULL)
+ * @param out     out: n channel values (must not be NULL if n > 0)
+ * @param est_ma  out: estimated current of all groups (may be NULL)
+ * @param limited out: true if the limit reduced the output (may be NULL)
+ */
+void light_groups_output(const light_state_t *const states[], const uint32_t counts[], size_t n,
+                         const light_power_cfg_t *cfg, light_pixel_t out[], uint32_t *est_ma, bool *limited);
+
+/**
+ * light_groups_output() for two LED groups (matrix halves) with their own state.
  *
  * The estimated current is the sum of both groups. If it exceeds the limit, both groups are scaled
  * with the same factor (limit - idle) / LED current, rounded down, so their ratio stays the same.

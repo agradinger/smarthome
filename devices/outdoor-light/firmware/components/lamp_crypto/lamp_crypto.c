@@ -439,3 +439,193 @@ bool crypto_key_matches_cert(const uint8_t *key_der, size_t key_len, const uint8
     mbedtls_x509_crt_free(&crt);
     return ok;
 }
+
+/* ---------------------------------------------------------------- ECDH, HMAC, HKDF, AES-GCM */
+
+void crypto_wipe(void *p, size_t n)
+{
+    if (p != NULL && n > 0) {
+        mbedtls_platform_zeroize(p, n);
+    }
+}
+
+static void ecdh_attr_import(psa_key_attributes_t *attr)
+{
+    psa_set_key_type(attr, PSA_KEY_TYPE_ECC_KEY_PAIR(PSA_ECC_FAMILY_SECP_R1));
+    psa_set_key_bits(attr, 256);
+    psa_set_key_usage_flags(attr, PSA_KEY_USAGE_DERIVE);
+    psa_set_key_algorithm(attr, PSA_ALG_ECDH);
+}
+
+static esp_err_t ecdh_export_pub(crypto_ecdh_key_t *key, uint8_t pub[CRYPTO_P256_PUB_LEN])
+{
+    size_t len = 0;
+    const psa_status_t st = psa_export_public_key((mbedtls_svc_key_id_t)key->id, pub, CRYPTO_P256_PUB_LEN, &len);
+    if (st != PSA_SUCCESS || len != CRYPTO_P256_PUB_LEN) {
+        crypto_ecdh_destroy(key);
+        return ESP_FAIL;
+    }
+    return ESP_OK;
+}
+
+esp_err_t crypto_ecdh_generate(crypto_ecdh_key_t *key, uint8_t pub[CRYPTO_P256_PUB_LEN])
+{
+    if (key == NULL || pub == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    key->id = 0;
+    psa_key_attributes_t attr = PSA_KEY_ATTRIBUTES_INIT;
+    ecdh_attr_import(&attr);
+    mbedtls_svc_key_id_t id = 0;
+    const psa_status_t st = psa_generate_key(&attr, &id);
+    psa_reset_key_attributes(&attr);
+    if (st != PSA_SUCCESS) {
+        ESP_LOGE(TAG, "ECDH key: %d", (int)st);
+        return ESP_FAIL;
+    }
+    key->id = (uint32_t)id;
+    return ecdh_export_pub(key, pub);
+}
+
+esp_err_t crypto_ecdh_import(const uint8_t priv[CRYPTO_P256_PRIV_LEN], crypto_ecdh_key_t *key,
+                             uint8_t pub[CRYPTO_P256_PUB_LEN])
+{
+    if (priv == NULL || key == NULL || pub == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    key->id = 0;
+    psa_key_attributes_t attr = PSA_KEY_ATTRIBUTES_INIT;
+    ecdh_attr_import(&attr);
+    mbedtls_svc_key_id_t id = 0;
+    const psa_status_t st = psa_import_key(&attr, priv, CRYPTO_P256_PRIV_LEN, &id);
+    psa_reset_key_attributes(&attr);
+    if (st != PSA_SUCCESS) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    key->id = (uint32_t)id;
+    return ecdh_export_pub(key, pub);
+}
+
+esp_err_t crypto_ecdh_shared(const crypto_ecdh_key_t *key, const uint8_t peer[CRYPTO_P256_PUB_LEN],
+                             uint8_t z[CRYPTO_ECDH_LEN])
+{
+    if (key == NULL || key->id == 0 || peer == NULL || z == NULL || peer[0] != 0x04) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    size_t len = 0;
+    const psa_status_t st = psa_raw_key_agreement(PSA_ALG_ECDH, (mbedtls_svc_key_id_t)key->id, peer,
+                                                  CRYPTO_P256_PUB_LEN, z, CRYPTO_ECDH_LEN, &len);
+    if (st != PSA_SUCCESS || len != CRYPTO_ECDH_LEN) {
+        mbedtls_platform_zeroize(z, CRYPTO_ECDH_LEN);
+        return st == PSA_ERROR_INVALID_ARGUMENT ? ESP_ERR_INVALID_ARG : ESP_FAIL;
+    }
+    return ESP_OK;
+}
+
+void crypto_ecdh_destroy(crypto_ecdh_key_t *key)
+{
+    if (key != NULL && key->id != 0) {
+        psa_destroy_key((mbedtls_svc_key_id_t)key->id);
+        key->id = 0;
+    }
+}
+
+/* Import raw key bytes as a volatile PSA key. */
+static psa_status_t import_raw(psa_key_type_t type, psa_key_usage_t usage, psa_algorithm_t alg, const uint8_t *k,
+                               size_t len, mbedtls_svc_key_id_t *id)
+{
+    psa_key_attributes_t attr = PSA_KEY_ATTRIBUTES_INIT;
+    psa_set_key_type(&attr, type);
+    psa_set_key_usage_flags(&attr, usage);
+    psa_set_key_algorithm(&attr, alg);
+    const psa_status_t st = psa_import_key(&attr, k, len, id);
+    psa_reset_key_attributes(&attr);
+    return st;
+}
+
+esp_err_t crypto_hmac_sha256(const uint8_t *key, size_t key_len, const uint8_t *msg, size_t msg_len,
+                             uint8_t out[CRYPTO_SHA256_LEN])
+{
+    if (key == NULL || key_len == 0 || key_len > SHA256_BLOCK || (msg == NULL && msg_len > 0) || out == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    mbedtls_svc_key_id_t id = 0;
+    psa_status_t st = import_raw(PSA_KEY_TYPE_HMAC, PSA_KEY_USAGE_SIGN_MESSAGE, PSA_ALG_HMAC(PSA_ALG_SHA_256), key,
+                                 key_len, &id);
+    size_t len = 0;
+    if (st == PSA_SUCCESS) {
+        st = psa_mac_compute(id, PSA_ALG_HMAC(PSA_ALG_SHA_256), msg, msg_len, out, CRYPTO_SHA256_LEN, &len);
+        psa_destroy_key(id);
+    }
+    return st == PSA_SUCCESS && len == CRYPTO_SHA256_LEN ? ESP_OK : ESP_FAIL;
+}
+
+esp_err_t crypto_hkdf_sha256(const uint8_t *ikm, size_t ikm_len, const uint8_t *salt, size_t salt_len,
+                             const char *info, uint8_t out[32])
+{
+    if (ikm == NULL || ikm_len == 0 || (salt == NULL && salt_len > 0) || info == NULL || out == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    psa_key_derivation_operation_t op = PSA_KEY_DERIVATION_OPERATION_INIT;
+    psa_status_t st = psa_key_derivation_setup(&op, PSA_ALG_HKDF(PSA_ALG_SHA_256));
+    if (st == PSA_SUCCESS) {
+        st = psa_key_derivation_input_bytes(&op, PSA_KEY_DERIVATION_INPUT_SALT, salt, salt_len);
+    }
+    if (st == PSA_SUCCESS) {
+        st = psa_key_derivation_input_bytes(&op, PSA_KEY_DERIVATION_INPUT_SECRET, ikm, ikm_len);
+    }
+    if (st == PSA_SUCCESS) {
+        st = psa_key_derivation_input_bytes(&op, PSA_KEY_DERIVATION_INPUT_INFO, (const uint8_t *)info, strlen(info));
+    }
+    if (st == PSA_SUCCESS) {
+        st = psa_key_derivation_output_bytes(&op, out, 32);
+    }
+    psa_key_derivation_abort(&op);
+    if (st != PSA_SUCCESS) {
+        mbedtls_platform_zeroize(out, 32);
+        return ESP_FAIL;
+    }
+    return ESP_OK;
+}
+
+esp_err_t crypto_gcm_seal(const uint8_t key[CRYPTO_AES_KEY_LEN], const uint8_t nonce[CRYPTO_GCM_NONCE_LEN],
+                          const uint8_t *aad, size_t aad_len, const uint8_t *pt, size_t pt_len, uint8_t *out,
+                          size_t out_size)
+{
+    if (key == NULL || nonce == NULL || (aad == NULL && aad_len > 0) || (pt == NULL && pt_len > 0) || out == NULL ||
+        out_size < pt_len + CRYPTO_GCM_TAG_LEN) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    mbedtls_svc_key_id_t id = 0;
+    psa_status_t st = import_raw(PSA_KEY_TYPE_AES, PSA_KEY_USAGE_ENCRYPT, PSA_ALG_GCM, key, CRYPTO_AES_KEY_LEN, &id);
+    size_t len = 0;
+    if (st == PSA_SUCCESS) {
+        st = psa_aead_encrypt(id, PSA_ALG_GCM, nonce, CRYPTO_GCM_NONCE_LEN, aad, aad_len, pt, pt_len, out, out_size,
+                              &len);
+        psa_destroy_key(id);
+    }
+    return st == PSA_SUCCESS && len == pt_len + CRYPTO_GCM_TAG_LEN ? ESP_OK : ESP_FAIL;
+}
+
+esp_err_t crypto_gcm_open(const uint8_t key[CRYPTO_AES_KEY_LEN], const uint8_t nonce[CRYPTO_GCM_NONCE_LEN],
+                          const uint8_t *aad, size_t aad_len, const uint8_t *in, size_t in_len, uint8_t *out,
+                          size_t out_size)
+{
+    if (key == NULL || nonce == NULL || (aad == NULL && aad_len > 0) || in == NULL || in_len < CRYPTO_GCM_TAG_LEN ||
+        (out == NULL && in_len > CRYPTO_GCM_TAG_LEN) || out_size < in_len - CRYPTO_GCM_TAG_LEN) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    mbedtls_svc_key_id_t id = 0;
+    psa_status_t st = import_raw(PSA_KEY_TYPE_AES, PSA_KEY_USAGE_DECRYPT, PSA_ALG_GCM, key, CRYPTO_AES_KEY_LEN, &id);
+    if (st != PSA_SUCCESS) {
+        return ESP_FAIL;
+    }
+    size_t len = 0;
+    st = psa_aead_decrypt(id, PSA_ALG_GCM, nonce, CRYPTO_GCM_NONCE_LEN, aad, aad_len, in, in_len, out, out_size, &len);
+    psa_destroy_key(id);
+    if (st != PSA_SUCCESS || len != in_len - CRYPTO_GCM_TAG_LEN) {
+        crypto_wipe(out, out_size);
+        return st == PSA_ERROR_INVALID_SIGNATURE ? ESP_ERR_INVALID_RESPONSE : ESP_FAIL;
+    }
+    return ESP_OK;
+}

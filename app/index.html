@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14">
+<meta name="color-scheme" content="dark">
+<title>Outdoor Light</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+
+<div class="banner" id="update_banner" role="status" hidden>
+  <span>Update available</span>
+  <button class="chip" type="button" id="update_btn">Reload</button>
+</div>
+
+<!-- browser without Web Bluetooth -->
+<section data-view="unsupported" hidden>
+  <div class="hero">
+    <img src="icons/icon-192.png" alt="">
+    <h1>Needs Chrome on Android</h1>
+    <div class="muted">This app talks to the light over Bluetooth. Open it in Chrome on an Android phone
+      (or Chrome / Edge on a computer). iPhone browsers do not offer Web Bluetooth.</div>
+  </div>
+</section>
+
+<!-- list of paired lights -->
+<section data-view="home" hidden>
+  <header class="top">
+    <h1>My Lights<span class="sub">Bluetooth</span></h1>
+  </header>
+  <div class="tiles" id="tiles"></div>
+  <div class="card" id="empty" hidden>
+    <h2>No light yet</h2>
+    <div class="muted">Plug the light in, then tap "Add a light" within a few minutes and hold the phone close to it. You compare a picture on the light with the one here once.</div>
+  </div>
+  <button class="btn" type="button" id="add_btn">Add a light</button>
+  <div class="msg" id="home_msg" role="alert"></div>
+</section>
+
+<!-- busy -->
+<section data-view="busy" hidden>
+  <div class="spinner" role="status" aria-label="Working"></div>
+  <p class="muted center" id="busy_text"></p>
+  <button class="btn" type="button" id="busy_action" hidden>Search for the light</button>
+  <button class="btn sec" type="button" id="busy_cancel">Cancel</button>
+</section>
+
+<!-- pairing: compare the picture -->
+<section data-view="pair" hidden>
+  <header class="top">
+    <h1>Pair <span id="pair_name"></span><span class="sub" id="pair_sub"></span></h1>
+  </header>
+  <div class="card">
+    <h2>Does the light show this picture?</h2>
+    <div class="muted">Look at the light. If its colours match this picture, tap "Matches". The light's picture may look turned around.</div>
+    <div class="pic" id="pair_pic" aria-label="Comparison picture"></div>
+    <div class="row">
+      <button class="btn warn" type="button" id="pair_no">Does not match</button>
+      <button class="btn" type="button" id="pair_yes">Matches</button>
+    </div>
+    <div class="msg muted" id="pair_timer"></div>
+  </div>
+</section>
+
+<!-- one light -->
+<section data-view="light" hidden>
+  <header class="top" id="light_header">
+    <button class="icon-btn" type="button" id="light_back" aria-label="Back">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <h1><span id="light_title"></span><span class="sub" id="light_sub"></span></h1>
+  </header>
+  <div class="card" id="light_card"></div>
+  <button class="btn sec" type="button" id="light_forget">Forget this light</button>
+</section>
+
+</main>
+<div id="toast" role="status"></div>
+<script src="ui.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

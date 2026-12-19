@@ -124,9 +124,10 @@ esp_err_t settings_reset_accounts(void)
     const esp_err_t e1 = erase_namespace(SETTINGS_NS_HUB);
     const esp_err_t e2 = erase_namespace(SETTINGS_NS_DEV);
     const esp_err_t e3 = erase_namespace(SETTINGS_NS_LIGHT);
-    ESP_LOGW(TAG, "passwords, sessions, name, certificate and saved light erased: %s / %s / %s", esp_err_to_name(e1),
-             esp_err_to_name(e2), esp_err_to_name(e3));
-    return e1 != ESP_OK ? e1 : (e2 != ESP_OK ? e2 : e3);
+    const esp_err_t e4 = erase_namespace(SETTINGS_NS_PHONES);
+    ESP_LOGW(TAG, "passwords, sessions, name, certificate, saved light and phones erased: %s / %s / %s / %s",
+             esp_err_to_name(e1), esp_err_to_name(e2), esp_err_to_name(e3), esp_err_to_name(e4));
+    return e1 != ESP_OK ? e1 : (e2 != ESP_OK ? e2 : (e3 != ESP_OK ? e3 : e4));
 }
 
 esp_err_t settings_wlan_clear(void)

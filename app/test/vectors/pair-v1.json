@@ -1,0 +1,105 @@
+{
+  "name": "OLP1 pairing and session test vectors",
+  "version": 1,
+  "generator": "app/test/gen-vectors.mjs (node:crypto, independent of app/lib)",
+  "encoding": "all byte strings are lowercase hex unless the key ends in _b64url; labels are ASCII without terminator",
+  "fixed": [
+    "inputs.d_p",
+    "inputs.d_d",
+    "inputs.n_p",
+    "inputs.n_d",
+    "inputs.dev_id",
+    "inputs.phone_id",
+    "inputs.role",
+    "session.n_p",
+    "session.n_d",
+    "sealed[].ctr",
+    "sealed[].plaintext",
+    "sealed[].packet_size"
+  ],
+  "inputs": {
+    "d_p": "c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721",
+    "d_d": "7d7dc5f71eb29ddaf80d6214632eeae03d9058af1fb6d22ed80badb62bc1a534",
+    "n_p": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+    "n_d": "b0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+    "dev_id": "3c84279a1f60",
+    "phone_id": "0011223344556677",
+    "role": "admin",
+    "role_byte": 1,
+    "d_note": "d_p and d_d are raw 32-byte big-endian P-256 private scalars (psa_import_key format)"
+  },
+  "pairing": {
+    "pk_p": "0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299",
+    "pk_d": "04ead218590119e8876b29146ff89ca61770c4edbbf97d38ce385ed281d8a6b23028af61281fd35e2fa7002523acc85a429cb06ee6648325389f59edfce1405141",
+    "c": "050fc5d71dc3907b7f3b94650cb8f27b8b9a15014b13e0fd53024fbfd3ad2137",
+    "sas_digest": "ab731597a3d04f10e02d4d7d500c1bd587e5d6dd97188a9b1b6c836e7cdba72d",
+    "sas_u64": "12354241943839985424",
+    "sas_v": 949,
+    "A": 27,
+    "B": 4,
+    "Z": "61e109425a7adbb9d0137091cff10a55550b708d14ad0137b80fa0ec1328394f",
+    "T": "db739064d5db9b56ca00660ca0987016ddbf7553f2254820ab9875abd93bd3df",
+    "K_phone": "537df817b8f4257eb07266a960a860012d6fa74f43eae85df92e7883140e7c30",
+    "k_cp": "5a1f61c390724ac65eceb8273235f5c16055d71db54d9fa48d94498de3c7a587",
+    "k_cl": "942661443d64147a868928e0c6e7d94c3747684a55f22cef5413064ef4b357b9",
+    "mac_p": "c394d970c8b995c3aa2189424a430f517eb6efedecb2ba81ae22d65fec48f9de",
+    "mac_l": "ffb1f1b1dcc9bffa6d56c08e16d4cfa553b4a7295912af261e1d6d90cddb921e"
+  },
+  "wire_b64url": {
+    "pk_p": "BGD-1LolWp0xyWHrdMY1bWjASbiSO2H6bOZpYi5g8p-2eQP-EAi4vJmkGunpVii8ZPLxsgwtfp9Rd6PClNRGIpk",
+    "pk_d": "BOrSGFkBGeiHaykUb_icphdwxO27-X04zjhe0oHYprIwKK9hKB_TXi-nACUjrMhaQpywbuZkgyU4n1nt_OFAUUE",
+    "c": "BQ_F1x3DkHt_O5RlDLjye4uaFQFLE-D9UwJPv9OtITc",
+    "n_p": "oKGio6SlpqeoqaqrrK2urw",
+    "n_d": "sLGys7S1tre4ubq7vL2-vw",
+    "mac_p": "w5TZcMi5lcOqIYlCSkMPUX627-3ssrqBriLWX-xI-d4",
+    "mac_l": "_7HxsdzJv_ptVsCOFtTPpVO0pylZEq8mHh1tkM3bkh4"
+  },
+  "session": {
+    "n_p": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecf",
+    "n_d": "d0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+    "salt": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+    "k_p2d": "76df3f8e00bd726370cc822b4a83a51b215d33c6be01aa58135cbd7ab28471dd",
+    "k_d2p": "76ca7111a23c84c306a090c1c49713e032ab86120ab1ccc1b019e3ef4eebf63a"
+  },
+  "sealed": [
+    {
+      "dir": "p2d",
+      "key": "k_p2d",
+      "ctr": 1,
+      "plaintext": "{\"id\":7,\"op\":\"state.get\",\"args\":{}}",
+      "packet_size": 20,
+      "nonce": "000000000000000000000001",
+      "aad": "020000000000000001",
+      "message": "0200000000000000011770b3b82f2d97b1ce018c63c8462f6a58f7779d0471aa1b27bc660b85716344329bd90c4d0fe91803b9c87fd67d107eb7c553",
+      "packets": [
+        "80003c0200000000000000011770b3b82f2d97b1",
+        "01ce018c63c8462f6a58f7779d0471aa1b27bc66",
+        "020b85716344329bd90c4d0fe91803b9c87fd67d",
+        "43107eb7c553"
+      ]
+    },
+    {
+      "dir": "d2p",
+      "key": "k_d2p",
+      "ctr": 1,
+      "plaintext": "{\"ev\":\"state\",\"values\":{\"on\":true,\"brightness\":128}}",
+      "packet_size": 20,
+      "nonce": "000000000000000000000001",
+      "aad": "020000000000000001",
+      "message": "020000000000000001c339b32d0a2bbcf4eb2f5c8f1c7ca4bff5fef2f8ac78add5e6c836ac4090cf4c29ebc50edb146e8296deed40ef66fc1b1222feadbacfe83ce6609a6489397217f4349a1e",
+      "packets": [
+        "80004d020000000000000001c339b32d0a2bbcf4",
+        "01eb2f5c8f1c7ca4bff5fef2f8ac78add5e6c836",
+        "02ac4090cf4c29ebc50edb146e8296deed40ef66",
+        "03fc1b1222feadbacfe83ce6609a6489397217f4",
+        "44349a1e"
+      ]
+    }
+  ],
+  "nist_ecdh_p256": {
+    "note": "NIST CAVS ECDH P-256 known answer: Z = ECDH(d_iut, Q_cavs)",
+    "d_iut": "7d7dc5f71eb29ddaf80d6214632eeae03d9058af1fb6d22ed80badb62bc1a534",
+    "q_cavs": "04700c48f77f56584c5cc632ca65640db91b6bacce3a4df6b42ce7cc838833d287db71e509e3fd9b060ddb20ba5c51dcc5948d46fbf640dfe0441782cab85fa4ac",
+    "z": "46fc62106420ff012e54a434fbdd2d25ccc5852060561e68040dd7778997bd7b"
+  }
+}

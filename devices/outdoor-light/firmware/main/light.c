@@ -12,6 +12,7 @@
 #include "esp_timer.h"
 #include "led_strip.h"
 #include "lamp_matrix.h"
+#include "lamp_pair.h"
 #include "settings.h"
 
 #define LED_IDLE_MA 1             /* quiescent current of one SK6812 */
@@ -21,6 +22,10 @@
 #define SAVE_FLUSH_WAIT_MS 500    /* longest wait for the save before a restart */
 #define SAVE_TASK_STACK 3072
 #define SAVE_TASK_PRIO 2
+#define OVERLAY_GROUPS_MAX 5     /* pairing pattern: R, G, B, W, and off for LEDs outside the matrix */
+#define OVERLAY_GROUP_OFF 4
+#define PAIR_BRIGHTNESS 128
+#define LISTENERS_MAX 2
 
 static const char *TAG = "light";
 
@@ -45,17 +50,28 @@ static const matrix_layout_t s_layout = {
 #endif
 };
 
+/* Temporary group output instead of s_state. PAIR wins: a matrix test cannot replace a pairing pattern. */
+typedef enum {
+    OVERLAY_NONE = 0,
+    OVERLAY_TEST, /* matrix test: two halves */
+    OVERLAY_PAIR, /* pairing pattern: four colour groups */
+} overlay_owner_t;
+
 static SemaphoreHandle_t s_lock;
-static esp_timer_handle_t s_halves_timer;
+static esp_timer_handle_t s_overlay_timer;
 static led_strip_handle_t s_strip;
 static light_state_t s_state;
 static light_pixel_t s_shown;     /* output currently on the LEDs */
 static bool s_shown_valid;
 static uint32_t s_est_ma;
 static bool s_limited;
-static bool s_halves_on;          /* temporary two-half output (matrix test) instead of s_state */
-static light_state_t s_half_left;
-static light_state_t s_half_right;
+static overlay_owner_t s_overlay;  /* guarded by s_lock */
+static light_state_t s_ov_states[OVERLAY_GROUPS_MAX];
+static uint8_t s_ov_groups;        /* used entries of s_ov_states */
+static uint8_t s_pair_a, s_pair_b; /* patterns of OVERLAY_PAIR */
+static int64_t s_ov_until_us;      /* overlay end (esp_timer time) */
+static light_listener_t s_listeners[LISTENERS_MAX];
+static size_t s_n_listeners;
 
 /* Saving (NVS). Never under s_lock and never in the esp_timer task: only the task light_save writes. */
 static TaskHandle_t s_save_task;
@@ -66,25 +82,37 @@ static uint8_t s_saved[LIGHT_SAVED_LEN]; /* raw bytes in NVS, valid if s_have_sa
 static bool s_have_saved;
 static bool s_persist_off;             /* set by light_forget_saved(): nothing is written any more */
 
-/* Caller holds s_lock. Shows the two halves; the normal output is rendered again afterwards. */
-static esp_err_t render_halves_locked(void)
+/* Caller holds s_lock. Group of LED i in the current overlay. */
+static uint8_t overlay_group_locked(uint32_t i)
 {
-    uint32_t n_left = 0;
-    for (uint32_t i = 0; i < CONFIG_OUTDOOR_LIGHT_LED_COUNT; i++) {
-        n_left += matrix_half_of(&s_layout, i) == MATRIX_LEFT ? 1 : 0;
+    if (s_overlay == OVERLAY_PAIR) {
+        const int c = pair_led_color(&s_layout, i, s_pair_a, s_pair_b);
+        return c < 0 ? OVERLAY_GROUP_OFF : (uint8_t)c; /* c < 0: LED beyond W x H (LED count larger) */
     }
-    light_pixel_t left;
-    light_pixel_t right;
+    return matrix_half_of(&s_layout, i) == MATRIX_LEFT ? 0 : 1;
+}
+
+/* Caller holds s_lock. Shows the overlay groups; the normal output is rendered again afterwards. */
+static esp_err_t render_overlay_locked(void)
+{
+    uint32_t counts[OVERLAY_GROUPS_MAX] = { 0 };
+    for (uint32_t i = 0; i < CONFIG_OUTDOOR_LIGHT_LED_COUNT; i++) {
+        counts[overlay_group_locked(i)]++;
+    }
+    const light_state_t *states[OVERLAY_GROUPS_MAX];
+    for (uint8_t g = 0; g < OVERLAY_GROUPS_MAX; g++) {
+        states[g] = &s_ov_states[g];
+    }
+    light_pixel_t px[OVERLAY_GROUPS_MAX];
     uint32_t est_ma = 0;
     bool limited = false;
-    light_halves_output(&s_half_left, &s_half_right, &s_power_cfg, n_left, CONFIG_OUTDOOR_LIGHT_LED_COUNT - n_left, &left,
-                        &right, &est_ma, &limited);
+    light_groups_output(states, counts, s_ov_groups, &s_power_cfg, px, &est_ma, &limited);
     s_est_ma = est_ma;
     s_limited = limited;
     s_shown_valid = false; /* forces a full refresh when the normal output returns */
     for (uint32_t i = 0; i < CONFIG_OUTDOOR_LIGHT_LED_COUNT; i++) {
-        const light_pixel_t *px = matrix_half_of(&s_layout, i) == MATRIX_LEFT ? &left : &right;
-        ESP_RETURN_ON_ERROR(led_strip_set_pixel_rgbw(s_strip, i, px->r, px->g, px->b, px->w), TAG, "set pixel");
+        const light_pixel_t *p = &px[overlay_group_locked(i)];
+        ESP_RETURN_ON_ERROR(led_strip_set_pixel_rgbw(s_strip, i, p->r, p->g, p->b, p->w), TAG, "set pixel");
     }
     return led_strip_refresh(s_strip);
 }
@@ -92,8 +120,8 @@ static esp_err_t render_halves_locked(void)
 /* Caller holds s_lock. */
 static esp_err_t render_locked(void)
 {
-    if (s_halves_on) {
-        return render_halves_locked();
+    if (s_overlay != OVERLAY_NONE) {
+        return render_overlay_locked();
     }
     uint32_t est_ma = 0;
     bool limited = false;
@@ -113,16 +141,65 @@ static esp_err_t render_locked(void)
     return ESP_OK;
 }
 
-/* esp_timer task: the matrix test is over, show the normal state again (one refresh, about 10 ms). */
-static void halves_end_cb(void *arg)
+/*
+ * esp_timer task: the overlay time is over, show the normal state again (one refresh, about 10 ms).
+ * A callback that was already due when a new overlay started finds a later end time and re-arms for the rest,
+ * so it cannot end the new overlay early.
+ */
+static void overlay_end_cb(void *arg)
 {
     (void)arg;
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    s_halves_on = false;
+    if (s_overlay == OVERLAY_NONE) {
+        xSemaphoreGive(s_lock);
+        return;
+    }
+    const int64_t now = esp_timer_get_time();
+    if (now < s_ov_until_us) {
+        const esp_err_t terr = esp_timer_start_once(s_overlay_timer, (uint64_t)(s_ov_until_us - now));
+        xSemaphoreGive(s_lock);
+        if (terr != ESP_OK && terr != ESP_ERR_INVALID_STATE) { /* INVALID_STATE: already armed by the new one */
+            ESP_LOGE(TAG, "overlay timer: %s", esp_err_to_name(terr));
+        }
+        return;
+    }
+    const overlay_owner_t ended = s_overlay;
+    s_overlay = OVERLAY_NONE;
     const esp_err_t err = render_locked();
     xSemaphoreGive(s_lock);
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "restore after matrix test: %s", esp_err_to_name(err));
+        ESP_LOGE(TAG, "restore after %s: %s", ended == OVERLAY_PAIR ? "pairing pattern" : "matrix test",
+                 esp_err_to_name(err));
+    }
+}
+
+/* Caller holds s_lock. Show the overlay set up in s_ov_* for ms and arm the end timer. */
+static esp_err_t overlay_start_locked(overlay_owner_t owner, uint32_t ms)
+{
+    esp_timer_stop(s_overlay_timer); /* a running overlay is replaced; not running is fine */
+    s_overlay = owner;
+    s_ov_until_us = esp_timer_get_time() + (int64_t)ms * 1000;
+    esp_err_t err = render_locked();
+    const esp_err_t terr = esp_timer_start_once(s_overlay_timer, (uint64_t)ms * 1000ULL);
+    if (terr != ESP_OK) {
+        s_overlay = OVERLAY_NONE; /* never leave an overlay on without its end */
+        (void)render_locked();
+        err = terr;
+    }
+    return err;
+}
+
+/* Call listeners with the new state, outside s_lock. */
+static void notify_listeners(const light_state_t *state)
+{
+    light_listener_t cbs[LISTENERS_MAX];
+    size_t n;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    n = s_n_listeners;
+    memcpy(cbs, s_listeners, sizeof(cbs));
+    xSemaphoreGive(s_lock);
+    for (size_t i = 0; i < n; i++) {
+        cbs[i](state);
     }
 }
 
@@ -232,8 +309,8 @@ esp_err_t light_init(void)
     s_lock = xSemaphoreCreateMutex();
     ESP_RETURN_ON_FALSE(s_lock != NULL, ESP_ERR_NO_MEM, TAG, "no mutex");
     s_state = start;
-    const esp_timer_create_args_t targs = { .callback = halves_end_cb, .name = "light_halves" };
-    esp_err_t err = esp_timer_create(&targs, &s_halves_timer);
+    const esp_timer_create_args_t targs = { .callback = overlay_end_cb, .name = "light_overlay" };
+    esp_err_t err = esp_timer_create(&targs, &s_overlay_timer);
     if (err != ESP_OK) {
         vSemaphoreDelete(s_lock);
         s_lock = NULL;
@@ -259,8 +336,8 @@ esp_err_t light_init(void)
     err = led_strip_new_rmt_device(&strip_cfg, &rmt_cfg, &s_strip);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "LED driver: %s", esp_err_to_name(err));
-        esp_timer_delete(s_halves_timer);
-        s_halves_timer = NULL;
+        esp_timer_delete(s_overlay_timer);
+        s_overlay_timer = NULL;
         vSemaphoreDelete(s_lock);
         s_lock = NULL;
         return err;
@@ -295,8 +372,10 @@ esp_err_t light_set(const light_state_t *state)
     xSemaphoreTake(s_lock, portMAX_DELAY);
     s_state = *state;
     const esp_err_t err = render_locked();
+    const light_state_t now = s_state;
     xSemaphoreGive(s_lock);
     notify_save();
+    notify_listeners(&now);
     return err;
 }
 
@@ -325,11 +404,13 @@ esp_err_t light_update(const light_change_t *change, light_state_t *result)
         s_state.w = change->value.w;
     }
     const esp_err_t err = render_locked();
-    if (result != NULL) {
-        *result = s_state;
-    }
+    const light_state_t now = s_state;
     xSemaphoreGive(s_lock);
+    if (result != NULL) {
+        *result = now;
+    }
     notify_save();
+    notify_listeners(&now);
     return err;
 }
 
@@ -370,18 +451,77 @@ esp_err_t light_show_halves(const light_state_t *left, const light_state_t *righ
     ESP_RETURN_ON_FALSE(left != NULL && right != NULL && ms > 0, ESP_ERR_INVALID_ARG, TAG, "args");
     ESP_RETURN_ON_FALSE(s_lock != NULL, ESP_ERR_INVALID_STATE, TAG, "not initialised");
 
-    esp_timer_stop(s_halves_timer); /* a running test is replaced */
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    s_half_left = *left;
-    s_half_right = *right;
-    s_halves_on = true;
-    esp_err_t err = render_locked();
-    xSemaphoreGive(s_lock);
-    const esp_err_t terr = esp_timer_start_once(s_halves_timer, (uint64_t)ms * 1000ULL);
-    if (terr != ESP_OK) {
-        halves_end_cb(NULL); /* never leave the test pattern on */
-        err = terr;
+    if (s_overlay == OVERLAY_PAIR) {
+        xSemaphoreGive(s_lock);
+        ESP_LOGW(TAG, "matrix test refused: pairing pattern shown");
+        return ESP_ERR_INVALID_STATE;
     }
+    s_ov_states[0] = *left;
+    s_ov_states[1] = *right;
+    s_ov_groups = 2;
+    const esp_err_t err = overlay_start_locked(OVERLAY_TEST, ms);
+    xSemaphoreGive(s_lock);
     ESP_LOGI(TAG, "two halves for %" PRIu32 " ms", ms);
+    return err;
+}
+
+esp_err_t light_show_pair_pattern(uint8_t a, uint8_t b, uint32_t ms)
+{
+    ESP_RETURN_ON_FALSE(a < PAIR_PATTERNS && b < PAIR_PATTERNS && ms > 0, ESP_ERR_INVALID_ARG, TAG, "args");
+    ESP_RETURN_ON_FALSE(s_lock != NULL, ESP_ERR_INVALID_STATE, TAG, "not initialised");
+
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    /* one group per colour, pure channels: R, G, B, and the W channel alone for white */
+    memset(s_ov_states, 0, sizeof(s_ov_states));
+    for (uint8_t g = 0; g < PAIR_COLORS; g++) {
+        s_ov_states[g].on = true;
+        s_ov_states[g].brightness = PAIR_BRIGHTNESS;
+    }
+    s_ov_states[PAIR_COLOR_R].r = 255;
+    s_ov_states[PAIR_COLOR_G].g = 255;
+    s_ov_states[PAIR_COLOR_B].b = 255;
+    s_ov_states[PAIR_COLOR_W].w = 255;
+    /* s_ov_states[OVERLAY_GROUP_OFF] stays zero: off */
+    s_ov_groups = OVERLAY_GROUPS_MAX;
+    s_pair_a = a;
+    s_pair_b = b;
+    const esp_err_t err = overlay_start_locked(OVERLAY_PAIR, ms);
+    xSemaphoreGive(s_lock);
+    ESP_LOGI(TAG, "pairing pattern for %" PRIu32 " ms", ms); /* the patterns are not logged */
+    return err;
+}
+
+void light_end_pair_pattern(void)
+{
+    if (s_lock == NULL) {
+        return;
+    }
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (s_overlay != OVERLAY_PAIR) {
+        xSemaphoreGive(s_lock);
+        return;
+    }
+    esp_timer_stop(s_overlay_timer);
+    s_overlay = OVERLAY_NONE;
+    const esp_err_t err = render_locked();
+    xSemaphoreGive(s_lock);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "restore after pairing pattern: %s", esp_err_to_name(err));
+    }
+}
+
+esp_err_t light_add_listener(light_listener_t cb)
+{
+    ESP_RETURN_ON_FALSE(cb != NULL, ESP_ERR_INVALID_ARG, TAG, "cb NULL");
+    ESP_RETURN_ON_FALSE(s_lock != NULL, ESP_ERR_INVALID_STATE, TAG, "not initialised");
+    esp_err_t err = ESP_OK;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (s_n_listeners >= LISTENERS_MAX) {
+        err = ESP_ERR_NO_MEM;
+    } else {
+        s_listeners[s_n_listeners++] = cb;
+    }
+    xSemaphoreGive(s_lock);
     return err;
 }

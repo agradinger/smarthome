@@ -101,4 +101,26 @@ menu "Outdoor Light"
         bool "Every second column/row runs backwards (serpentine)"
         default y
 
+    config OUTDOOR_LIGHT_PAIR_WINDOW_MIN
+        int "Pairing window for the app (minutes)"
+        range 1 60
+        default 5
+        help
+            The app may pair new phones over Bluetooth this long after a power-on (unplug and plug in), or after
+            an admin opened pairing. Not after a software restart or a crash.
+
+    config OUTDOOR_LIGHT_PAIR_RUNS
+        int "Pairing attempts per window"
+        range 1 10
+        default 3
+
+    config OUTDOOR_LIGHT_PAIR_MIN_RSSI
+        int "Lowest signal strength for pairing (dBm)"
+        range -100 -30
+        default -65
+        help
+            Pairing is refused ("too_far") while the phone's signal at the light is weaker than this, so it
+            only works close to the light. -100 turns the check off. Every measured value is logged on
+            pair.start and pair.confirm, for tuning.
+
 endmenu

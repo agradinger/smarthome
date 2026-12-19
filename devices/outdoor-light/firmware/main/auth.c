@@ -233,7 +233,48 @@ bool auth_has_user(void)
     return has_user;
 }
 
+bool auth_has_admin(void)
+{
+    lock();
+    const bool has = s_hub.has_admin || s_hub_damaged; /* damaged: unknown, so treat as set */
+    unlock();
+    return has;
+}
+
 /* ---------------------------------------------------------------- login */
+
+/* Caller holds the lock. Book a password check in the global lockout: success resets it, a failure counts and may
+ * start a lock (saved, so a restart does not lift it). The lock is checked again here, under the same mutex as the
+ * count: a parallel attempt (web login and app elevate) may have started a lock while this one hashed; then this
+ * attempt is void, so a correct password cannot lift a running lock. */
+static auth_result_t book_attempt_locked(bool ok, const char *what, uint32_t *retry_s)
+{
+    const uint32_t remaining = auth_lock_remaining_s(&s_lockout, now_ms());
+    if (remaining > 0) {
+        if (retry_s != NULL) {
+            *retry_s = remaining;
+        }
+        return AUTH_ERR_LOCKED;
+    }
+    if (ok) {
+        auth_lock_reset(&s_lockout);
+        if (s_lock_saved) {
+            save_lock_locked();
+        }
+        return AUTH_OK;
+    }
+    const uint32_t lock_s = auth_lock_fail(&s_lockout, now_ms());
+    ESP_LOGW(TAG, "%s failed (%u in a row)", what, (unsigned)s_lockout.fails);
+    if (lock_s > 0) {
+        ESP_LOGW(TAG, "login locked for %u s", (unsigned)lock_s);
+        save_lock_locked();
+        if (retry_s != NULL) {
+            *retry_s = lock_s;
+        }
+        return AUTH_ERR_LOCKED;
+    }
+    return AUTH_ERR_WRONG;
+}
 
 auth_result_t auth_setup_admin(const char *password, char token[AUTH_TOKEN_STR_SIZE])
 {
@@ -323,31 +364,56 @@ auth_result_t auth_login(const char *password, auth_role_t *role, char token[AUT
     }
 
     lock();
-    auth_result_t res;
-    if (is_admin || is_user) {
-        auth_lock_reset(&s_lockout);
-        if (s_lock_saved) {
-            save_lock_locked();
-        }
+    auth_result_t res = book_attempt_locked(is_admin || is_user, "login", retry_s);
+    if (res == AUTH_OK) {
         *role = is_admin ? AUTH_ROLE_ADMIN : AUTH_ROLE_USER;
         fix_time_locked();
         res = new_session_locked(*role, token);
         ESP_LOGI(TAG, "login ok: %s", is_admin ? "admin" : "user");
-    } else {
-        const uint32_t lock_s = auth_lock_fail(&s_lockout, now_ms());
-        ESP_LOGW(TAG, "login failed (%u in a row)", (unsigned)s_lockout.fails);
-        if (lock_s > 0) {
-            ESP_LOGW(TAG, "login locked for %u s", (unsigned)lock_s);
-            save_lock_locked();
-            if (retry_s != NULL) {
-                *retry_s = lock_s;
-            }
-            res = AUTH_ERR_LOCKED;
-        } else {
-            res = AUTH_ERR_WRONG;
-        }
     }
     unlock();
+    return res;
+}
+
+auth_result_t auth_verify_admin_password(const char *password, uint32_t *retry_s)
+{
+    if (retry_s != NULL) {
+        *retry_s = 0;
+    }
+    if (!auth_password_valid(password)) {
+        return AUTH_ERR_INVALID;
+    }
+    lock();
+    if (!s_hub.has_admin) {
+        unlock();
+        return AUTH_ERR_NO_ADMIN;
+    }
+    const uint32_t remaining = auth_lock_remaining_s(&s_lockout, now_ms());
+    if (remaining > 0) {
+        unlock();
+        if (retry_s != NULL) {
+            *retry_s = remaining;
+        }
+        return AUTH_ERR_LOCKED;
+    }
+    auth_hash_t admin = s_hub.admin;
+    unlock();
+
+    uint8_t out[AUTH_HASH_LEN];
+    const esp_err_t err = crypto_pbkdf2_sha256(password, strlen(password), admin.salt, sizeof(admin.salt), admin.iter,
+                                               out, sizeof(out));
+    const bool ok = err == ESP_OK && auth_ct_equal(out, admin.hash, AUTH_HASH_LEN);
+    wipe(out, sizeof(out));
+    wipe(&admin, sizeof(admin));
+    if (err != ESP_OK) {
+        return AUTH_ERR_INTERNAL;
+    }
+    lock();
+    const auth_result_t res = book_attempt_locked(ok, "admin password check (app)", retry_s);
+    unlock();
+    if (res == AUTH_OK) {
+        ESP_LOGI(TAG, "admin password check (app) ok");
+    }
     return res;
 }
 

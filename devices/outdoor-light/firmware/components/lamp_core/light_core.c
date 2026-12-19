@@ -84,29 +84,34 @@ static void scale_pixel(light_pixel_t *px, uint64_t num, uint64_t den)
     px->w = scale_channel(px->w, num, den);
 }
 
-void light_halves_output(const light_state_t *left, const light_state_t *right, const light_power_cfg_t *cfg,
-                         uint32_t n_left, uint32_t n_right, light_pixel_t *out_left, light_pixel_t *out_right,
-                         uint32_t *est_ma, bool *limited)
+void light_groups_output(const light_state_t *const states[], const uint32_t counts[], size_t n,
+                         const light_power_cfg_t *cfg, light_pixel_t out[], uint32_t *est_ma, bool *limited)
 {
-    light_pixel_t pl = scaled_pixel(left);
-    light_pixel_t pr = scaled_pixel(right);
     bool lim = false;
-
-    const uint64_t idle_ma = ((uint64_t)n_left + n_right) * cfg->idle_ma;
+    uint64_t n_total = 0;
     /* LED current times 255, kept unrounded for the scaling below */
-    uint64_t led_ma_x255 = ((uint64_t)n_left * channel_sum(&pl) + (uint64_t)n_right * channel_sum(&pr)) *
-                           cfg->ma_per_channel;
+    uint64_t led_ma_x255 = 0;
+    for (size_t i = 0; i < n; i++) {
+        out[i] = scaled_pixel(states[i]);
+        n_total += counts[i];
+        led_ma_x255 += (uint64_t)counts[i] * channel_sum(&out[i]);
+    }
+    led_ma_x255 *= cfg->ma_per_channel;
+    const uint64_t idle_ma = n_total * cfg->idle_ma;
 
     if (cfg->current_limit_ma > 0 && led_ma_x255 > 0 &&
         led_ma_x255 / 255 + idle_ma > cfg->current_limit_ma) {
         lim = true;
         const uint64_t budget_ma = cfg->current_limit_ma > idle_ma ? cfg->current_limit_ma - idle_ma : 0;
-        /* channel * budget / led_current, with led_current = led_ma_x255 / 255; same factor for both groups */
+        /* channel * budget / led_current, with led_current = led_ma_x255 / 255; same factor for all groups */
         const uint64_t num = budget_ma * 255;
-        scale_pixel(&pl, num, led_ma_x255);
-        scale_pixel(&pr, num, led_ma_x255);
-        led_ma_x255 = ((uint64_t)n_left * channel_sum(&pl) + (uint64_t)n_right * channel_sum(&pr)) *
-                      cfg->ma_per_channel;
+        const uint64_t den = led_ma_x255;
+        led_ma_x255 = 0;
+        for (size_t i = 0; i < n; i++) {
+            scale_pixel(&out[i], num, den);
+            led_ma_x255 += (uint64_t)counts[i] * channel_sum(&out[i]);
+        }
+        led_ma_x255 *= cfg->ma_per_channel;
     }
 
     if (est_ma != NULL) {
@@ -116,8 +121,18 @@ void light_halves_output(const light_state_t *left, const light_state_t *right, 
     if (limited != NULL) {
         *limited = lim;
     }
-    *out_left = pl;
-    *out_right = pr;
+}
+
+void light_halves_output(const light_state_t *left, const light_state_t *right, const light_power_cfg_t *cfg,
+                         uint32_t n_left, uint32_t n_right, light_pixel_t *out_left, light_pixel_t *out_right,
+                         uint32_t *est_ma, bool *limited)
+{
+    const light_state_t *const states[2] = { left, right };
+    const uint32_t counts[2] = { n_left, n_right };
+    light_pixel_t out[2];
+    light_groups_output(states, counts, 2, cfg, out, est_ma, limited);
+    *out_left = out[0];
+    *out_right = out[1];
 }
 
 light_pixel_t light_output(const light_state_t *state, const light_power_cfg_t *cfg, uint32_t n_leds,

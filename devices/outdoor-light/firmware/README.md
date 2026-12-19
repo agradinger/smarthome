@@ -15,7 +15,8 @@ idf.py set-target esp32s3   # first time only
 idf.py build
 ```
 
-Settings (GPIO, LED count, colour order, current limit, times, matrix, PBKDF2): `idf.py menuconfig` → "Outdoor Light".
+Settings (GPIO, LED count, colour order, current limit, times, matrix, PBKDF2, pairing window, pairing runs, pairing
+RSSI): `idf.py menuconfig` → "Outdoor Light".
 
 Generated, do not edit by hand: `build/`, `managed_components/`, `sdkconfig`, `sdkconfig.old`, `dependencies.lock`,
 `test_apps/host/build/`. The icons are made by `python tools/make_icons.py` (standard library only).
@@ -23,12 +24,22 @@ Generated, do not edit by hand: `build/`, `managed_components/`, `sdkconfig`, `s
 ## Tests
 
 - **Host tests** (logic in `components/lamp_core`, without a device, MSVC): `test_apps\host\build.bat` – builds all
-  `components/lamp_core/*.c` and all `test_apps/lamp_core/main/test_*.c`, exit code 0 = all green.
-- `test_apps/lamp_core`: the same tests on the device (build, flash, result on the console).
-- `test_apps/lamp_crypto`: PBKDF2 (RFC 7914 vectors, timing), SHA-256, certificate. Writes no NVS.
-  Afterwards flash the normal firmware again (`idf.py -p COMx flash` in the `firmware` folder, without erase-flash).
+  `components/lamp_core/*.c` and all `test_apps/lamp_core/main/test_*.c`, exit code 0 = all green. Among them:
+  BLE framing, pairing gate (window, runs, proximity, roles), phone table, op table and replay counter, the comparison
+  pictures (`test_pair_matrix.c`) and the OLP1 byte layouts against the app's vectors `app/test/vectors/pair-v1.json`
+  (`test_olp1.c`: commitment, SAS, transcript, keys, MACs, session keys, both sealed frames, b64url).
+- `test_apps/lamp_core`: the same tests on a device (build, flash, result on the console).
+- `test_apps/lamp_crypto`: PBKDF2 (RFC 7914 vectors, timing), SHA-256, certificate, ECDH (NIST vectors and the app's
+  keys), HKDF, HMAC, AES-GCM, the full OLP1 chain and tampered frames. Writes no NVS.
+  **Build only** for the built-in light: its partition table differs, flashing it onto the light could damage the
+  settings. Run it only on a spare XIAO.
+- The app's own tests: `node --test "app/test/*.test.mjs"` in the repo root (pairing against the same vectors).
 
 ## Flashing (first time only, afterwards by update)
+
+Once the light is built into its housing there is no USB and no serial console any more: updates only by web
+update (OTA), recovery only by the automatic rollback, logs only in the admin area ("Diagnostics").
+
 
 1. **Disconnect the power supply** (pull the mains plug). Never USB to a PC while the power supply is on.
 2. XIAO over USB-C to the PC, then `idf.py -p COMx flash monitor` (COMx: port as shown in Device Manager).
@@ -65,6 +76,28 @@ Generated, do not edit by hand: `build/`, `managed_components/`, `sdkconfig`, `s
 - Only **https://<name>** (the exact DHCP name), **https://<name>.local** or the **IP** are accepted. Longer router
   names such as `<name>.fritz.box` are rejected (DNS rebinding). http:// redirects to https://.
 - After a rename the router may need a moment to learn the new name; `.local` or the IP work right away.
+- The light's page shows live changes (Server-Sent Events, at most 2 open pages; others poll every 5 s).
+
+## Bluetooth app and phones
+
+The app in [`app/`](../../../app/README.md) (on GitHub Pages) controls the light over Bluetooth LE, also without Wi-Fi.
+
+- **Pairing**: the light accepts new phones only for **5 minutes after plugging it in** (a restart or crash does not
+  count) or after an admin pressed **Open pairing** (Admin area → "Phones"; the app has no button for it).
+  Within such a window there are **3 tries**. Hold the phone **close to the light** (otherwise "too far").
+  Light and phone show a picture of red, green, blue and white stripes: compare them and tap **Matches** if they
+  look the same, otherwise **Does not match**. Each try ends after 2 minutes at the latest.
+  If pairing is closed: unplug the light and plug it back in once (slowly: 5 quick power cycles are a factory
+  reset) or press **Open pairing**.
+- **Phones and roles**: at most 8 phones. The first phone becomes an **admin phone** if the light has neither an
+  admin password nor an admin phone yet; every other phone is a **user phone** (light only). A user phone becomes an
+  admin phone with the admin password (counts toward the login block like a wrong login).
+- Admin area → "Phones": number of phones, **Open pairing** (5 min), **Forget all phones**. Forgotten phones must pair
+  again. "Reset accounts & settings" and the factory reset forget all phones as well.
+- If pairing seems to fail right at the end (Bluetooth dropped just as the light confirmed), the light may have kept
+  a half-paired phone the app does not know. "Forget all phones" on the web page clears it.
+- Every message after pairing is encrypted and protected against replay (OLP1, see `components/lamp_core/include/lamp_olp1.h`).
+  Settings in menuconfig: pairing window, runs per window, minimum RSSI (-100 switches the proximity check off).
 
 ## Matrix
 
@@ -74,13 +107,13 @@ the left and blue on the right for 10 s.
 
 ## Reset
 
-- **Accounts & settings** (Admin area): erases passwords, logins, name, certificate and the saved
+- **Accounts & settings** (Admin area): erases passwords, logins, paired phones, name, certificate and the saved
   light. Wi-Fi stays.
   Afterwards set an admin password again within the first 30 minutes.
 - **Reset Wi-Fi** (Admin area): restart into the hotspot.
 - **Factory reset without the website**: plug in, unplug again within 5 s – do that four times. Leave it plugged in
-  the fifth time: Wi-Fi, passwords, logins, name, certificate and the saved light are erased, the hotspot
-  starts.
+  the fifth time: Wi-Fi, passwords, logins, paired phones, name, certificate and the saved light are erased, the
+  hotspot starts.
 
 ## Update (OTA)
 
@@ -90,6 +123,16 @@ If a rejected upload ends with "Connection lost", the file was wrong.
 
 ## Rollback
 
-If the new firmware gets no IP or does not start HTTPS within 5 minutes, the old one runs again automatically.
-The new one is confirmed only with an IP and a running HTTPS server: if the power goes off before that, the old one
-runs again on the next start.
+A new firmware confirms itself only if the light started **and** HTTPS runs within 5 minutes (IP and server; the
+setup hotspot does not count). Otherwise the old firmware runs again automatically; also after a crash or a power cut
+before the confirmation. The light is built in without USB, so the web update is the only way to install a fix: an
+image must prove that HTTPS works before it is kept. Only HTTPS confirms an update, a Bluetooth connection does not.
+A failed Bluetooth start does not stop Wi-Fi and HTTPS (it is only logged). Install updates at home: the light
+confirms the update as soon as HTTPS runs (usually within 30 seconds), so once its web page loads again, the update
+is kept.
+
+## Diagnostics
+
+Admin area → "Diagnostics" (collapsed): free internal RAM and largest block, free PSRAM, saved-settings (NVS) entries, Bluetooth
+connections, signal strength (RSSI) of the last pairing step, uptime, reason of the last restart, and **Show log**: the last 16 KB of
+the log in RAM (lost on every restart). Keys, passwords, tokens and message contents are never logged.
