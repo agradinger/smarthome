@@ -1,6 +1,7 @@
 /*
  * Light commands shared by HTTPS (web_api.c, web_sse.c) and Bluetooth (ble.c): values in and out as JSON and
- * the control schema (main/schema.json, embedded). Thread-safe (light.c locks).
+ * the control schema (main/schema.json, embedded) and the settings description for the app (main/settings_schema.json,
+ * embedded). Thread-safe (light.c locks).
  *
  * Values object: {"on":bool, "brightness":0..255, "r":.., "g":.., "b":.., "w":..}; every key optional, other
  * keys are ignored. State object: the six values plus "current_ma" (estimate) and "limited" (current limit
@@ -38,6 +39,9 @@ const char *cmd_schema_text(size_t *len);
 
 /** The schema as a new cJSON object, NULL without memory. */
 cJSON *cmd_schema_json(void);
+
+/** The settings description (settings_schema.json) as a new cJSON object, NULL without memory. */
+cJSON *cmd_settings_schema_json(void);
 
 #ifdef __cplusplus
 }

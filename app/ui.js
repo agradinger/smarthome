@@ -10,6 +10,8 @@
  *   ui.update(values, { response: true }) // the answer to our own change
  *   ui.destroy()
  *
+ * Settings (app only, settings_schema.json): OLUI.renderSettings(container, settings, opts), see below.
+ *
  * Options: onChange(part) gets every user change (fields of the light, including "sets" such as
  * on:true); busy() tells whether a change is still on its way; switchHost (optional element)
  * receives the power switch, e.g. a page header; without it the switch sits in a row on top.
@@ -411,8 +413,274 @@
     };
   }
 
+  /* ------------------------------------------------------------ settings (settings_schema.json) */
+
+  const OP = /^[a-z][a-z0-9_.]{0,31}$/;
+  const ITEM_TYPES = ["info", "action", "form"];
+  const KINDS = ["text", "password", "network"];
+
+  function sfail(where, msg) { throw new Error("settings: " + where + ": " + msg); }
+
+  // Checks a settings description and returns its groups with the items this renderer knows.
+  // Unknown item types are skipped (a newer light may offer more); malformed groups and items throw.
+  function validateSettings(settings) {
+    if (!settings || typeof settings !== "object") throw new Error("settings: not an object");
+    if (settings.settings !== 1) throw new Error("settings: unsupported version " + settings.settings);
+    if (!Array.isArray(settings.groups)) throw new Error("settings: groups missing");
+    const gids = new Set();
+    const ids = new Set();
+    return settings.groups.map(function (g, gi) {
+      const gw = "group " + gi;
+      if (!g || typeof g !== "object") sfail(gw, "not an object");
+      if (typeof g.id !== "string" || !ID.test(g.id) || gids.has(g.id)) sfail(gw, "bad or duplicate id");
+      gids.add(g.id);
+      if (typeof g.label !== "string") sfail(gw, "label missing");
+      if (g.role !== "admin" && g.role !== "user") sfail(gw, "role must be admin or user");
+      if (!Array.isArray(g.items)) sfail(gw, "items missing");
+      const items = [];
+      g.items.forEach(function (it, ii) {
+        const w = g.id + " item " + ii;
+        if (!it || typeof it !== "object" || typeof it.type !== "string") sfail(w, "type missing");
+        if (ITEM_TYPES.indexOf(it.type) < 0) return;
+        if (typeof it.id !== "string" || !ID.test(it.id) || ids.has(it.id)) sfail(w, "bad or duplicate id");
+        ids.add(it.id);
+        if (typeof it.op !== "string" || !OP.test(it.op)) sfail(w, "bad op");
+        if (it.type === "action") {
+          if (typeof it.label !== "string") sfail(w, "label missing");
+          if (it.confirm !== undefined && typeof it.confirm !== "string") sfail(w, "confirm must be text");
+        } else if (it.type === "form") {
+          if (typeof it.submit !== "string") sfail(w, "submit missing");
+          if (!Array.isArray(it.inputs) || !it.inputs.length) sfail(w, "inputs missing");
+          const names = new Set();
+          for (const f of it.inputs) {
+            if (!f || typeof f.name !== "string" || !FIELD.test(f.name) || names.has(f.name)) sfail(w, "bad or duplicate input name");
+            names.add(f.name);
+            if (typeof f.label !== "string") sfail(w, "input label missing");
+            if (KINDS.indexOf(f.kind) < 0) sfail(w, "bad input kind");
+            if (f.kind === "network" && (typeof f.scan !== "string" || !OP.test(f.scan))) sfail(w, "network needs a scan op");
+            if (f.kind !== "network" && f.scan !== undefined) sfail(w, "scan only for network");
+            if (f.optional !== undefined && typeof f.optional !== "boolean") sfail(w, "optional must be true or false");
+            if (f.repeat !== undefined && typeof f.repeat !== "boolean") sfail(w, "repeat must be true or false");
+          }
+        }
+        items.push(it);
+      });
+      return { id: g.id, label: g.label, role: g.role, items: items };
+    });
+  }
+
+  /* Renders the groups of the phone's role, one card each.
+   *
+   *   const s = OLUI.renderSettings(container, settings, { request, role, onRole, onRestart, errText, confirm });
+   *   s.refresh(["wifi"])  // read the info items with these ids again (settings event)
+   *   s.destroy()
+   *
+   * request(op, args) returns a promise of the reply data. A reply with role ("admin"/"user") calls onRole(role),
+   * one with restart: true calls onRestart(). errText(e) turns an error into text; confirm(text) asks (default:
+   * window.confirm). Everything from the light is set as text, never as HTML. */
+  function renderSettings(container, settings, opts) {
+    opts = opts || {};
+    const groups = validateSettings(settings).filter(function (g) { return g.role === opts.role; });
+    const doc = container.ownerDocument;
+    const win = doc.defaultView || root;
+    const nodes = [];
+    const listeners = [];
+    const infos = [];
+    let destroyed = false;
+
+    const el = (tag, cls) => { const e = doc.createElement(tag); if (cls) e.className = cls; return e; };
+    const on = (t, type, fn) => { t.addEventListener(type, fn); listeners.push([t, type, fn]); };
+    const errText = (e) => (opts.errText ? opts.errText(e) : (e && e.message) || String(e));
+    const ask = (text) => (opts.confirm ? opts.confirm(text) : !win.confirm || win.confirm(text));
+    const setMsg = (box, text, isErr) => { box.textContent = text || ""; box.className = "msg" + (isErr ? " err" : ""); };
+
+    function handleReply(data, box) {
+      if (destroyed) return;
+      setMsg(box, data && typeof data.message === "string" ? data.message : "Done.", false);
+      if (data && (data.role === "admin" || data.role === "user") && opts.onRole) opts.onRole(data.role);
+      if (data && data.restart === true && opts.onRestart) opts.onRestart();
+    }
+
+    function info(it) {
+      const box = el("div", "stat");
+      box.dataset.control = it.id;
+      let seq = 0;
+      const load = async function () {
+        const n = ++seq;
+        try {
+          const d = await opts.request(it.op, {});
+          if (destroyed || n !== seq) return;
+          box.textContent = d && typeof d.text === "string" ? d.text : "";
+          box.className = "stat";
+        } catch (e) {
+          if (destroyed || n !== seq) return;
+          box.textContent = errText(e);
+          box.className = "stat err";
+        }
+      };
+      infos.push({ id: it.id, load: load });
+      load();
+      return [box];
+    }
+
+    function action(it) {
+      const b = el("button", "btn sec");
+      b.type = "button";
+      b.dataset.control = it.id;
+      b.textContent = it.label;
+      const msg = el("div", "msg");
+      on(b, "click", async function () {
+        if (it.confirm && !ask(it.confirm)) return;
+        b.disabled = true;
+        setMsg(msg, "", false);
+        try {
+          handleReply(await opts.request(it.op, {}), msg);
+        } catch (e) {
+          if (!destroyed) setMsg(msg, errText(e), true);
+        } finally {
+          b.disabled = false;
+        }
+      });
+      return [b, msg];
+    }
+
+    function input(it, f, suffix, labelText) {
+      const id = "set_" + it.id + "_" + f.name + suffix;
+      const lab = el("label", "f");
+      lab.htmlFor = id;
+      lab.textContent = labelText;
+      const inp = el("input");
+      inp.id = id;
+      inp.type = f.kind === "password" ? "password" : "text";
+      inp.dataset.input = f.name + suffix;
+      inp.setAttribute("autocomplete", f.kind === "password" ? "new-password" : "off");
+      inp.setAttribute("autocapitalize", "off");
+      inp.setAttribute("spellcheck", "false");
+      return { lab: lab, inp: inp };
+    }
+
+    function form(it) {
+      const box = el("div", "form");
+      box.dataset.control = it.id;
+      const msg = el("div", "msg");
+      const fields = []; // {f, inp, again}
+      for (const f of it.inputs) {
+        const main = input(it, f, "", f.label);
+        box.append(main.lab);
+        if (f.kind === "network") {
+          const row = el("div", "net-row");
+          const search = el("button", "chip");
+          search.type = "button";
+          search.dataset.search = f.name;
+          search.textContent = "Search";
+          const list = el("div", "chips");
+          list.dataset.networks = f.name;
+          on(search, "click", async function () {
+            search.disabled = true;
+            list.textContent = "";
+            setMsg(msg, "Searching…", false);
+            try {
+              const d = await opts.request(f.scan, {});
+              if (destroyed) return;
+              const nets = (d && Array.isArray(d.networks) ? d.networks : [])
+                .filter(function (n) { return n && typeof n.ssid === "string" && n.ssid; })
+                .sort(function (a, b) { return num(b.rssi, -127) - num(a.rssi, -127); });
+              const seen = new Set();
+              for (const n of nets) {
+                if (seen.has(n.ssid)) continue; // strongest first, each name once
+                seen.add(n.ssid);
+                const c = el("button", "chip");
+                c.type = "button";
+                c.dataset.ssid = n.ssid;
+                c.textContent = n.ssid + (n.secure === false ? " (open)" : "");
+                on(c, "click", function () { main.inp.value = n.ssid; list.textContent = ""; setMsg(msg, "", false); });
+                list.append(c);
+              }
+              setMsg(msg, seen.size ? "Tap your network, or type the name of a hidden one." : "No networks found. Type the name of a hidden one.", false);
+            } catch (e) {
+              if (!destroyed) setMsg(msg, errText(e), true);
+            } finally {
+              search.disabled = false;
+            }
+          });
+          row.append(main.inp, search);
+          box.append(row, list);
+        } else {
+          box.append(main.inp);
+        }
+        let again = null;
+        if (f.repeat) {
+          const rep = input(it, f, "_again", f.kind === "password" ? "Repeat the password" : "Repeat");
+          box.append(rep.lab, rep.inp);
+          again = rep.inp;
+        }
+        fields.push({ f: f, inp: main.inp, again: again });
+      }
+      const submit = el("button", "btn");
+      submit.type = "button";
+      submit.dataset.submit = it.id;
+      submit.textContent = it.submit;
+      on(submit, "click", async function () {
+        const args = {};
+        for (const x of fields) {
+          const v = x.inp.value;
+          if (!v && !x.f.optional) { setMsg(msg, "Please fill in: " + x.f.label, true); return; }
+          if (x.again && x.again.value !== v) { setMsg(msg, "The two entries do not match.", true); return; }
+          args[x.f.name] = v; // the repeat field is never sent
+        }
+        submit.disabled = true;
+        setMsg(msg, "Sending…", false);
+        try {
+          handleReply(await opts.request(it.op, args), msg);
+        } catch (e) {
+          if (!destroyed) setMsg(msg, errText(e), true);
+        } finally {
+          submit.disabled = false;
+          for (const x of fields) {
+            if (x.f.kind !== "password") continue;
+            x.inp.value = "";
+            if (x.again) x.again.value = "";
+          }
+        }
+      });
+      box.append(submit, msg);
+      return [box];
+    }
+
+    for (const g of groups) {
+      const card = el("div", "card");
+      card.dataset.group = g.id;
+      const h = el("h2");
+      h.textContent = g.label;
+      card.append(h);
+      for (const it of g.items) {
+        const parts = it.type === "info" ? info(it) : it.type === "action" ? action(it) : form(it);
+        for (const p of parts) card.append(p);
+      }
+      container.append(card);
+      nodes.push(card);
+    }
+
+    return {
+      refresh: function (ids) {
+        if (destroyed || !Array.isArray(ids)) return;
+        for (const i of infos) if (ids.indexOf(i.id) >= 0) i.load();
+      },
+      groups: function () { return groups.map(function (g) { return g.id; }); },
+      destroy: function () {
+        destroyed = true;
+        for (const l of listeners) l[0].removeEventListener(l[1], l[2]);
+        for (const n of nodes) n.remove();
+        listeners.length = 0;
+        infos.length = 0;
+      },
+    };
+  }
+
   root.OLUI = {
     render: render,
+    renderSettings: renderSettings,
+    validateSettings: validateSettings,
     sender: sender,
     validate: validate,
     controlState: controlState,

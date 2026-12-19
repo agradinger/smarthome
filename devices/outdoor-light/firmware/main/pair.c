@@ -88,8 +88,8 @@ const char *pair_err_message(pair_err_t e)
         return "";
     case PAIR_E_CLOSED:
         /* keep in step with MESSAGES.pairing_closed in app/app.js */
-        return "Pairing is closed. Unplug the light and plug it back in once (slowly: 5 quick power cycles reset it), "
-               "or press \"Open pairing\" on the light's web page";
+        return "Pairing is closed. Unplug the light and plug it back in once (not several times quickly, that resets it), "
+               "or press \"Open pairing\" in the app on an admin phone or on the light's web page";
     case PAIR_E_BUSY:
         return "Another phone is pairing right now. Please try again in a moment";
     case PAIR_E_TOO_FAR:

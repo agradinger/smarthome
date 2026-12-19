@@ -4,8 +4,10 @@
  * Plain ops work without a session: hello, session.start, pair.start, pair.nonce, pair.confirm, pair.cancel.
  * Sealed ops need a session (encrypted message of a paired phone):
  *   schema.get, state.get, state.set   any paired phone (user or admin)
- *   auth.elevate                       any paired phone
+ *   auth.elevate, settings.schema      any paired phone
  *   pair.open                          admin phones only
+ *   wifi.get, wifi.scan, wifi.set,     admin phones only
+ *   wifi.forget, auth.set_admin
  * A plain op may also be sent sealed.
  */
 #pragma once

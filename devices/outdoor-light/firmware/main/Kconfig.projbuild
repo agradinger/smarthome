@@ -117,7 +117,7 @@ menu "Outdoor Light"
     config OUTDOOR_LIGHT_PAIR_MIN_RSSI
         int "Lowest signal strength for pairing (dBm)"
         range -100 -30
-        default -65
+        default -75
         help
             Pairing is refused ("too_far") while the phone's signal at the light is weaker than this, so it
             only works close to the light. -100 turns the check off. Every measured value is logged on

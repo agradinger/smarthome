@@ -106,8 +106,9 @@ void app_main(void)
 
     /* after light, hub, auth, phones and pairing (and so after a factory reset), before Wi-Fi */
     err = ble_start();
+    const bool ble_ok = err == ESP_OK;
     if (err != ESP_OK) {
-        /* keep going: Wi-Fi, HTTPS and OTA are the only way back in */
+        /* keep going: Wi-Fi, HTTPS and OTA are the only way back in (without saved Wi-Fi: the setup hotspot) */
         ESP_LOGE(TAG, "Bluetooth start failed: %s. The app cannot connect; web and update keep working",
                  esp_err_to_name(err));
     }
@@ -122,7 +123,8 @@ void app_main(void)
         .id = hub_id(),
         .version = esp_app_get_description()->version,
     };
-    err = net_start(factory_reset, &identity);
+    /* saved Wi-Fi: station; else Bluetooth only, or the setup hotspot if Bluetooth failed (net_boot_mode()) */
+    err = net_start(factory_reset, ble_ok, ble_alive, &identity);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Wi-Fi start: %s", esp_err_to_name(err));
     }

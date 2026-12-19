@@ -25,6 +25,13 @@ extern "C" {
 bool name_valid(const char *name);
 
 /**
+ * Check a text for JSON and display: 1..max_len bytes of well-formed UTF-8 (no overlong forms, surrogates, code
+ * points above U+10FFFF or truncated sequences) without control characters (U+0000..U+001F, U+007F..U+009F).
+ * NULL is invalid. Used for the lamp name and for scanned Wi-Fi names (raw bytes from the air).
+ */
+bool text_valid(const char *text, size_t max_len);
+
+/**
  * Build the host name from a name: ASCII letters in lower case and digits are kept, ä/ö/ü/ß become
  * ae/oe/ue/ss, every other run of characters becomes one '-'. Leading and trailing '-' are removed.
  * If nothing is left (or name is NULL), the fallback is copied instead.

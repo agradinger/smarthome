@@ -1,0 +1,16 @@
+{"settings":1,"groups":[
+{"id":"wifi","label":"Wi-Fi","role":"admin","items":[
+{"type":"info","id":"wifi","op":"wifi.get"},
+{"type":"form","id":"wifi_set","op":"wifi.set","submit":"Connect","inputs":[
+{"name":"ssid","label":"Network","kind":"network","scan":"wifi.scan"},
+{"name":"password","label":"Wi-Fi password (leave empty if the network has none)","kind":"password","optional":true}]},
+{"type":"action","id":"wifi_forget","op":"wifi.forget","label":"Forget Wi-Fi","confirm":"Forget the Wi-Fi? The light then runs on Bluetooth only, until you set up a Wi-Fi again."}]},
+{"id":"phones","label":"Phones","role":"admin","items":[
+{"type":"action","id":"pair_open","op":"pair.open","label":"Open pairing"}]},
+{"id":"admin","label":"Admin password","role":"admin","items":[
+{"type":"form","id":"admin_pw","op":"auth.set_admin","submit":"Save","inputs":[
+{"name":"password","label":"New admin password (for the light's web page)","kind":"password","repeat":true}]}]},
+{"id":"elevate","label":"Become admin","role":"user","items":[
+{"type":"form","id":"elevate","op":"auth.elevate","submit":"Become admin","inputs":[
+{"name":"password","label":"Admin password","kind":"password"}]}]}
+]}

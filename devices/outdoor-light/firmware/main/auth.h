@@ -38,6 +38,7 @@ typedef enum {
     AUTH_ERR_EXPIRED,  /**< setup window closed */
     AUTH_ERR_SAME,     /**< user password equals the admin password */
     AUTH_ERR_INTERNAL, /**< crypto or storage failed */
+    AUTH_ERR_DAMAGED,  /**< stored data unreadable: factory reset needed */
 } auth_result_t;
 
 /** Load password hashes and sessions from NVS. Call after settings_init(). */
@@ -82,6 +83,13 @@ void auth_logout(const char *token);
  * a new admin session is created for the caller and returned in new_token (may be NULL otherwise).
  */
 auth_result_t auth_set_password(auth_role_t role, const char *password, char new_token[AUTH_TOKEN_STR_SIZE]);
+
+/**
+ * Set or change the admin password from an admin phone (app: auth.set_admin). The caller is an authenticated admin,
+ * so there is no setup window. Ends all admin web sessions and creates none; the login lockout is not touched.
+ * @return AUTH_OK, AUTH_ERR_INVALID, AUTH_ERR_SAME (equals the user password), AUTH_ERR_DAMAGED or AUTH_ERR_INTERNAL
+ */
+auth_result_t auth_set_admin_from_phone(const char *password, bool *changed);
 
 /** Remove the user password and end all user sessions. */
 auth_result_t auth_clear_user(void);

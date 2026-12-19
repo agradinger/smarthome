@@ -145,3 +145,28 @@ TEST_CASE("host: strip port", "[host]")
     TEST_ASSERT_FALSE(host_check_strip_port("x.local", tiny, sizeof(tiny)));
     TEST_ASSERT_EQUAL_STRING("", tiny);
 }
+
+TEST_CASE("text: well-formed UTF-8 without control characters (scanned Wi-Fi names)", "[name]")
+{
+    TEST_ASSERT_TRUE(text_valid("Home", 32));
+    TEST_ASSERT_TRUE(text_valid("M\xC3\xBCller-WLAN", 32));          /* ü in UTF-8 */
+    TEST_ASSERT_TRUE(text_valid("\xE2\x82\xAC \xF0\x9F\x92\xA1", 32)); /* euro sign, 4-byte emoji */
+    TEST_ASSERT_TRUE(text_valid("\"quote\\", 32));                    /* escaped by cJSON, fine */
+    TEST_ASSERT_FALSE(text_valid("M\xFCller-WLAN", 32));              /* Latin-1 ü */
+    TEST_ASSERT_FALSE(text_valid("\xC0\xAF", 32));                    /* overlong '/' */
+    TEST_ASSERT_FALSE(text_valid("\xE0\x80\xAF", 32));                /* overlong, 3 bytes */
+    TEST_ASSERT_FALSE(text_valid("\xF0\x80\x80\xAF", 32));            /* overlong, 4 bytes */
+    TEST_ASSERT_FALSE(text_valid("ab\xC3", 32));                      /* truncated at the end */
+    TEST_ASSERT_FALSE(text_valid("\xE2\x82x", 32));                   /* truncated inside */
+    TEST_ASSERT_FALSE(text_valid("\xED\xA0\x80", 32));                /* surrogate U+D800 */
+    TEST_ASSERT_FALSE(text_valid("\xED\xBF\xBF", 32));                /* surrogate U+DFFF */
+    TEST_ASSERT_FALSE(text_valid("\xF4\x90\x80\x80", 32));            /* above U+10FFFF */
+    TEST_ASSERT_FALSE(text_valid("\x80", 32));                        /* lone continuation byte */
+    TEST_ASSERT_FALSE(text_valid("a\tb", 32));
+    TEST_ASSERT_FALSE(text_valid("a\x7F", 32));
+    TEST_ASSERT_FALSE(text_valid("a\xC2\x85", 32));                   /* C1 control U+0085 */
+    TEST_ASSERT_FALSE(text_valid("", 32));
+    TEST_ASSERT_FALSE(text_valid(NULL, 32));
+    TEST_ASSERT_TRUE(text_valid("12345678901234567890123456789012", 32));
+    TEST_ASSERT_FALSE(text_valid("123456789012345678901234567890123", 32));
+}

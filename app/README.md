@@ -2,18 +2,25 @@
 
 A web app (PWA) that controls the outdoor light over Bluetooth Low Energy. It is published on
 GitHub Pages, works offline once opened, and needs no Wi-Fi on the light. It runs in Chrome on
-Android (and Chrome / Edge on a computer); iPhone browsers have no Web Bluetooth.
+Android (and Chrome / Edge on a computer). Samsung Internet, Firefox and iPhone browsers have no Web
+Bluetooth: open and install the app in Chrome.
 
 - Add a light: the browser's Bluetooth chooser, then a one-time pairing. Light and phone each show
   a picture of red, green, blue and white stripes; if they look the same (the light's may be turned
   around), tap **Matches**. Hold the phone close to the light.
 - Pairing works only for 5 minutes after the light is plugged in (3 tries), or after an admin presses
-  **Open pairing** on the light's web page (Admin area → Phones). If the app says "Pairing is closed",
-  unplug the light and plug it back in once (slowly: 5 quick power cycles are a factory reset), or use
-  **Open pairing**.
+  **Open pairing** in the app on an admin phone (Settings → Phones) or on the light's web page (Admin
+  area → Phones). If the app says "Pairing is closed", unplug the light and plug it back in once
+  (not several times quickly: 5 quick power cycles are a factory reset), or use **Open pairing**.
+- A new light is set up completely in the app: pair it (the first phone becomes the admin phone), then
+  Settings → Wi-Fi.
 - Afterwards the phone reconnects on its own and shows the same controls as the light's web page.
   The controls come from the light (`schema.json`) and are drawn by `ui.js`, which the light's own
   page uses as well.
+- **Settings** below the controls come from the light as well (`settings_schema.json`, drawn by
+  `OLUI.renderSettings`). Admin phones: Wi-Fi (status, Search, Connect, Forget Wi-Fi), Phones (Open
+  pairing), Admin password. User phones: Become admin. Shown only if the light lists `settings.schema`
+  in `hello.ops`.
 
 ## Files
 
@@ -66,7 +73,8 @@ light's `hello` reports its ATT MTU (`mtu`), then `mtu − 3` (at most 512).
 **Messages.** First byte `0x01` = plain JSON, `0x02` = sealed:
 `[0x02][counter u64 BE][AES-256-GCM ciphertext ‖ tag]`, nonce = 4 zero bytes ‖ counter,
 AAD = the first 9 bytes. Requests `{"id","op","args"}`, responses `{"id","ok","data"|"error"}`,
-events `{"ev":"state","values"}`. Binary fields are base64url without padding.
+events `{"ev":"state","values"}` and `{"ev":"settings","ids":[...]}`. Binary fields are base64url
+without padding.
 
 **Pairing (OLP1).** Fresh P-256 keys on both sides per run. The light commits to its key and nonce
 (`pair.start`), then reveals the nonce (`pair.nonce`); the phone checks the commitment. Both derive
@@ -78,5 +86,36 @@ as a non-extractable key. A mismatch, **Does not match**, 120 s or a disconnect 
 
 **Session.** `session.start{phone_id, n_p}` → `{n_d}`; both sides derive one AES key per direction
 from `K_phone` and the two nonces. Counters start at 1 and must strictly increase. After that every
-request except `hello` is sealed: `schema.get`, `state.get`, `state.set{values}`, `pair.open`
-(admin), `auth.elevate{password}`.
+request except `hello` is sealed.
+
+| Op | Role | Args → reply |
+|---|---|---|
+| `hello` | none (plain) | → `{proto, mtu, dev, pairing{open, runs_left, window_min}, ops}` |
+| `schema.get`, `state.get`, `state.set{values}` | user | light controls and values |
+| `auth.elevate` | user | `{password}` → `{role:"admin"}`; a wrong one counts toward the login block |
+| `settings.schema` | user | → the settings description (below) |
+| `pair.open` | admin | → `{open, runs_left, window_min, message}` |
+| `wifi.get` | admin | → `{state, ssid, ip, rssi, text}`; state `connected`, `connecting`, `testing`, `none` or `hotspot`; `text` is a ready sentence |
+| `wifi.scan` | admin | → `{networks:[{ssid, rssi, secure}]}` (blocks a few seconds) |
+| `wifi.set` | admin | `{ssid, password}` → `{message}` at once; the result follows as a `settings` event |
+| `wifi.forget` | admin | → `{message}`; the light runs on Bluetooth only |
+| `auth.set_admin` | admin | `{password}` → `{message}`; sets or changes the web admin password, web admin logins end |
+
+`wifi.set` and `wifi.forget` answer `busy` while a new firmware is not yet confirmed. The event
+`{"ev":"settings","ids":["wifi"]}` tells the app to read the info items with these ids again (Wi-Fi
+connected, lost, test result, forgotten).
+
+**Settings description** (`settings_schema.json`, under 3 KB):
+`{"settings":1,"groups":[{id, label, role:"admin"|"user", items:[...]}]}`. A group shows only on phones
+of exactly that role. Items:
+
+- `{"type":"info", id, op}`: shows `data.text` of `op`; read again on a `settings` event naming `id`.
+- `{"type":"action", id, op, label, confirm?}`: a button, `confirm` asks first; shows `data.message`.
+- `{"type":"form", id, op, submit, inputs:[{name, label, kind, scan?, optional?, repeat?}]}`: sends
+  `{name: value}` as args and shows `data.message`. `kind` is `text`, `password` or `network` (a text
+  field plus **Search**, which calls the `scan` op and offers the networks found). Empty inputs are
+  refused unless `optional`. `repeat: true` adds a second field that must match; it is never sent.
+  Password fields are cleared after sending.
+
+A reply with `role` changes the phone's stored role; a reply with `restart: true` makes the app wait
+and reconnect. Unknown item types are skipped, malformed ones reject the description.

@@ -48,14 +48,19 @@ static size_t utf8_seq(const unsigned char *s, size_t max, uint32_t *cp)
 
 bool name_valid(const char *name)
 {
-    if (name == NULL) {
+    return text_valid(name, NAME_MAX_LEN);
+}
+
+bool text_valid(const char *text, size_t max_len)
+{
+    if (text == NULL) {
         return false;
     }
-    const size_t len = strlen(name);
-    if (len < 1 || len > NAME_MAX_LEN) {
+    const size_t len = strlen(text);
+    if (len < 1 || len > max_len) {
         return false;
     }
-    const unsigned char *s = (const unsigned char *)name;
+    const unsigned char *s = (const unsigned char *)text;
     size_t i = 0;
     while (i < len) {
         uint32_t cp = 0;

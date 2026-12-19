@@ -15,6 +15,7 @@
 #include "esp_check.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_ota_ops.h"
 #include "esp_timer.h"
 #include "host/ble_hs.h"
 #include "host/util/util.h"
@@ -27,12 +28,14 @@
 #include "hub.h"
 #include "lamp_ble_frame.h"
 #include "lamp_cmd_ops.h"
+#include "lamp_core.h"
 #include "lamp_crypto.h"
 #include "lamp_olp1.h"
 #include "lamp_pair_gate.h"
 #include "lamp_pair_kdf.h"
 #include "lamp_phone.h"
 #include "light.h"
+#include "net.h"
 #include "pair.h"
 #include "phones.h"
 
@@ -51,6 +54,8 @@
 #define ADV_ITVL_MAX 800         /* 500 ms */
 #define SEND_RETRY_MS 10         /* wait when the BLE buffers are full */
 #define SEND_BUDGET_MS 1000      /* longest total wait per message */
+#define SCAN_RESULTS 20          /* wifi.scan: at most about 2.2 KB of JSON */
+#define SCAN_JSON_BUDGET 3500    /* wifi.scan reply: stop adding networks beyond this (messages: 4096 bytes) */
 
 static const char *TAG = "ble";
 
@@ -90,7 +95,9 @@ static uint16_t s_tx_handle;
 static uint8_t s_own_addr_type;
 static atomic_bool s_wake_pending;  /* a wake item is in the queue */
 static atomic_bool s_state_dirty;   /* the light changed: send a state event */
+static atomic_bool s_settings_dirty; /* the Wi-Fi changed: send a settings event */
 static atomic_bool s_had_auth;      /* a sealed request of a paired phone was accepted */
+static atomic_bool s_alive;          /* advertising started or a phone connected */
 static atomic_bool s_pair_rssi_have; /* diagnostics: RSSI of the last pairing step */
 static atomic_int s_pair_rssi;
 
@@ -193,6 +200,8 @@ static void advertise(void)
     rc = ble_gap_adv_start(s_own_addr_type, NULL, BLE_HS_FOREVER, &params, gap_event, NULL);
     if (rc != 0 && rc != BLE_HS_EALREADY) {
         ESP_LOGE(TAG, "advertising start: %d", rc);
+    } else if (!atomic_exchange(&s_alive, true)) {
+        ESP_LOGI(TAG, "advertising");
     }
 }
 
@@ -220,6 +229,7 @@ static void on_connect(uint16_t handle)
         return;
     }
     ble_reasm_reset(slot->reasm);
+    atomic_store(&s_alive, true);
     ESP_LOGI(TAG, "connected: %u (%d of %d)", handle, conn_count(), MAX_CONNS);
 }
 
@@ -731,6 +741,7 @@ static void op_hello(req_t *r, cJSON *args)
     pair_status(&open, &runs_left);
     cJSON_AddBoolToObject(pairing, "open", open);
     cJSON_AddNumberToObject(pairing, "runs_left", runs_left);
+    cJSON_AddNumberToObject(pairing, "window_min", CONFIG_OUTDOOR_LIGHT_PAIR_WINDOW_MIN);
     for (size_t i = 0; i < cmd_op_count(); i++) {
         cJSON_AddItemToArray(ops, cJSON_CreateString(cmd_op_at(i)->name));
     }
@@ -912,9 +923,14 @@ static void op_pair_open(req_t *r, cJSON *args)
     bool open = false;
     uint8_t runs_left = 0;
     pair_status(&open, &runs_left);
+    char msg[96];
+    snprintf(msg, sizeof(msg), "Pairing is open for %d minutes (%u tries). Pair the new phone now, close to the light.",
+             CONFIG_OUTDOOR_LIGHT_PAIR_WINDOW_MIN, (unsigned)runs_left);
     cJSON *data = cJSON_CreateObject();
     cJSON_AddBoolToObject(data, "open", open);
     cJSON_AddNumberToObject(data, "runs_left", runs_left);
+    cJSON_AddNumberToObject(data, "window_min", CONFIG_OUTDOOR_LIGHT_PAIR_WINDOW_MIN);
+    cJSON_AddStringToObject(data, "message", msg);
     reply_ok(r, data);
 }
 
@@ -963,10 +979,234 @@ static void op_auth_elevate(req_t *r, cJSON *args)
         reply_error(r, r->conn, r->gen, "locked", msg, retry_s);
         return;
     case AUTH_ERR_NO_ADMIN:
-        reply_err(r, "no_admin", "This light has no admin password yet. Set one on its web page first");
+        reply_err(r, "no_admin",
+                  "This light has no admin password yet. An admin phone can set one under Settings → Admin password, "
+                  "or it can be set on the light's web page");
         return;
     default:
         reply_err(r, "internal", "Internal error, please try again");
+        return;
+    }
+}
+
+/* ---------------------------------------------------------------- ble_worker: settings (stage B1) */
+
+static void op_settings_schema(req_t *r, cJSON *args)
+{
+    (void)args;
+    cJSON *settings = cmd_settings_schema_json();
+    if (settings == NULL) {
+        reply_err(r, "internal", "The light is low on memory. Please try again");
+        return;
+    }
+    reply_ok(r, settings);
+}
+
+/* The running image still waits for its confirmation by HTTPS (app_main.c): a Wi-Fi change could prevent it. */
+static bool update_unconfirmed(void)
+{
+    esp_ota_img_states_t state;
+    const esp_partition_t *running = esp_ota_get_running_partition();
+    return running != NULL && esp_ota_get_state_partition(running, &state) == ESP_OK &&
+           state == ESP_OTA_IMG_PENDING_VERIFY;
+}
+
+#define UNCONFIRMED_TEXT "The light is still checking its new software. Please try again in a few minutes"
+#define NOT_NOW_TEXT "Not possible right now. Please wait a moment and try again"
+#define WIFI_CRED_TEXT "The Wi-Fi name needs 1 to 32 characters, the password 8 to 63 (or none for an open network)"
+
+/* {} -> {state, ssid, ip, rssi, text}; text is a ready sentence for the app. */
+static void op_wifi_get(req_t *r, cJSON *args)
+{
+    (void)args;
+    net_status_t st;
+    net_get_status(&st);
+    char ssid[33];
+    net_get_ssid(ssid);
+    int8_t rssi = 0;
+    const bool have_rssi = net_get_rssi(&rssi);
+    const char *state;
+    char sentence[128];
+    if (net_in_setup()) {
+        state = "hotspot";
+        snprintf(sentence, sizeof(sentence), "The setup hotspot is open.");
+    } else if (st.testing) {
+        state = "testing";
+        snprintf(sentence, sizeof(sentence), "Testing the connection to %s…", ssid);
+    } else if (st.ip[0] != '\0') {
+        state = "connected";
+        snprintf(sentence, sizeof(sentence), "Connected to %s (%s).", ssid, st.ip);
+    } else if (st.saved) {
+        state = "connecting";
+        snprintf(sentence, sizeof(sentence), "Not connected. The light keeps trying to reach %s.", ssid);
+    } else {
+        state = "none";
+        snprintf(sentence, sizeof(sentence), "No Wi-Fi set up. The light runs on Bluetooth only.");
+    }
+    char text[sizeof(st.message) + sizeof(sentence) + 1];
+    if (st.message[0] != '\0') {
+        snprintf(text, sizeof(text), "%s %s", st.message, sentence);
+    } else {
+        snprintf(text, sizeof(text), "%s", sentence);
+    }
+    cJSON *data = cJSON_CreateObject();
+    if (data == NULL) {
+        reply_err(r, "internal", "The light is low on memory. Please try again");
+        return;
+    }
+    cJSON_AddStringToObject(data, "state", state);
+    cJSON_AddStringToObject(data, "ssid", ssid);
+    cJSON_AddStringToObject(data, "ip", st.ip);
+    if (have_rssi) {
+        cJSON_AddNumberToObject(data, "rssi", rssi);
+    } else {
+        cJSON_AddNullToObject(data, "rssi");
+    }
+    cJSON_AddStringToObject(data, "text", text);
+    reply_ok(r, data);
+}
+
+/* {} -> {networks:[{ssid, rssi, secure}]}. Blocks the worker for a few seconds, like the web scan. */
+static void op_wifi_scan(req_t *r, cJSON *args)
+{
+    (void)args;
+    net_ap_t *aps = heap_caps_calloc(SCAN_RESULTS, sizeof(*aps), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (aps == NULL) {
+        reply_err(r, "internal", "The light is low on memory. Please try again");
+        return;
+    }
+    size_t n = 0;
+    const esp_err_t err = net_scan(aps, SCAN_RESULTS, &n);
+    if (err != ESP_OK) {
+        heap_caps_free(aps);
+        if (err == ESP_ERR_NO_MEM) {
+            reply_err(r, "internal", "The light is low on memory. Please try again");
+        } else {
+            reply_err(r, "busy", NOT_NOW_TEXT); /* test running, or the radio refused */
+        }
+        return;
+    }
+    /* strongest first (at most SCAN_RESULTS: a simple insertion sort) */
+    for (size_t i = 1; i < n; i++) {
+        const net_ap_t ap = aps[i];
+        size_t j = i;
+        while (j > 0 && aps[j - 1].rssi < ap.rssi) {
+            aps[j] = aps[j - 1];
+            j--;
+        }
+        aps[j] = ap;
+    }
+    cJSON *data = cJSON_CreateObject();
+    cJSON *list = data != NULL ? cJSON_AddArrayToObject(data, "networks") : NULL;
+    size_t budget = 32; /* {"networks":[]} and the reply envelope */
+    for (size_t i = 0; list != NULL && i < n; i++) {
+        /* names are valid UTF-8 without control characters (net_scan()): cJSON escapes at most " and \ */
+        const size_t need = 2 * strlen(aps[i].ssid) + 48;
+        if (budget + need > SCAN_JSON_BUDGET) {
+            break; /* the weakest ones are left out */
+        }
+        budget += need;
+        cJSON *item = cJSON_CreateObject();
+        if (item == NULL) {
+            break;
+        }
+        cJSON_AddStringToObject(item, "ssid", aps[i].ssid);
+        cJSON_AddNumberToObject(item, "rssi", aps[i].rssi);
+        cJSON_AddBoolToObject(item, "secure", aps[i].secure);
+        cJSON_AddItemToArray(list, item);
+    }
+    heap_caps_free(aps);
+    if (list == NULL) {
+        cJSON_Delete(data);
+        reply_err(r, "internal", "The light is low on memory. Please try again");
+        return;
+    }
+    reply_ok(r, data);
+}
+
+/* {ssid, password} -> {message} at once; the result follows as a settings event. The request strings (password)
+ * are wiped by delete_wiped(); net_connect() wipes its own copy. */
+static void op_wifi_set(req_t *r, cJSON *args)
+{
+    if (update_unconfirmed()) {
+        reply_err(r, "busy", UNCONFIRMED_TEXT);
+        return;
+    }
+    const cJSON *ssid = cJSON_GetObjectItemCaseSensitive(args, "ssid");
+    const cJSON *pw = cJSON_GetObjectItemCaseSensitive(args, "password");
+    const char *password = cJSON_IsString(pw) ? pw->valuestring : NULL;
+    if (!cJSON_IsString(ssid) || (pw != NULL && !cJSON_IsNull(pw) && password == NULL) ||
+        !wifi_cred_valid(ssid->valuestring, password)) {
+        reply_err(r, "bad_request", WIFI_CRED_TEXT);
+        return;
+    }
+    const bool hotspot = net_in_setup(); /* emergency path: a successful test restarts the light */
+    const esp_err_t err = net_connect(ssid->valuestring, password != NULL ? password : "");
+    if (err == ESP_ERR_INVALID_ARG) {
+        reply_err(r, "bad_request", WIFI_CRED_TEXT);
+        return;
+    }
+    if (err != ESP_OK) {
+        reply_err(r, "busy", NOT_NOW_TEXT);
+        return;
+    }
+    char msg[112];
+    snprintf(msg, sizeof(msg), "Testing the connection to %.32s. This can take up to 30 seconds.", ssid->valuestring);
+    cJSON *data = cJSON_CreateObject();
+    cJSON_AddStringToObject(data, "message", msg);
+    if (hotspot) {
+        cJSON_AddTrueToObject(data, "restart");
+    }
+    ESP_LOGI(TAG, "connection %u: Wi-Fi change requested", r->conn);
+    reply_ok(r, data);
+}
+
+/* {} -> {message}: forget the Wi-Fi live, the light runs on Bluetooth only. */
+static void op_wifi_forget(req_t *r, cJSON *args)
+{
+    (void)args;
+    if (update_unconfirmed()) {
+        reply_err(r, "busy", UNCONFIRMED_TEXT);
+        return;
+    }
+    if (net_forget() != ESP_OK) {
+        reply_err(r, "busy", NOT_NOW_TEXT);
+        return;
+    }
+    ESP_LOGI(TAG, "connection %u: Wi-Fi forget requested", r->conn);
+    cJSON *data = cJSON_CreateObject();
+    cJSON_AddStringToObject(data, "message", "Wi-Fi forgotten. The light now runs on Bluetooth only.");
+    reply_ok(r, data);
+}
+
+/* {password} -> {message}: set or change the web admin password (admin phone, no setup window). */
+static void op_auth_set_admin(req_t *r, cJSON *args)
+{
+    const cJSON *pw = cJSON_GetObjectItemCaseSensitive(args, "password");
+    bool changed = false;
+    const auth_result_t res = auth_set_admin_from_phone(cJSON_IsString(pw) ? pw->valuestring : NULL, &changed);
+    switch (res) {
+    case AUTH_OK: {
+        cJSON *data = cJSON_CreateObject();
+        cJSON_AddStringToObject(data, "message",
+                                changed ? "Admin password changed. Admins logged in on the web page must log in again."
+                                        : "Admin password set. Use it to log in on the light's web page.");
+        reply_ok(r, data);
+        return;
+    }
+    case AUTH_ERR_INVALID:
+        reply_err(r, "bad_request", "The password must be 1 to 128 characters (bytes)");
+        return;
+    case AUTH_ERR_SAME:
+        reply_err(r, "bad_request", "Admin and user password must be different");
+        return;
+    case AUTH_ERR_DAMAGED:
+        reply_err(r, "damaged",
+                  "The light's saved data is damaged. It needs a factory reset: plug it in and unplug it within 5 s, "
+                  "four times, then leave it plugged in");
+        return;
+    default:
+        reply_err(r, "internal", "Saving failed. Please try again");
         return;
     }
 }
@@ -988,6 +1228,12 @@ static const struct {
     { "state.set", op_state_set },
     { "auth.elevate", op_auth_elevate },
     { "pair.open", op_pair_open },
+    { "settings.schema", op_settings_schema },
+    { "wifi.get", op_wifi_get },
+    { "wifi.scan", op_wifi_scan },
+    { "wifi.set", op_wifi_set },
+    { "wifi.forget", op_wifi_forget },
+    { "auth.set_admin", op_auth_set_admin },
 };
 
 /* Overwrite every string in the tree (a request may hold a password). Depth is bounded by JSON_DEPTH_MAX. */
@@ -1174,21 +1420,62 @@ static void send_state_events(void)
     }
 }
 
+/* net listener (event or net task): only marks and wakes. */
+static void on_net_change(void)
+{
+    atomic_store(&s_settings_dirty, true);
+    wake_worker();
+}
+
+/* {"ev":"settings","ids":["wifi"]} sealed to every session of a phone that is still paired: the app reads the
+ * info items with these ids again. */
+static void send_settings_events(void)
+{
+    for (int i = 0; i < MAX_CONNS; i++) {
+        if (!s_sess[i].used) {
+            continue;
+        }
+        if (!phones_exists(s_sess[i].phone_id)) {
+            session_end(&s_sess[i], "phone forgotten");
+            continue;
+        }
+        cJSON *ev = cJSON_CreateObject();
+        cJSON *ids = ev != NULL ? cJSON_AddArrayToObject(ev, "ids") : NULL;
+        if (ids == NULL) {
+            cJSON_Delete(ev);
+            return;
+        }
+        cJSON_AddStringToObject(ev, "ev", "settings");
+        cJSON_AddItemToArray(ids, cJSON_CreateString("wifi"));
+        send_sealed(&s_sess[i], ev);
+    }
+}
+
 static int64_t now_ms(void)
 {
     return esp_timer_get_time() / 1000;
+}
+
+/* Wait at most until a pending, throttled event may go out. */
+static TickType_t event_wait(TickType_t wait, atomic_bool *dirty, int64_t last_ms)
+{
+    if (!atomic_load(dirty)) {
+        return wait;
+    }
+    const int64_t due = last_ms + EVENT_MIN_MS - now_ms();
+    const TickType_t t = due > 0 ? pdMS_TO_TICKS((uint32_t)due) + 1 : 0;
+    return t < wait ? t : wait;
 }
 
 static void worker_task(void *arg)
 {
     (void)arg;
     int64_t last_event_ms = -EVENT_MIN_MS;
+    int64_t last_settings_ms = -EVENT_MIN_MS;
     for (;;) {
         TickType_t wait = pdMS_TO_TICKS(IDLE_WAIT_MS);
-        if (atomic_load(&s_state_dirty)) {
-            const int64_t due = last_event_ms + EVENT_MIN_MS - now_ms();
-            wait = due > 0 ? pdMS_TO_TICKS((uint32_t)due) + 1 : 0;
-        }
+        wait = event_wait(wait, &s_state_dirty, last_event_ms);
+        wait = event_wait(wait, &s_settings_dirty, last_settings_ms);
         ble_msg_t m;
         if (xQueueReceive(s_queue, &m, wait) == pdTRUE) {
             if (m.data == NULL) {
@@ -1214,12 +1501,22 @@ static void worker_task(void *arg)
             last_event_ms = now_ms();
             send_state_events();
         }
+        if (atomic_load(&s_settings_dirty) && now_ms() - last_settings_ms >= EVENT_MIN_MS) {
+            atomic_store(&s_settings_dirty, false);
+            last_settings_ms = now_ms();
+            send_settings_events();
+        }
     }
 }
 
 bool ble_had_authenticated_request(void)
 {
     return atomic_load(&s_had_auth);
+}
+
+bool ble_alive(void)
+{
+    return atomic_load(&s_alive);
 }
 
 int ble_connection_count(void)
@@ -1255,6 +1552,9 @@ esp_err_t ble_start(void)
                         ESP_ERR_NO_MEM, TAG, "worker task");
     if (light_add_listener(on_light_change) != ESP_OK) {
         ESP_LOGW(TAG, "no light listener: the app gets no state events"); /* requests still work */
+    }
+    if (net_add_listener(on_net_change) != ESP_OK) {
+        ESP_LOGW(TAG, "no Wi-Fi listener: the app gets no settings events");
     }
 
     esp_err_t err = nimble_port_init();

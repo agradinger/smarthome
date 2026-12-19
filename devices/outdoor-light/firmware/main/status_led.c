@@ -22,6 +22,8 @@ typedef struct {
 static const pattern_t P_OK = { "#", "on: all fine" };
 static const pattern_t P_SETUP = { "##########..........", "slow blink: hotspot waiting for setup" };
 static const pattern_t P_CONNECTING = { "##..", "fast blink: connecting to the Wi-Fi" };
+static const pattern_t P_BLE_ONLY = { "#############################.",
+                                      "on with a short gap every 3 s: Bluetooth only / Wi-Fi not reachable" };
 static const pattern_t P_NO_WEB = { "#.#.................", "double flash: Wi-Fi ok, web server not running" };
 static const pattern_t P_EXPIRED = { "#.................................................",
                                      "short flash every 5 s: hotspot timed out, re-plug" };
@@ -47,10 +49,12 @@ static const pattern_t *current_pattern(void)
     case NET_SETUP_EXPIRED:
         return &P_EXPIRED;
     case NET_NORMAL:
+    case NET_NO_WIFI:
     default: {
         int8_t rssi;
         if (!net_get_rssi(&rssi)) {
-            return &P_CONNECTING;
+            /* fast blink only during a test and shortly after boot or loss, then steady (no endless blinking) */
+            return st.searching ? &P_CONNECTING : &P_BLE_ONLY;
         }
         return web_is_running() ? &P_OK : &P_NO_WEB;
     }

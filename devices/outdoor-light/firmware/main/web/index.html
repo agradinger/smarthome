@@ -286,7 +286,7 @@
 
   <div class="card">
     <h2>Reset</h2>
-    <div class="muted">Reset Wi-Fi: the light then opens its setup hotspot.</div>
+    <div class="muted">Reset Wi-Fi: the light restarts and runs on Bluetooth only. Set a new Wi-Fi in the app (Settings → Wi-Fi).</div>
     <button class="btn warn" type="button" id="wifi_reset">Reset Wi-Fi</button>
     <div class="muted" style="margin-top:16px">Erase passwords, paired phones, name and certificate. Wi-Fi stays. Afterwards set a new admin password within the first 30 minutes.</div>
     <button class="btn warn" type="button" id="acc_reset">Reset accounts &amp; settings (Wi-Fi stays)</button>
@@ -401,7 +401,7 @@ function showLogin(setup) {
       $("blocked_text").textContent = "The admin password can only be set within the first 30 minutes after power-on. Unplug briefly, plug back in and reload this page.";
     } else {
       $("blocked_title").textContent = "Data damaged – factory reset needed (power cycle 5×)";
-      $("blocked_text").textContent = "Factory reset needed: plug in, unplug again within 5 s – four times. Leave it plugged in the fifth time. Then set the light up again through its hotspot.";
+      $("blocked_text").textContent = "Factory reset needed: plug in, unplug again within 5 s – four times. Leave it plugged in the fifth time. Then set the light up again with the app over Bluetooth.";
     }
   } else {
     form.hidden = false;
@@ -905,7 +905,7 @@ $("ota_btn").onclick = () => {
 };
 
 $("wifi_reset").onclick = async () => {
-  if (!confirm("Really reset Wi-Fi? The light restarts and must be set up again through its hotspot.")) return;
+  if (!confirm("Really reset Wi-Fi? The light restarts without Wi-Fi. Set a new Wi-Fi with the app over Bluetooth.")) return;
   try { const j = await post("/api/wifi/reset"); alert(j.message); } catch (e) { alert("Error: " + e.message); }
 };
 

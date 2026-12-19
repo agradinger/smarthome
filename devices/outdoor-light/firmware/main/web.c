@@ -300,6 +300,8 @@ static const char *state_name(net_state_t st)
         return "expired";
     case NET_NORMAL:
         return "normal";
+    case NET_NO_WIFI:
+        return "no_wifi";
     }
     return "unknown";
 }

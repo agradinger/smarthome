@@ -8,6 +8,7 @@ on:
     paths:
       - "app/**"
       - "devices/outdoor-light/firmware/main/schema.json" # the app tests check it
+      - "devices/outdoor-light/firmware/main/settings_schema.json" # the app tests check it
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 

@@ -24,8 +24,10 @@
   <div class="hero">
     <img src="icons/icon-192.png" alt="">
     <h1>Needs Chrome on Android</h1>
-    <div class="muted">This app talks to the light over Bluetooth. Open it in Chrome on an Android phone
-      (or Chrome / Edge on a computer). iPhone browsers do not offer Web Bluetooth.</div>
+    <div class="muted">This app talks to the light over Bluetooth, and this browser cannot do that.
+      Samsung Internet, Firefox and iPhone browsers do not support it.
+      Open this page in <b>Chrome</b> on an Android phone and install the app from there
+      (Chrome menu → "Install app" or "Add to Home screen"). On a computer, Chrome or Edge work too.</div>
   </div>
 </section>
 
@@ -77,6 +79,7 @@
     <h1><span id="light_title"></span><span class="sub" id="light_sub"></span></h1>
   </header>
   <div class="card" id="light_card"></div>
+  <div id="settings_box" hidden></div>
   <button class="btn sec" type="button" id="light_forget">Forget this light</button>
 </section>
 

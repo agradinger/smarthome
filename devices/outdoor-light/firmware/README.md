@@ -47,15 +47,38 @@ update (OTA), recovery only by the automatic rollback, logs only in the admin ar
 
 ## First setup
 
-1. Without a saved Wi-Fi the light opens the open hotspot **Outdoor-Light-XXXX** (at most 15 minutes).
-2. Connect with the phone, the setup page opens (otherwise http://192.168.4.1).
-3. Tap your Wi-Fi network (or type the name of a hidden one), enter the password, tap "Connect".
-4. The light tests the connection, saves it only if it works, and restarts 15 s later.
+The light is set up with the app over Bluetooth (Chrome on Android, see [`app/`](../../../app/README.md)).
+
+1. Plug the light in. Without a saved Wi-Fi it runs on **Bluetooth only**: no hotspot, the status LED is on with a
+   short dark gap every 3 s.
+2. Within 5 minutes open the app, tap **Add a light** and pair (compare the picture). The first phone of a light
+   without an admin password and without an admin phone becomes the **admin phone**.
+3. In the app: Settings → **Wi-Fi** → **Search**, pick your network (or type the name of a hidden one), enter the
+   password, tap **Connect**. The light tests the connection and saves it only if it works; it does not restart.
+   The status then reads "Connected to <network> (<IP>)".
+4. Settings → **Admin password**: the password for the light's web page. Alternatively set it on the web page
+   itself, only while none exists and only within the first **30 minutes** after power-on. After that the page shows
+   "Time window expired – unplug the light briefly and plug it back in".
 5. On your home Wi-Fi open **https://outdoor-light-xxxx** (or https://IP). If your router does not resolve device names,
    use https://outdoor-light-xxxx.local. The first time, the browser warns about
    the certificate – normal, the light creates it itself: "Advanced" → "Proceed to …".
-6. **Set the admin password**: only while none exists and only within the first **30 minutes** after power-on.
-   After that, "Time window expired – unplug the light briefly and plug it back in" appears.
+
+**Emergency path, only if no Wi-Fi is saved and Bluetooth does not start** (the light is built in without USB): the
+light opens the open hotspot **Outdoor-Light-XXXX** (at most 15 minutes). If Bluetooth starts but is not up 60 s
+later, the light restarts once by itself into this hotspot; the next power-on tries Bluetooth again. Connect with
+the phone, the setup page opens (otherwise http://192.168.4.1). Tap your Wi-Fi network (or type the name of a hidden
+one), enter the password, tap "Connect". The light tests the connection, saves it only if it works, and restarts
+15 s later.
+
+**Saved Wi-Fi out of reach** (router off, light taken elsewhere): the light keeps working over Bluetooth. It retries
+after 2 s, doubling up to 60 s, for 10 minutes after the start or after the Wi-Fi was lost, then every 5 minutes. The
+status LED blinks fast only in the first 2 minutes of that (and while a connection test runs), then stays on with a
+short dark gap every 3 s.
+
+**Status LED** (on the board): steady = all fine; steady with a short dark gap every 3 s = Bluetooth only; fast
+blink = testing a Wi-Fi, or searching for the saved one (first 2 minutes); slow blink = hotspot waiting for setup;
+double flash every 2 s = Wi-Fi ok but the web page is not running; short flash every 5 s = hotspot timed out, unplug
+the light and plug it in again.
 
 ## Use, name and roles
 
@@ -83,15 +106,23 @@ update (OTA), recovery only by the automatic rollback, logs only in the admin ar
 The app in [`app/`](../../../app/README.md) (on GitHub Pages) controls the light over Bluetooth LE, also without Wi-Fi.
 
 - **Pairing**: the light accepts new phones only for **5 minutes after plugging it in** (a restart or crash does not
-  count) or after an admin pressed **Open pairing** (Admin area → "Phones"; the app has no button for it).
-  Within such a window there are **3 tries**. Hold the phone **close to the light** (otherwise "too far").
+  count) or after an admin pressed **Open pairing** (app on an admin phone: Settings → "Phones"; web page: Admin area →
+  "Phones").
+  Within such a window there are **3 tries**. Hold the phone **close to the light** (signal at least -75 dBm,
+  otherwise "too far").
   Light and phone show a picture of red, green, blue and white stripes: compare them and tap **Matches** if they
   look the same, otherwise **Does not match**. Each try ends after 2 minutes at the latest.
-  If pairing is closed: unplug the light and plug it back in once (slowly: 5 quick power cycles are a factory
-  reset) or press **Open pairing**.
+  If pairing is closed: unplug the light and plug it back in once (not several times quickly: 5 quick power
+  cycles are a factory reset) or press **Open pairing**.
 - **Phones and roles**: at most 8 phones. The first phone becomes an **admin phone** if the light has neither an
   admin password nor an admin phone yet; every other phone is a **user phone** (light only). A user phone becomes an
-  admin phone with the admin password (counts toward the login block like a wrong login).
+  admin phone with the admin password (app: Settings → "Become admin"; a wrong one counts toward the login block like
+  a wrong login).
+- **Settings in the app**: an admin phone sees **Wi-Fi** (status, Search, Connect, Forget Wi-Fi), **Phones** (Open
+  pairing) and **Admin password** (set or change it, without the 30-minute window; web logins as admin end). A user
+  phone sees only **Become admin**. Wi-Fi changes take effect without a restart; while a new firmware is not yet
+  confirmed (see Rollback) the light refuses them. Name, user password, forgetting phones and diagnostics stay on the
+  web page.
 - Admin area → "Phones": number of phones, **Open pairing** (5 min), **Forget all phones**. Forgotten phones must pair
   again. "Reset accounts & settings" and the factory reset forget all phones as well.
 - If pairing seems to fail right at the end (Bluetooth dropped just as the light confirmed), the light may have kept
@@ -109,11 +140,13 @@ the left and blue on the right for 10 s.
 
 - **Accounts & settings** (Admin area): erases passwords, logins, paired phones, name, certificate and the saved
   light. Wi-Fi stays.
-  Afterwards set an admin password again within the first 30 minutes.
-- **Reset Wi-Fi** (Admin area): restart into the hotspot.
+  Afterwards pair a phone again (the first one becomes the admin phone) or set an admin password on the web page
+  within the first 30 minutes.
+- **Reset Wi-Fi** (Admin area): erases the Wi-Fi and restarts; the light then runs on Bluetooth only, set a new Wi-Fi
+  in the app. An admin phone can do the same without a restart: Settings → Wi-Fi → **Forget Wi-Fi**.
 - **Factory reset without the website**: plug in, unplug again within 5 s – do that four times. Leave it plugged in
-  the fifth time: Wi-Fi, passwords, logins, paired phones, name, certificate and the saved light are erased, the
-  hotspot starts.
+  the fifth time: Wi-Fi, passwords, logins, paired phones, name, certificate and the saved light are erased. The light
+  starts on Bluetooth only with the pairing window open: set it up again as under "First setup".
 
 ## Update (OTA)
 
@@ -124,12 +157,12 @@ If a rejected upload ends with "Connection lost", the file was wrong.
 ## Rollback
 
 A new firmware confirms itself only if the light started **and** HTTPS runs within 5 minutes (IP and server; the
-setup hotspot does not count). Otherwise the old firmware runs again automatically; also after a crash or a power cut
-before the confirmation. The light is built in without USB, so the web update is the only way to install a fix: an
-image must prove that HTTPS works before it is kept. Only HTTPS confirms an update, a Bluetooth connection does not.
-A failed Bluetooth start does not stop Wi-Fi and HTTPS (it is only logged). Install updates at home: the light
-confirms the update as soon as HTTPS runs (usually within 30 seconds), so once its web page loads again, the update
-is kept.
+setup hotspot and Bluetooth-only mode do not count). Otherwise the old firmware runs again automatically; also after
+a crash or a power cut before the confirmation. The light is built in without USB, so the web update is the only way
+to install a fix: an image must prove that HTTPS works before it is kept. Only HTTPS confirms an update, a Bluetooth
+connection does not. A failed Bluetooth start does not stop Wi-Fi and HTTPS (it is only logged). Install updates at
+home: the light confirms the update as soon as HTTPS runs (usually within 30 seconds), so once its web page loads
+again, the update is kept. Until then the app cannot change or forget the Wi-Fi ("busy").
 
 ## Diagnostics
 

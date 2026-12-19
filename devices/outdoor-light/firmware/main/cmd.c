@@ -5,6 +5,8 @@
 /* EMBED_TXTFILES adds a terminating NUL that is not part of the file */
 extern const char cmd_schema_start[] asm("_binary_schema_json_start");
 extern const char cmd_schema_end[] asm("_binary_schema_json_end");
+extern const char cmd_settings_start[] asm("_binary_settings_schema_json_start");
+extern const char cmd_settings_end[] asm("_binary_settings_schema_json_end");
 
 /* Optional integer 0..255: sets *present and *out if given. Returns false if present but invalid. */
 static bool read_channel(const cJSON *root, const char *key, bool *present, uint8_t *out)
@@ -90,4 +92,9 @@ cJSON *cmd_schema_json(void)
     size_t len = 0;
     const char *text = cmd_schema_text(&len);
     return cJSON_ParseWithLength(text, len);
+}
+
+cJSON *cmd_settings_schema_json(void)
+{
+    return cJSON_ParseWithLength(cmd_settings_start, (size_t)(cmd_settings_end - cmd_settings_start - 1));
 }

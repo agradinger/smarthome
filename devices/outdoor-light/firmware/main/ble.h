@@ -44,6 +44,12 @@ esp_err_t ble_send(uint16_t conn_handle, const uint8_t *msg, size_t len);
 /** True once a paired phone's sealed request passed tag, counter and phone checks. Unused until stage C (updates over Bluetooth). */
 bool ble_had_authenticated_request(void);
 
+/**
+ * True once Bluetooth works: advertising started or a phone connected. Without saved Wi-Fi the light falls back
+ * to the setup hotspot if this stays false (net.c, NET_BLE_CHECK_MS).
+ */
+bool ble_alive(void);
+
 /** Connected phones right now (diagnostics). */
 int ble_connection_count(void);
 

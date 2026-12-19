@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 
 const MESSAGES = {
   // Same wording as the light's own message (main/pair.c): keep the two in step.
-  pairing_closed: "Pairing is closed. Unplug the light and plug it back in once (slowly: 5 quick power cycles reset it), or press \"Open pairing\" on the light's web page.",
+  pairing_closed: "Pairing is closed. Unplug the light and plug it back in once (not several times quickly, that resets it), or press \"Open pairing\" in the app on an admin phone or on the light's web page.",
   phones_full: "This light cannot take any more phones. An admin can clear them with \"Forget all phones\" on the light's web page.",
   busy: "The light is busy with another phone. Please try again in a moment.",
   auth_required: "This light no longer knows this phone. Forget it here and pair again.",
@@ -29,10 +29,13 @@ const MESSAGES = {
   internal: "The light had a problem. Please try again.",
 };
 const errText = (e) => (e && MESSAGES[e.code]) || (e && e.message) || (e && e.code) || String(e);
+const RESTART_WAIT_MS = 20000; // a reply with restart: true, then reconnect
+const roleName = (light) => (light.role === "admin" ? "Admin" : "User");
 
 let client = null; // connected Client
 let current = null; // the stored light on the light screen
 let ui = null;
+let settingsUi = null;
 let sender = null;
 let pairRun = null;
 let pairTick = null;
@@ -64,6 +67,7 @@ function busy(text, action) {
 function hangUp() {
   current = null;
   if (ui) { ui.destroy(); ui = null; }
+  if (settingsUi) { settingsUi.destroy(); settingsUi = null; }
   if (sender) { sender.cancel(); sender = null; }
   if (client) {
     const c = client;
@@ -292,8 +296,16 @@ async function openSession(c, light, bleId) {
     const sd = await c.request("schema.get");
     const schema = sd && sd.controls ? sd : sd && sd.schema;
     const st = await c.request("state.get");
+    let settings = null;
+    if (Array.isArray(hello.ops) && hello.ops.includes("settings.schema")) {
+      try {
+        settings = await c.request("settings.schema");
+      } catch (e) {
+        if (flow === flowId && client === c) toast("Settings could not be loaded: " + errText(e), true);
+      }
+    }
     if (flow !== flowId || client !== c) return;
-    showLight(c, light, hello, schema, valuesOf(st));
+    showLight(c, light, hello, schema, valuesOf(st), settings);
   } catch (e) {
     if (flow === flowId) goHome(errText(e), true);
   }
@@ -302,10 +314,10 @@ async function openSession(c, light, bleId) {
 // state.get / state.set answer with the values, or with {values}.
 const valuesOf = (d) => (d && d.values && typeof d.values === "object" ? d.values : d);
 
-function showLight(c, light, hello, schema, values) {
+function showLight(c, light, hello, schema, values, settings) {
   current = light;
   $("light_title").textContent = light.name;
-  $("light_sub").textContent = (light.role === "admin" ? "Admin" : "User") + " · Bluetooth";
+  $("light_sub").textContent = roleName(light) + " · Bluetooth";
   showView("light");
   sender = OLUI.sender(async (part) => {
     try {
@@ -318,9 +330,47 @@ function showLight(c, light, hello, schema, values) {
   ui = OLUI.render($("light_card"), schema, { onChange: sender.change, busy: sender.busy, switchHost: $("light_header") });
   ui.update(values);
   ui.redraw();
+  showSettings(c, light, settings);
   c.onEvent = (ev) => {
     if (ev.ev === "state" && ev.values && ui) ui.update(ev.values);
+    if (ev.ev === "settings" && Array.isArray(ev.ids) && settingsUi) settingsUi.refresh(ev.ids);
   };
+}
+
+// Settings from the light (settings_schema.json); only the groups of this phone's role.
+function showSettings(c, light, settings) {
+  if (settingsUi) { settingsUi.destroy(); settingsUi = null; }
+  $("settings_box").hidden = !settings;
+  if (!settings) return;
+  try {
+    settingsUi = OLUI.renderSettings($("settings_box"), settings, {
+      role: light.role === "admin" ? "admin" : "user",
+      request: (op, args) => c.request(op, args),
+      // "busy" of a setting carries the light's own reason (e.g. update not confirmed yet)
+      errText: (e) => (e && e.code === "busy" && e.message && e.message !== "busy" ? e.message : errText(e)),
+      onRole: (role) => {
+        if (role === light.role || current !== light) return;
+        light.role = role;
+        putLight(light).catch((e) => toast("The new role could not be saved on this phone: " + errText(e), true));
+        $("light_sub").textContent = roleName(light) + " · Bluetooth";
+        toast(role === "admin" ? "This phone is an admin phone now." : "This phone is a user phone now.");
+        showSettings(c, light, settings);
+      },
+      onRestart: () => waitForRestart(light),
+    });
+  } catch (e) {
+    $("settings_box").hidden = true;
+    toast("Settings could not be shown. The app may need an update.", true);
+  }
+}
+
+// The light restarts: hang up, wait, then connect again.
+function waitForRestart(light) {
+  const flow = ++flowId;
+  stopPairing();
+  hangUp();
+  busy("The light restarts…");
+  setTimeout(() => { if (flow === flowId) openLight(light); }, RESTART_WAIT_MS);
 }
 
 $("light_back").onclick = () => goHome();

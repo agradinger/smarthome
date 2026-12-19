@@ -5,5 +5,6 @@ idf_component_register(SRCS "app_main.c" "auth.c" "ble.c" "cmd.c" "hub.c" "light
                                      esp_https_server esp_timer app_update esp_app_format bootloader_support
                                      nvs_flash log esp_driver_gpio bt
                        EMBED_TXTFILES "web/index.html" "web/setup.html" "web/manifest.webmanifest" "schema.json"
+                                      "settings_schema.json"
                                       "../../../../app/ui.js"
                        EMBED_FILES "web/icon-192.png" "web/icon-512.png")

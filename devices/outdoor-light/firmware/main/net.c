@@ -9,6 +9,7 @@
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "esp_attr.h"
 #include "esp_check.h"
 #include "esp_event.h"
 #include "esp_log.h"
@@ -22,13 +23,15 @@
 #include "settings.h"
 #include "dns_server.h"
 #include "lamp_core.h"
+#include "lamp_name.h"
+#include "lamp_net_policy.h"
 
 #define CONNECT_TIMEOUT_MS 20000
 #define SETUP_DONE_DELAY_US (15ULL * 1000 * 1000) /* success page stays readable, then restart */
 #define AP_MAX_CLIENTS 2
 #define AP_CHANNEL 1
-#define BACKOFF_MIN_MS 2000
-#define BACKOFF_MAX_MS 60000
+#define LISTENERS_MAX 2
+#define FORCE_HOTSPOT_MAGIC 0x4F4C4850u /* RTC_NOINIT flag: random after power-on, so a magic value */
 #define RESET_DELAY_MS 500 /* let the HTTP response go out first */
 #define SCAN_MAX 20
 #define NET_TASK_STACK 4096
@@ -44,7 +47,16 @@ typedef enum {
     CMD_SETUP_DONE,
     CMD_SETUP_TIMEOUT,
     CMD_WIFI_RESET,
+    CMD_FORGET,
+    CMD_BLE_CHECK,
 } net_cmd_t;
+
+/* Live change in NET_NORMAL / NET_NO_WIFI (app over Bluetooth), queued or running in the net task */
+typedef enum {
+    LIVE_IDLE,
+    LIVE_TESTING,
+    LIVE_FORGETTING,
+} live_op_t;
 
 static const char *TAG = "net";
 
@@ -65,13 +77,26 @@ static char s_id_name[40];
 static char s_id_slug[40];
 static char s_id_hub[16];
 static char s_id_version[32];
+static bool s_driver_cred; /* the driver has its own flash copy of credentials (older firmware); net task only */
+static bool (*s_ble_alive)(void);  /* Bluetooth-only mode: is Bluetooth up? */
+static esp_timer_handle_t s_ble_check_timer;
+/* Set just before the internal restart when Bluetooth never came up in Bluetooth-only mode; consumed at the next
+ * boot (net_start()), which then opens the setup hotspot once. Survives esp_restart(), not a power cut. */
+static RTC_NOINIT_ATTR uint32_t s_force_hotspot;
+static portMUX_TYPE s_listener_mux = portMUX_INITIALIZER_UNLOCKED;
+static net_listener_t s_listeners[LISTENERS_MAX];
+static size_t s_n_listeners;
 
 /* Protected by s_lock */
 static net_state_t s_state = NET_SETUP_IDLE;
+static bool s_ready;          /* net_start() done: live changes possible */
 static bool s_provisioned;    /* saved Wi-Fi: reconnect with backoff */
 static bool s_attempt_active; /* connection test running: retry immediately */
 static bool s_scanning;
-static uint32_t s_backoff_ms = BACKOFF_MIN_MS;
+static live_op_t s_live_op;
+static char s_test_ssid[33];   /* SSID of the queued or running live test */
+static uint32_t s_backoff_ms;  /* last reconnect delay, 0 = none since the last IP address */
+static int64_t s_lost_ms;      /* boot or the last loss of the IP address (backoff, LED) */
 static uint16_t s_last_reason;
 static char s_message[80];
 static wifi_config_t s_try_cfg; /* pending credentials, wiped after use */
@@ -93,6 +118,24 @@ static void lock(void)
 static void unlock(void)
 {
     xSemaphoreGive(s_lock);
+}
+
+static int64_t now_ms(void)
+{
+    return esp_timer_get_time() / 1000;
+}
+
+/* Tell the listeners (outside s_lock). */
+static void notify(void)
+{
+    net_listener_t cbs[LISTENERS_MAX];
+    taskENTER_CRITICAL(&s_listener_mux);
+    const size_t n = s_n_listeners;
+    memcpy(cbs, s_listeners, sizeof(cbs));
+    taskEXIT_CRITICAL(&s_listener_mux);
+    for (size_t i = 0; i < n; i++) {
+        cbs[i]();
+    }
 }
 
 static void post_cmd(net_cmd_t cmd)
@@ -140,10 +183,15 @@ static void sntp_synced(struct timeval *tv)
     ESP_LOGI(TAG, "time synchronised");
 }
 
-/* SNTP after the first IP in normal mode: pool.ntp.org and the gateway (most routers answer NTP). */
+/* SNTP after the first IP in normal mode: pool.ntp.org and the gateway (most routers answer NTP).
+ * Called from the event task and from the net task (live change): only the first caller starts it. */
 static void start_sntp(const esp_ip4_addr_t *gw)
 {
-    if (s_sntp_started) {
+    lock();
+    const bool started = s_sntp_started;
+    s_sntp_started = true;
+    unlock();
+    if (started) {
         return;
     }
     snprintf(s_sntp_gw, sizeof(s_sntp_gw), IPSTR, IP2STR(gw));
@@ -153,17 +201,19 @@ static void start_sntp(const esp_ip4_addr_t *gw)
     const esp_err_t err = esp_netif_sntp_init(&cfg);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "SNTP: %s", esp_err_to_name(err));
+        lock();
+        s_sntp_started = false; /* the next IP address tries again */
+        unlock();
         return;
     }
-    s_sntp_started = true;
     ESP_LOGI(TAG, "SNTP started (%s, %s)", SNTP_SERVER, s_sntp_gw);
 }
 
 static void schedule_reconnect(void)
 {
     lock();
+    s_backoff_ms = wifi_backoff_next(s_backoff_ms, now_ms() - s_lost_ms);
     const uint32_t delay_ms = s_backoff_ms;
-    s_backoff_ms = s_backoff_ms * 2 > BACKOFF_MAX_MS ? BACKOFF_MAX_MS : s_backoff_ms * 2;
     unlock();
     if (esp_timer_is_active(s_reconnect_timer)) {
         return;
@@ -192,6 +242,12 @@ static void setup_timeout_cb(void *arg)
     post_cmd(CMD_SETUP_TIMEOUT);
 }
 
+static void ble_check_cb(void *arg)
+{
+    (void)arg;
+    post_cmd(CMD_BLE_CHECK);
+}
+
 static void setup_done_cb(void *arg)
 {
     (void)arg;
@@ -203,7 +259,7 @@ static const char *failure_text(uint16_t reason, bool associated)
     switch (reason) {
     case WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY:
     case WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD:
-        return "Wi-Fi security not supported (WPA2 or better needed).";
+        return "This Wi-Fi's security is not supported (WPA2 or newer is needed).";
     case WIFI_REASON_NO_AP_FOUND:
     case WIFI_REASON_NO_AP_FOUND_IN_RSSI_THRESHOLD:
         return "Wi-Fi not found. Check the name and the signal.";
@@ -251,17 +307,24 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
             break;
         case WIFI_EVENT_STA_DISCONNECTED: {
             const wifi_event_sta_disconnected_t *ev = (const wifi_event_sta_disconnected_t *)data;
-            xEventGroupClearBits(s_events, BIT_GOT_IP | BIT_ASSOC);
+            /* returns the bits before clearing */
+            const bool had_ip = (xEventGroupClearBits(s_events, BIT_GOT_IP | BIT_ASSOC) & BIT_GOT_IP) != 0;
             lock();
             s_last_reason = ev->reason;
             const bool attempt = s_attempt_active;
             const bool prov = s_provisioned;
+            if (had_ip) {
+                s_lost_ms = now_ms(); /* backoff and LED count from the loss */
+            }
             unlock();
             ESP_LOGI(TAG, "disconnected, reason %u", ev->reason);
             if (attempt) {
                 esp_wifi_connect(); /* keep trying until the test times out */
             } else if (prov) {
                 schedule_reconnect();
+            }
+            if (had_ip) {
+                notify();
             }
             break;
         }
@@ -278,7 +341,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         const ip_event_got_ip_t *ev = (const ip_event_got_ip_t *)data;
         ESP_LOGI(TAG, "got IP " IPSTR, IP2STR(&ev->ip_info.ip));
         lock();
-        s_backoff_ms = BACKOFF_MIN_MS;
+        s_backoff_ms = 0;
         unlock();
         xEventGroupSetBits(s_events, BIT_GOT_IP | BIT_EVER_IP);
         lock();
@@ -287,24 +350,35 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         if (normal) {
             start_sntp(&ev->ip_info.gw);
         }
+        notify();
     }
 }
 
 /* ---------------------------------------------------------------- net task */
 
-/* Disconnect and drop the tested credentials from RAM. A retry started by the event handler may
+/* Disconnect and set a new station config (RAM storage). A retry started by the event handler may
  * still be connecting, then set_config refuses with ESP_ERR_WIFI_STATE: disconnect again and repeat. */
-static void forget_sta_config(void)
+static esp_err_t set_sta_config(wifi_config_t *cfg)
 {
-    wifi_config_t empty = { 0 };
+    esp_err_t err = ESP_FAIL;
     for (int i = 0; i < 5; i++) {
         esp_wifi_disconnect();
         vTaskDelay(pdMS_TO_TICKS(100));
-        if (esp_wifi_set_config(WIFI_IF_STA, &empty) == ESP_OK) {
-            return;
+        err = esp_wifi_set_config(WIFI_IF_STA, cfg);
+        if (err == ESP_OK) {
+            return ESP_OK;
         }
     }
-    ESP_LOGE(TAG, "could not clear the tested Wi-Fi config");
+    return err;
+}
+
+/* Disconnect and drop the tested credentials from RAM. */
+static void forget_sta_config(void)
+{
+    wifi_config_t empty = { 0 };
+    if (set_sta_config(&empty) != ESP_OK) {
+        ESP_LOGE(TAG, "could not clear the tested Wi-Fi config");
+    }
 }
 
 /* Security and scan settings for an STA config whose SSID and password are filled in.
@@ -352,13 +426,136 @@ static bool wlan_load(wifi_config_t *cfg)
     return ok;
 }
 
+/*
+ * Live change in NET_NORMAL or NET_NO_WIFI (app over Bluetooth): test, save, switch without a restart. A failed
+ * test goes back to the previous network, or to Bluetooth only. Wipes cfg.
+ */
+static void do_connect_live(wifi_config_t *cfg)
+{
+    /* the current network (saved, or the driver's own copy), to go back to if the test fails */
+    wifi_config_t prev = { 0 };
+    if (esp_wifi_get_config(WIFI_IF_STA, &prev) != ESP_OK) {
+        wipe(&prev, sizeof(prev));
+    }
+    ESP_LOGI(TAG, "testing Wi-Fi \"%.32s\" (live, no restart)", (const char *)cfg->sta.ssid);
+
+    /* quiet: the disconnect in set_sta_config() must not start a reconnect to the previous network */
+    lock();
+    s_provisioned = false;
+    s_attempt_active = false;
+    unlock();
+    esp_timer_stop(s_reconnect_timer);
+
+    const char *failure = NULL;
+    esp_err_t err = set_sta_config(cfg);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "set STA config: %s", esp_err_to_name(err));
+        failure = "Wi-Fi name or password invalid.";
+    } else {
+        xEventGroupClearBits(s_events, BIT_GOT_IP | BIT_ASSOC);
+        lock();
+        s_attempt_active = true;
+        s_last_reason = 0;
+        unlock();
+        notify(); /* "testing" with the new name */
+        err = esp_wifi_connect();
+        EventBits_t bits = 0;
+        if (err == ESP_OK) {
+            bits = xEventGroupWaitBits(s_events, BIT_GOT_IP, pdFALSE, pdTRUE, pdMS_TO_TICKS(CONNECT_TIMEOUT_MS));
+        } else {
+            ESP_LOGE(TAG, "connect: %s", esp_err_to_name(err));
+        }
+        lock();
+        s_attempt_active = false;
+        const uint16_t reason = s_last_reason;
+        unlock();
+        if (!(bits & BIT_GOT_IP)) {
+            failure = failure_text(reason, (xEventGroupGetBits(s_events) & BIT_ASSOC) != 0);
+        }
+    }
+
+    if (failure == NULL) {
+        /* Provisioned before saving: a disconnect from now on is answered with a reconnect */
+        lock();
+        s_provisioned = true;
+        unlock();
+        err = wlan_save(cfg);
+        if (err == ESP_OK) {
+            wipe(cfg, sizeof(*cfg));
+            wipe(&prev, sizeof(prev));
+            esp_netif_ip_info_t ip = { 0 };
+            const bool have_ip = esp_netif_get_ip_info(s_sta_netif, &ip) == ESP_OK && ip.ip.addr != 0;
+            lock();
+            s_state = NET_NORMAL;
+            s_live_op = LIVE_IDLE;
+            s_message[0] = '\0';
+            unlock();
+            start_mdns();
+            if (have_ip) {
+                start_sntp(&ip.gw);
+            }
+            ESP_LOGI(TAG, "Wi-Fi saved, connected without a restart");
+            notify();
+            return;
+        }
+        ESP_LOGE(TAG, "saving Wi-Fi failed: %s", esp_err_to_name(err));
+        failure = "Could not save the Wi-Fi settings. Please try again.";
+    }
+
+    /* back to the previous network, or to Bluetooth only */
+    lock();
+    s_provisioned = false;
+    unlock();
+    esp_timer_stop(s_reconnect_timer);
+    wipe(cfg, sizeof(*cfg));
+    wifi_config_t empty = { 0 };
+    const bool back = prev.sta.ssid[0] != '\0';
+    bool restarted = false;
+    if (set_sta_config(back ? &prev : &empty) != ESP_OK) {
+        /* a connect attempt keeps refusing the config: a stopped station always takes it */
+        ESP_LOGW(TAG, "restoring the previous Wi-Fi config with a station restart");
+        esp_wifi_stop();
+        err = esp_wifi_set_config(WIFI_IF_STA, back ? &prev : &empty);
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "could not restore the previous Wi-Fi config: %s", esp_err_to_name(err));
+        }
+        lock();
+        s_provisioned = back; /* STA_START connects to it */
+        unlock();
+        err = esp_wifi_start();
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "Wi-Fi start: %s", esp_err_to_name(err));
+        }
+        restarted = true;
+    }
+    wipe(&prev, sizeof(prev));
+    lock();
+    s_provisioned = back; /* saved credentials stay: the normal reconnect path with backoff */
+    s_state = back ? NET_NORMAL : NET_NO_WIFI;
+    s_live_op = LIVE_IDLE;
+    s_backoff_ms = 0;
+    s_lost_ms = now_ms();
+    snprintf(s_message, sizeof(s_message), "%s", failure);
+    unlock();
+    ESP_LOGW(TAG, "Wi-Fi test failed, %s", back ? "back to the previous network" : "Bluetooth only");
+    if (back && !restarted && esp_wifi_connect() != ESP_OK) {
+        schedule_reconnect();
+    }
+    notify();
+}
+
 static void do_connect(void)
 {
     wifi_config_t cfg;
     lock();
     cfg = s_try_cfg;
     wipe(&s_try_cfg, sizeof(s_try_cfg));
+    const bool live = s_live_op == LIVE_TESTING;
     unlock();
+    if (live) {
+        do_connect_live(&cfg);
+        return;
+    }
 
     ESP_LOGI(TAG, "testing Wi-Fi \"%.32s\"", (const char *)cfg.sta.ssid);
     xEventGroupClearBits(s_events, BIT_GOT_IP | BIT_ASSOC);
@@ -487,6 +684,68 @@ static void do_wifi_reset(void)
     esp_restart();
 }
 
+/* Live forget (app over Bluetooth): no restart, NET_NO_WIFI afterwards. */
+static void do_forget(void)
+{
+    lock();
+    s_provisioned = false; /* no reconnect while disconnecting */
+    s_attempt_active = false;
+    unlock();
+    esp_timer_stop(s_reconnect_timer);
+    forget_sta_config();
+    esp_err_t err = settings_wlan_clear();
+    if (err != ESP_OK) {
+        err = settings_wlan_clear();
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "saved Wi-Fi could not be erased: %s", esp_err_to_name(err));
+    }
+    if (s_driver_cred) {
+        /* the driver's own copy would come back at boot (fallback in net_start()): overwrite it once */
+        wifi_config_t empty = { 0 };
+        esp_err_t derr = esp_wifi_set_storage(WIFI_STORAGE_FLASH);
+        if (derr == ESP_OK) {
+            derr = esp_wifi_set_config(WIFI_IF_STA, &empty);
+        }
+        const esp_err_t ram = esp_wifi_set_storage(WIFI_STORAGE_RAM);
+        if (ram != ESP_OK) {
+            ESP_LOGE(TAG, "Wi-Fi storage back to RAM: %s", esp_err_to_name(ram));
+        }
+        if (derr == ESP_OK) {
+            s_driver_cred = false;
+        } else {
+            ESP_LOGE(TAG, "driver Wi-Fi copy could not be erased: %s", esp_err_to_name(derr));
+            err = err != ESP_OK ? err : derr;
+        }
+    }
+    lock();
+    s_state = NET_NO_WIFI;
+    s_live_op = LIVE_IDLE;
+    s_backoff_ms = 0;
+    snprintf(s_message, sizeof(s_message), "%s",
+             err == ESP_OK ? "" : "The saved Wi-Fi could not be erased. Please try again.");
+    unlock();
+    ESP_LOGW(TAG, "Wi-Fi forgotten: Bluetooth only");
+    notify();
+}
+
+/* Bluetooth-only mode, NET_BLE_CHECK_MS after the start: without Bluetooth and Wi-Fi the light could not be
+ * reached at all (built in, no USB). Restart once into the setup hotspot; the flag is consumed at that boot. */
+static void do_ble_check(void)
+{
+    lock();
+    const bool no_wifi = s_state == NET_NO_WIFI && s_live_op == LIVE_IDLE && !s_provisioned;
+    unlock();
+    if (!no_wifi || s_ble_alive == NULL || s_ble_alive()) {
+        return;
+    }
+    ESP_LOGE(TAG, "Bluetooth did not come up within %d s and no Wi-Fi is saved: restarting into the setup hotspot",
+             (int)(NET_BLE_CHECK_MS / 1000));
+    s_force_hotspot = FORCE_HOTSPOT_MAGIC;
+    vTaskDelay(pdMS_TO_TICKS(RESET_DELAY_MS));
+    esp_restart();
+}
+
 static void net_task(void *arg)
 {
     (void)arg;
@@ -507,6 +766,12 @@ static void net_task(void *arg)
             break;
         case CMD_WIFI_RESET:
             do_wifi_reset();
+            break;
+        case CMD_FORGET:
+            do_forget();
+            break;
+        case CMD_BLE_CHECK:
+            do_ble_check();
             break;
         }
     }
@@ -576,8 +841,29 @@ static esp_err_t start_normal(void)
     return ESP_OK;
 }
 
-esp_err_t net_start(bool reset_wifi, const net_identity_t *identity)
+/* No Wi-Fi saved, Bluetooth running: the station is started but idle, no hotspot and no captive DNS. */
+static esp_err_t start_ble_only(void)
 {
+    lock();
+    s_provisioned = false;
+    s_state = NET_NO_WIFI;
+    unlock();
+    ESP_RETURN_ON_ERROR(esp_wifi_start(), TAG, "start"); /* STA_START does not connect without credentials */
+    ESP_LOGW(TAG, "no Wi-Fi saved: Bluetooth only, no hotspot. Set the Wi-Fi in the app");
+    /* if Bluetooth never comes up, the light would be unreachable: checked once */
+    const esp_err_t err = esp_timer_start_once(s_ble_check_timer, (uint64_t)NET_BLE_CHECK_MS * 1000ULL);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Bluetooth check timer: %s", esp_err_to_name(err));
+    }
+    return ESP_OK;
+}
+
+esp_err_t net_start(bool reset_wifi, bool ble_ok, bool (*ble_alive)(void), const net_identity_t *identity)
+{
+    /* one-shot: consumed at once, so the hotspot fallback never repeats on its own */
+    const bool force_hotspot = s_force_hotspot == FORCE_HOTSPOT_MAGIC;
+    s_force_hotspot = 0;
+    s_ble_alive = ble_alive;
     ESP_RETURN_ON_FALSE(s_lock == NULL, ESP_ERR_INVALID_STATE, TAG, "already started");
     ESP_RETURN_ON_FALSE(identity != NULL && identity->name != NULL && identity->slug != NULL &&
                             identity->id != NULL && identity->version != NULL,
@@ -599,9 +885,11 @@ esp_err_t net_start(bool reset_wifi, const net_identity_t *identity)
     const esp_timer_create_args_t reconnect_args = { .callback = reconnect_cb, .name = "wifi_reconnect" };
     const esp_timer_create_args_t setup_args = { .callback = setup_timeout_cb, .name = "setup_timeout" };
     const esp_timer_create_args_t done_args = { .callback = setup_done_cb, .name = "setup_done" };
+    const esp_timer_create_args_t ble_args = { .callback = ble_check_cb, .name = "ble_check" };
     ESP_RETURN_ON_ERROR(esp_timer_create(&reconnect_args, &s_reconnect_timer), TAG, "timer");
     ESP_RETURN_ON_ERROR(esp_timer_create(&setup_args, &s_setup_timer), TAG, "timer");
     ESP_RETURN_ON_ERROR(esp_timer_create(&done_args, &s_setup_done_timer), TAG, "timer");
+    ESP_RETURN_ON_ERROR(esp_timer_create(&ble_args, &s_ble_check_timer), TAG, "timer");
 
     s_sta_netif = esp_netif_create_default_wifi_sta();
     ESP_RETURN_ON_FALSE(s_sta_netif != NULL, ESP_FAIL, TAG, "STA netif");
@@ -626,6 +914,9 @@ esp_err_t net_start(bool reset_wifi, const net_identity_t *identity)
     wifi_config_t saved = { 0 };
     bool provisioned = false;
     if (!reset_wifi) {
+        /* the driver's own flash copy: a live forget must erase it too */
+        s_driver_cred = esp_wifi_get_config(WIFI_IF_STA, &saved) == ESP_OK && saved.sta.ssid[0] != '\0';
+        wipe(&saved, sizeof(saved));
         if (wlan_load(&saved)) {
             /* Own copy: hand it to the driver (RAM storage, nothing written) */
             provisioned = esp_wifi_set_config(WIFI_IF_STA, &saved) == ESP_OK;
@@ -642,10 +933,47 @@ esp_err_t net_start(bool reset_wifi, const net_identity_t *identity)
         esp_wifi_set_config(WIFI_IF_STA, &saved); /* empty config, in case restore kept it in RAM */
     }
 
+    lock();
+    s_lost_ms = now_ms(); /* backoff and LED count from the boot */
+    unlock();
     ESP_RETURN_ON_FALSE(xTaskCreate(net_task, "net", NET_TASK_STACK, NULL, 5, NULL) == pdPASS, ESP_ERR_NO_MEM, TAG,
                         "task");
 
-    return provisioned ? start_normal() : start_setup();
+    esp_err_t err;
+    if (force_hotspot && !provisioned) {
+        ESP_LOGE(TAG, "Bluetooth did not come up in the previous start: setup hotspot this time");
+    }
+    switch (net_boot_mode(provisioned, ble_ok, force_hotspot)) {
+    case NET_BOOT_STATION:
+        err = start_normal();
+        break;
+    case NET_BOOT_BLE_ONLY:
+        err = start_ble_only();
+        break;
+    case NET_BOOT_HOTSPOT:
+    default:
+        ESP_LOGW(TAG, "no Bluetooth and no Wi-Fi saved: emergency setup hotspot");
+        err = start_setup();
+        break;
+    }
+    lock();
+    s_ready = err == ESP_OK;
+    unlock();
+    return err;
+}
+
+esp_err_t net_add_listener(net_listener_t cb)
+{
+    ESP_RETURN_ON_FALSE(cb != NULL, ESP_ERR_INVALID_ARG, TAG, "cb NULL");
+    esp_err_t err = ESP_OK;
+    taskENTER_CRITICAL(&s_listener_mux);
+    if (s_n_listeners >= LISTENERS_MAX) {
+        err = ESP_ERR_NO_MEM;
+    } else {
+        s_listeners[s_n_listeners++] = cb;
+    }
+    taskEXIT_CRITICAL(&s_listener_mux);
+    return err;
 }
 
 /* ---------------------------------------------------------------- API */
@@ -656,7 +984,7 @@ bool net_in_setup(void)
         return true; /* not started: expose nothing but the setup endpoints */
     }
     lock();
-    const bool setup = s_state != NET_NORMAL;
+    const bool setup = s_state != NET_NORMAL && s_state != NET_NO_WIFI;
     unlock();
     return setup;
 }
@@ -674,6 +1002,9 @@ void net_get_status(net_status_t *status)
     lock();
     status->state = s_state;
     snprintf(status->message, sizeof(status->message), "%s", s_message);
+    status->saved = s_provisioned;
+    status->testing = s_live_op == LIVE_TESTING;
+    status->searching = wifi_led_searching(status->testing, s_provisioned, now_ms() - s_lost_ms);
     unlock();
 
     esp_netif_ip_info_t ip = { 0 };
@@ -694,6 +1025,28 @@ bool net_get_rssi(int8_t *rssi)
     return true;
 }
 
+void net_get_ssid(char ssid[33])
+{
+    ssid[0] = '\0';
+    if (s_lock == NULL) {
+        return;
+    }
+    lock();
+    const bool testing = s_live_op == LIVE_TESTING;
+    if (testing) {
+        snprintf(ssid, 33, "%s", s_test_ssid); /* also before the net task set the config */
+    }
+    unlock();
+    if (testing) {
+        return;
+    }
+    wifi_config_t cfg;
+    if (esp_wifi_get_config(WIFI_IF_STA, &cfg) == ESP_OK) {
+        snprintf(ssid, 33, "%.32s", (const char *)cfg.sta.ssid);
+    }
+    wipe(&cfg, sizeof(cfg)); /* holds the password */
+}
+
 esp_err_t net_scan(net_ap_t *out, size_t max, size_t *count)
 {
     ESP_RETURN_ON_FALSE(out != NULL && count != NULL && max > 0, ESP_ERR_INVALID_ARG, TAG, "args");
@@ -701,7 +1054,9 @@ esp_err_t net_scan(net_ap_t *out, size_t max, size_t *count)
     *count = 0;
 
     lock();
-    const bool ok = (s_state == NET_SETUP_IDLE || s_state == NET_SETUP_FAILED) && !s_scanning;
+    const bool state_ok = s_state == NET_SETUP_IDLE || s_state == NET_SETUP_FAILED || s_state == NET_NORMAL ||
+                          s_state == NET_NO_WIFI;
+    const bool ok = s_ready && state_ok && !s_scanning && s_live_op == LIVE_IDLE;
     if (ok) {
         s_scanning = true;
     }
@@ -726,6 +1081,9 @@ esp_err_t net_scan(net_ap_t *out, size_t max, size_t *count)
             }
             net_ap_t *ap = &out[*count];
             snprintf(ap->ssid, sizeof(ap->ssid), "%.32s", (const char *)recs[i].ssid);
+            if (!text_valid(ap->ssid, sizeof(ap->ssid) - 1)) {
+                continue; /* raw bytes from the air (e.g. Latin-1): JSON and the app need UTF-8 */
+            }
             ap->rssi = recs[i].rssi;
             ap->secure = recs[i].authmode != WIFI_AUTH_OPEN;
             (*count)++;
@@ -750,7 +1108,9 @@ esp_err_t net_connect(const char *ssid, const char *password)
     const char *pw = password != NULL ? password : "";
 
     lock();
-    if ((s_state != NET_SETUP_IDLE && s_state != NET_SETUP_FAILED) || s_scanning) {
+    const bool live = s_state == NET_NORMAL || s_state == NET_NO_WIFI;
+    const bool setup = s_state == NET_SETUP_IDLE || s_state == NET_SETUP_FAILED;
+    if (!s_ready || (!live && !setup) || s_scanning || s_live_op != LIVE_IDLE) {
         unlock();
         return ESP_ERR_INVALID_STATE;
     }
@@ -758,7 +1118,12 @@ esp_err_t net_connect(const char *ssid, const char *password)
     memcpy(s_try_cfg.sta.ssid, ssid, strlen(ssid));   /* 1..32, checked above */
     memcpy(s_try_cfg.sta.password, pw, strlen(pw));   /* 0..63, checked above */
     sta_cfg_defaults(&s_try_cfg);
-    s_state = NET_SETUP_CONNECTING;
+    if (live) {
+        s_live_op = LIVE_TESTING; /* state and net_in_setup() stay as they are */
+        snprintf(s_test_ssid, sizeof(s_test_ssid), "%.32s", ssid);
+    } else {
+        s_state = NET_SETUP_CONNECTING;
+    }
     s_message[0] = '\0';
     unlock();
 
@@ -766,8 +1131,35 @@ esp_err_t net_connect(const char *ssid, const char *password)
     if (xQueueSend(s_queue, &cmd, 0) != pdTRUE) {
         lock();
         wipe(&s_try_cfg, sizeof(s_try_cfg));
-        s_state = NET_SETUP_FAILED;
+        if (live) {
+            s_live_op = LIVE_IDLE;
+        } else {
+            s_state = NET_SETUP_FAILED;
+        }
         snprintf(s_message, sizeof(s_message), "The light is busy right now. Please try again.");
+        unlock();
+        return ESP_FAIL;
+    }
+    return ESP_OK;
+}
+
+esp_err_t net_forget(void)
+{
+    ESP_RETURN_ON_FALSE(s_lock != NULL, ESP_ERR_INVALID_STATE, TAG, "not started");
+    lock();
+    const bool live = s_state == NET_NORMAL || s_state == NET_NO_WIFI;
+    if (!s_ready || !live || s_scanning || s_live_op != LIVE_IDLE) {
+        unlock();
+        return ESP_ERR_INVALID_STATE;
+    }
+    s_live_op = LIVE_FORGETTING;
+    s_message[0] = '\0';
+    unlock();
+
+    const net_cmd_t cmd = CMD_FORGET;
+    if (xQueueSend(s_queue, &cmd, 0) != pdTRUE) {
+        lock();
+        s_live_op = LIVE_IDLE;
         unlock();
         return ESP_FAIL;
     }

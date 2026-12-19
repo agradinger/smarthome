@@ -78,6 +78,16 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 
 .power-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .badge { display: inline-block; font-size: .78rem; padding: 3px 8px; border-radius: 999px; background: #3a2a12; color: var(--accent); margin-left: 6px; }
 .stat { font-size: .9rem; color: var(--muted); margin-top: 12px; }
+.stat.err { color: var(--danger); }
+
+/* settings rendered by ui.js (renderSettings), same look as the light's web page */
+label.f { display: block; margin: 14px 0 6px; font-size: .9rem; color: var(--muted); }
+input[type=password], input[type=text] { width: 100%; padding: 14px; font-size: 1.05rem; color: var(--text); background: var(--card2);
+                                         border: 1px solid var(--line); border-radius: 14px; outline: none; }
+input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px #ffb84d33; }
+.net-row { display: flex; gap: 8px; align-items: center; }
+.net-row input { flex: 1; min-width: 0; }
+.chip:disabled, .btn.sec:disabled { opacity: .5; }
 
 /* pairing picture: 32 x 8 LEDs */
 .pic { display: grid; grid-template-columns: repeat(32, 1fr); gap: 2px; margin: 16px 0 4px; padding: 8px;

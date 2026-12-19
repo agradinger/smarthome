@@ -465,7 +465,7 @@ TEST_CASE("ops: plain, sealed, roles, unknown", "[ble]")
         TEST_ASSERT_FALSE(op->sealed);
         TEST_ASSERT_EQUAL(CMD_OP_OK, cmd_op_check(plain[i], true, CMD_ROLE_USER, NULL));
     }
-    const char *user[] = { "schema.get", "state.get", "state.set", "auth.elevate" };
+    const char *user[] = { "schema.get", "state.get", "state.set", "auth.elevate", "settings.schema" };
     for (size_t i = 0; i < sizeof(user) / sizeof(user[0]); i++) {
         TEST_ASSERT_EQUAL(CMD_OP_AUTH_REQUIRED, cmd_op_check(user[i], false, CMD_ROLE_NONE, &op));
         TEST_ASSERT_NULL(op);
@@ -476,10 +476,19 @@ TEST_CASE("ops: plain, sealed, roles, unknown", "[ble]")
         TEST_ASSERT_TRUE(op->sealed);
         TEST_ASSERT_EQUAL(CMD_OP_OK, cmd_op_check(user[i], true, CMD_ROLE_ADMIN, NULL));
     }
-    TEST_ASSERT_EQUAL(CMD_OP_AUTH_REQUIRED, cmd_op_check("pair.open", false, CMD_ROLE_NONE, NULL));
-    TEST_ASSERT_EQUAL(CMD_OP_FORBIDDEN, cmd_op_check("pair.open", true, CMD_ROLE_USER, &op));
-    TEST_ASSERT_NULL(op);
-    TEST_ASSERT_EQUAL(CMD_OP_OK, cmd_op_check("pair.open", true, CMD_ROLE_ADMIN, NULL));
+    const char *admin[] = { "pair.open", "wifi.get", "wifi.scan", "wifi.set", "wifi.forget", "auth.set_admin" };
+    for (size_t i = 0; i < sizeof(admin) / sizeof(admin[0]); i++) {
+        TEST_ASSERT_EQUAL(CMD_OP_AUTH_REQUIRED, cmd_op_check(admin[i], false, CMD_ROLE_NONE, NULL));
+        TEST_ASSERT_EQUAL(CMD_OP_AUTH_REQUIRED, cmd_op_check(admin[i], false, CMD_ROLE_ADMIN, NULL));
+        TEST_ASSERT_EQUAL(CMD_OP_AUTH_REQUIRED, cmd_op_check(admin[i], true, CMD_ROLE_NONE, NULL));
+        op = (const cmd_op_t *)1;
+        TEST_ASSERT_EQUAL(CMD_OP_FORBIDDEN, cmd_op_check(admin[i], true, CMD_ROLE_USER, &op));
+        TEST_ASSERT_NULL(op);
+        TEST_ASSERT_EQUAL(CMD_OP_OK, cmd_op_check(admin[i], true, CMD_ROLE_ADMIN, &op));
+        TEST_ASSERT_NOT_NULL(op);
+        TEST_ASSERT_TRUE(op->sealed);
+        TEST_ASSERT_EQUAL(CMD_ROLE_ADMIN, op->role);
+    }
 
     TEST_ASSERT_EQUAL(CMD_OP_UNKNOWN, cmd_op_check("state.delete", true, CMD_ROLE_ADMIN, NULL));
     TEST_ASSERT_EQUAL(CMD_OP_UNKNOWN, cmd_op_check("Hello", false, CMD_ROLE_NONE, NULL));
@@ -491,7 +500,7 @@ TEST_CASE("ops: plain, sealed, roles, unknown", "[ble]")
     TEST_ASSERT_EQUAL_STRING("forbidden", cmd_op_error(CMD_OP_FORBIDDEN));
     TEST_ASSERT_NULL(cmd_op_error(CMD_OP_OK));
 
-    TEST_ASSERT_EQUAL_UINT32(11, cmd_op_count());
+    TEST_ASSERT_EQUAL_UINT32(17, cmd_op_count());
     TEST_ASSERT_EQUAL_STRING("hello", cmd_op_at(0)->name);
     TEST_ASSERT_NULL(cmd_op_at(cmd_op_count()));
 }

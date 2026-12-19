@@ -518,6 +518,66 @@ auth_result_t auth_set_password(auth_role_t role, const char *password, char new
     return res;
 }
 
+auth_result_t auth_set_admin_from_phone(const char *password, bool *changed)
+{
+    if (changed != NULL) {
+        *changed = false;
+    }
+    if (!auth_password_valid(password)) {
+        return AUTH_ERR_INVALID;
+    }
+    lock();
+    if (s_hub_damaged) {
+        unlock();
+        return AUTH_ERR_DAMAGED; /* never overwrite unreadable data silently */
+    }
+    /* must differ from the user password, otherwise a login could not tell the roles apart */
+    const bool has_user = s_hub.has_user;
+    auth_hash_t user = s_hub.user;
+    unlock();
+
+    auth_hash_t h;
+    uint8_t check[AUTH_HASH_LEN];
+    const size_t pw_len = strlen(password);
+    esp_err_t err = make_salt(&h) ? ESP_OK : ESP_FAIL;
+    if (err == ESP_OK) {
+        const crypto_pbkdf2_job_t jn = { password, pw_len, h.salt, sizeof(h.salt), h.iter, h.hash, sizeof(h.hash) };
+        const crypto_pbkdf2_job_t ju = { password, pw_len, user.salt, sizeof(user.salt), user.iter, check,
+                                         sizeof(check) };
+        err = has_user ? crypto_pbkdf2_sha256_pair(&jn, &ju)
+                       : crypto_pbkdf2_sha256(password, pw_len, h.salt, sizeof(h.salt), h.iter, h.hash, sizeof(h.hash));
+    }
+    const bool same = err == ESP_OK && has_user && auth_ct_equal(check, user.hash, AUTH_HASH_LEN);
+    wipe(check, sizeof(check));
+    wipe(&user, sizeof(user));
+    if (err != ESP_OK || same) {
+        wipe(&h, sizeof(h));
+        return err != ESP_OK ? AUTH_ERR_INTERNAL : AUTH_ERR_SAME;
+    }
+
+    lock();
+    hub_data_t old = s_hub;
+    const bool had_admin = s_hub.has_admin;
+    s_hub.admin = h;
+    s_hub.has_admin = true;
+    auth_result_t res = AUTH_OK;
+    if (save_hub_locked() != ESP_OK) {
+        s_hub = old;
+        res = AUTH_ERR_INTERNAL;
+    } else {
+        auth_sess_remove_role(&s_sess, AUTH_ROLE_ADMIN);
+        save_sessions_locked();
+        if (changed != NULL) {
+            *changed = had_admin;
+        }
+        ESP_LOGI(TAG, "admin password %s by an admin phone, admin sessions ended", had_admin ? "changed" : "set");
+    }
+    unlock();
+    wipe(&old, sizeof(old));
+    wipe(&h, sizeof(h));
+    return res;
+}
+
 auth_result_t auth_clear_user(void)
 {
     lock();

@@ -975,7 +975,8 @@ static esp_err_t wifi_reset_post(httpd_req_t *req)
         return ESP_OK;
     }
     const esp_err_t err =
-        web_send_ok(req, HTTPD_200, "Wi-Fi erased. The light restarts and opens the hotspot \"Outdoor-Light-XXXX\"");
+        web_send_ok(req, HTTPD_200, "Wi-Fi erased. The light restarts and runs on Bluetooth only. Set a new Wi-Fi in "
+                                    "the app (Settings → Wi-Fi)");
     net_wifi_reset();
     return err;
 }
