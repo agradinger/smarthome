@@ -2,6 +2,7 @@
  * GET /api/events: Server-Sent Events with the light's state for the page.
  *
  *   event: state            at most every 100 ms after a change, data = state object plus "id"
+ *   event: settings         after a settings change (ops_notify()), data = {"ids":[...]} only (OPS_EV_* names)
  *   : ka                    comment every 20 s, so dead sockets are found
  *
  * The request is taken over with httpd_req_async_handler_begin(); one task (web_sse) sends to all streams.
@@ -22,6 +23,7 @@
 #include "cmd.h"
 #include "hub.h"
 #include "light.h"
+#include "ops.h"
 #include "web_internal.h"
 
 #define SSE_MAX 2
@@ -46,6 +48,7 @@ static stream_t s_streams[SSE_MAX];
 static SemaphoreHandle_t s_lock; /* guards used/active; the rest belongs to the slot's owner */
 static TaskHandle_t s_task;
 static atomic_bool s_dirty;
+static atomic_uint s_settings_ids; /* settings that changed (OPS_EV_*) */
 
 static int64_t now_ms(void)
 {
@@ -105,6 +108,32 @@ static char *state_event(size_t *len)
     return buf;
 }
 
+/* "event: settings" with the ids only; NULL without memory. Caller frees with free(). */
+static char *settings_event(uint32_t ids, size_t *len)
+{
+    cJSON *o = cJSON_CreateObject();
+    cJSON *arr = ops_event_ids_json(ids);
+    if (o == NULL || arr == NULL) {
+        cJSON_Delete(o);
+        cJSON_Delete(arr);
+        return NULL;
+    }
+    cJSON_AddItemToObject(o, "ids", arr);
+    char *json = cJSON_PrintUnformatted(o);
+    cJSON_Delete(o);
+    if (json == NULL) {
+        return NULL;
+    }
+    const size_t size = strlen(json) + 28;
+    char *buf = malloc(size);
+    if (buf != NULL) {
+        const int n = snprintf(buf, size, "event: settings\ndata: %s\n\n", json);
+        *len = n > 0 ? (size_t)n : 0;
+    }
+    cJSON_free(json);
+    return buf;
+}
+
 /* Send one chunk if the session is still valid. @return false if the stream must close */
 static bool stream_send(stream_t *st, const char *data, size_t len, const char **why)
 {
@@ -145,6 +174,9 @@ static void sse_task(void *arg)
             const int64_t due = last_event_ms + SSE_EVENT_MIN_MS - now;
             wait_ms = due < wait_ms ? due : wait_ms;
         }
+        if (atomic_load(&s_settings_ids) != 0) {
+            wait_ms = 0; /* rare: no throttle */
+        }
         if (wait_ms > 0) {
             (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS((uint32_t)wait_ms) + 1);
         }
@@ -168,12 +200,21 @@ static void sse_task(void *arg)
                 event = state_event(&event_len);
             }
         }
+        char *settings = NULL;
+        size_t settings_len = 0;
+        const uint32_t ids = atomic_exchange(&s_settings_ids, 0u);
+        if (ids != 0 && n > 0) {
+            settings = settings_event(ids, &settings_len);
+        }
         for (size_t i = 0; i < n; i++) {
             stream_t *st = mine[i];
             const char *why = NULL;
             bool ok = true;
             if (event != NULL) {
                 ok = stream_send(st, event, event_len, &why);
+            }
+            if (ok && settings != NULL) {
+                ok = stream_send(st, settings, settings_len, &why); /* token checked first, as for every send */
             }
             if (ok && now_ms() - st->last_send_ms >= SSE_KEEPALIVE_MS) {
                 ok = stream_send(st, SSE_KA, strlen(SSE_KA), &why);
@@ -183,6 +224,7 @@ static void sse_task(void *arg)
             }
         }
         free(event);
+        free(settings);
     }
 }
 
@@ -191,6 +233,15 @@ static void on_light_change(const light_state_t *state)
 {
     (void)state;
     atomic_store(&s_dirty, true);
+    if (s_task != NULL) {
+        xTaskNotifyGive(s_task);
+    }
+}
+
+/* ops listener (any task): only marks and wakes. */
+static void on_settings_change(uint32_t ids)
+{
+    atomic_fetch_or(&s_settings_ids, ids);
     if (s_task != NULL) {
         xTaskNotifyGive(s_task);
     }
@@ -207,6 +258,9 @@ esp_err_t web_sse_init(void)
                         ESP_ERR_NO_MEM, TAG, "task");
     if (light_add_listener(on_light_change) != ESP_OK) {
         ESP_LOGW(TAG, "no light listener: the page falls back to polling"); /* streams still send keep-alives */
+    }
+    if (ops_add_listener(on_settings_change) != ESP_OK) {
+        ESP_LOGW(TAG, "no settings listener: the page gets no settings events");
     }
     return ESP_OK;
 }

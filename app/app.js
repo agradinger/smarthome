@@ -11,8 +11,8 @@ const $ = (id) => document.getElementById(id);
 
 const MESSAGES = {
   // Same wording as the light's own message (main/pair.c): keep the two in step.
-  pairing_closed: "Pairing is closed. Unplug the light and plug it back in once (not several times quickly, that resets it), or press \"Open pairing\" in the app on an admin phone or on the light's web page.",
-  phones_full: "This light cannot take any more phones. An admin can clear them with \"Forget all phones\" on the light's web page.",
+  pairing_closed: "Pairing is closed. Unplug the light and plug it back in once (not several times quickly, that resets it), or press \"Open pairing\" in the app on an admin phone (Settings → Phones).",
+  phones_full: "This light cannot take any more phones. An admin phone can clear them with \"Forget all phones\" (Settings → Phones).",
   busy: "The light is busy with another phone. Please try again in a moment.",
   auth_required: "This light no longer knows this phone. Forget it here and pair again.",
   forbidden: "Only an admin phone can do that.",
@@ -287,9 +287,10 @@ async function openSession(c, light, bleId) {
       light.ble_id = bleId;
       changed = true;
     }
+    let renamed = false;
     if (hello.dev.name && hello.dev.name !== light.name) {
-      light.name = hello.dev.name;
-      changed = true;
+      light.name = hello.dev.name; // a rename shows here, after the light's restart
+      changed = renamed = true;
     }
     if (changed) await putLight(light);
     await c.startSession(light.phone_id, light.key);
@@ -306,6 +307,7 @@ async function openSession(c, light, bleId) {
     }
     if (flow !== flowId || client !== c) return;
     showLight(c, light, hello, schema, valuesOf(st), settings);
+    if (renamed) toast("The light is now called " + light.name);
   } catch (e) {
     if (flow === flowId) goHome(errText(e), true);
   }
@@ -346,8 +348,9 @@ function showSettings(c, light, settings) {
     settingsUi = OLUI.renderSettings($("settings_box"), settings, {
       role: light.role === "admin" ? "admin" : "user",
       request: (op, args) => c.request(op, args),
-      // "busy" of a setting carries the light's own reason (e.g. update not confirmed yet)
-      errText: (e) => (e && e.code === "busy" && e.message && e.message !== "busy" ? e.message : errText(e)),
+      // "busy" and "bad_request" of a setting carry the light's own reason (update not confirmed yet, name or
+      // password rules)
+      errText: (e) => (e && (e.code === "busy" || e.code === "bad_request") && e.message && e.message !== e.code ? e.message : errText(e)),
       onRole: (role) => {
         if (role === light.role || current !== light) return;
         light.role = role;
@@ -356,7 +359,8 @@ function showSettings(c, light, settings) {
         toast(role === "admin" ? "This phone is an admin phone now." : "This phone is a user phone now.");
         showSettings(c, light, settings);
       },
-      onRestart: () => waitForRestart(light),
+      onRestart: (data) => waitForRestart(light, data),
+      onForget: (data) => forgetHere(light, data && typeof data.message === "string" ? data.message : "This light forgot this phone."),
     });
   } catch (e) {
     $("settings_box").hidden = true;
@@ -364,13 +368,28 @@ function showSettings(c, light, settings) {
   }
 }
 
-// The light restarts: hang up, wait, then connect again.
-function waitForRestart(light) {
+// The light restarts: hang up, wait, then connect again (openSession takes the name from hello).
+function waitForRestart(light, data) {
   const flow = ++flowId;
   stopPairing();
   hangUp();
-  busy("The light restarts…");
+  const said = data && typeof data.message === "string" ? data.message + " " : "";
+  busy(said + "Connecting again in a moment…");
   setTimeout(() => { if (flow === flowId) openLight(light); }, RESTART_WAIT_MS);
+}
+
+// The light no longer knows this phone (all phones forgotten, accounts reset): remove it here as well.
+async function forgetHere(light, message) {
+  flowId++;
+  hangUp();
+  try {
+    await deleteLight(light.dev_id);
+    forgetLight(light.ble_id);
+  } catch (e) {
+    goHome(message + " Removing it from this phone failed: " + errText(e), true);
+    return;
+  }
+  goHome(message);
 }
 
 $("light_back").onclick = () => goHome();

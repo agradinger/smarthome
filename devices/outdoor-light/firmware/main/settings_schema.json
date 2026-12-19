@@ -5,11 +5,29 @@
 {"name":"ssid","label":"Network","kind":"network","scan":"wifi.scan"},
 {"name":"password","label":"Wi-Fi password (leave empty if the network has none)","kind":"password","optional":true}]},
 {"type":"action","id":"wifi_forget","op":"wifi.forget","label":"Forget Wi-Fi","confirm":"Forget the Wi-Fi? The light then runs on Bluetooth only, until you set up a Wi-Fi again."}]},
+{"id":"name","label":"Name","role":"admin","items":[
+{"type":"info","id":"device","op":"device.get"},
+{"type":"form","id":"name_set","op":"name.set","submit":"Rename","confirm":"Rename the light? It restarts, and its web address changes with the name.","inputs":[
+{"name":"name","label":"New name (1 to 32 characters)","kind":"text"}]}]},
 {"id":"phones","label":"Phones","role":"admin","items":[
-{"type":"action","id":"pair_open","op":"pair.open","label":"Open pairing"}]},
+{"type":"info","id":"phones","op":"phones.get"},
+{"type":"action","id":"pair_open","op":"pair.open","label":"Open pairing"},
+{"type":"action","id":"phones_forget","op":"phones.forget_all","label":"Forget all phones","confirm":"Forget all phones, this phone too? Every phone must pair again. Without an admin password there is no admin until the next pairing."}]},
 {"id":"admin","label":"Admin password","role":"admin","items":[
 {"type":"form","id":"admin_pw","op":"auth.set_admin","submit":"Save","inputs":[
 {"name":"password","label":"New admin password (for the light's web page)","kind":"password","repeat":true}]}]},
+{"id":"user_pw","label":"User password","role":"admin","items":[
+{"type":"info","id":"user_pw","op":"auth.user_get"},
+{"type":"form","id":"user_pw_set","op":"auth.set_user","submit":"Save","inputs":[
+{"name":"password","label":"New user password (for the light's web page)","kind":"password","repeat":true}]},
+{"type":"action","id":"user_pw_clear","op":"auth.clear_user","label":"Remove user password","confirm":"Remove the user password? Users logged in on the web page are logged out."}]},
+{"id":"matrix","label":"Matrix test","role":"admin","items":[
+{"type":"action","id":"matrix","op":"matrix.test","label":"Show red and blue for 10 s"}]},
+{"id":"diag","label":"Diagnostics","role":"admin","items":[
+{"type":"action","id":"diag","op":"diag.get","label":"Show diagnostics"},
+{"type":"action","id":"log","op":"diag.log","label":"Show log"}]},
+{"id":"reset","label":"Reset","role":"admin","items":[
+{"type":"action","id":"reset_accounts","op":"reset.accounts","label":"Reset accounts & settings","confirm":"Erase passwords, phones, name, certificate and the saved light? Wi-Fi stays. The light restarts. Afterwards unplug it and plug it in again, then pair."}]},
 {"id":"elevate","label":"Become admin","role":"user","items":[
 {"type":"form","id":"elevate","op":"auth.elevate","submit":"Become admin","inputs":[
 {"name":"password","label":"Admin password","kind":"password"}]}]}

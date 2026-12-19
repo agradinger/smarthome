@@ -1,6 +1,6 @@
 {
-  "name": "Outdoor Light",
-  "short_name": "Light",
+  "name": "Athena Home",
+  "short_name": "Athena",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

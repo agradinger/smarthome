@@ -476,7 +476,11 @@ TEST_CASE("ops: plain, sealed, roles, unknown", "[ble]")
         TEST_ASSERT_TRUE(op->sealed);
         TEST_ASSERT_EQUAL(CMD_OP_OK, cmd_op_check(user[i], true, CMD_ROLE_ADMIN, NULL));
     }
-    const char *admin[] = { "pair.open", "wifi.get", "wifi.scan", "wifi.set", "wifi.forget", "auth.set_admin" };
+    const char *admin[] = { "pair.open",      "wifi.get",          "wifi.scan",     "wifi.set",
+                            "wifi.forget",    "auth.set_admin",    "device.get",    "name.set",
+                            "auth.user_get",  "auth.set_user",     "auth.clear_user", "phones.get",
+                            "phones.forget_all", "matrix.test",    "diag.get",      "diag.log",
+                            "reset.accounts" };
     for (size_t i = 0; i < sizeof(admin) / sizeof(admin[0]); i++) {
         TEST_ASSERT_EQUAL(CMD_OP_AUTH_REQUIRED, cmd_op_check(admin[i], false, CMD_ROLE_NONE, NULL));
         TEST_ASSERT_EQUAL(CMD_OP_AUTH_REQUIRED, cmd_op_check(admin[i], false, CMD_ROLE_ADMIN, NULL));
@@ -500,7 +504,11 @@ TEST_CASE("ops: plain, sealed, roles, unknown", "[ble]")
     TEST_ASSERT_EQUAL_STRING("forbidden", cmd_op_error(CMD_OP_FORBIDDEN));
     TEST_ASSERT_NULL(cmd_op_error(CMD_OP_OK));
 
-    TEST_ASSERT_EQUAL_UINT32(17, cmd_op_count());
+    TEST_ASSERT_EQUAL_UINT32(28, cmd_op_count());
+    /* every op of the table is in exactly one of the lists above */
+    TEST_ASSERT_EQUAL_UINT32(sizeof(plain) / sizeof(plain[0]) + sizeof(user) / sizeof(user[0]) +
+                                 sizeof(admin) / sizeof(admin[0]),
+                             cmd_op_count());
     TEST_ASSERT_EQUAL_STRING("hello", cmd_op_at(0)->name);
     TEST_ASSERT_NULL(cmd_op_at(cmd_op_count()));
 }

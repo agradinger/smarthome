@@ -25,6 +25,7 @@
 #include "lamp_name.h"
 #include "light.h"
 #include "net.h"
+#include "ops.h"
 #include "pair.h"
 #include "phones.h"
 #include "settings.h"
@@ -901,38 +902,6 @@ static esp_err_t log_get(httpd_req_t *req)
     return err;
 }
 
-static const char *reset_reason_name(esp_reset_reason_t r)
-{
-    switch (r) {
-    case ESP_RST_POWERON:
-        return "power-on";
-    case ESP_RST_EXT:
-        return "external pin";
-    case ESP_RST_SW:
-        return "software restart";
-    case ESP_RST_PANIC:
-        return "crash (panic)";
-    case ESP_RST_INT_WDT:
-        return "interrupt watchdog";
-    case ESP_RST_TASK_WDT:
-        return "task watchdog";
-    case ESP_RST_WDT:
-        return "other watchdog";
-    case ESP_RST_DEEPSLEEP:
-        return "deep sleep";
-    case ESP_RST_BROWNOUT:
-        return "brownout";
-    case ESP_RST_SDIO:
-        return "SDIO";
-    case ESP_RST_USB:
-        return "USB";
-    case ESP_RST_JTAG:
-        return "JTAG";
-    default:
-        return "unknown";
-    }
-}
-
 /* Memory, NVS, BLE and reset reason for the Diagnostics card. */
 static esp_err_t diag_get(httpd_req_t *req)
 {
@@ -964,7 +933,7 @@ static esp_err_t diag_get(httpd_req_t *req)
             cJSON_AddNullToObject(root, "pair_rssi");
         }
         cJSON_AddNumberToObject(root, "uptime_s", (double)(esp_timer_get_time() / 1000000));
-        cJSON_AddStringToObject(root, "reset_reason", reset_reason_name(esp_reset_reason()));
+        cJSON_AddStringToObject(root, "reset_reason", ops_reset_reason_name(esp_reset_reason()));
     }
     return web_send_json(req, HTTPD_200, root);
 }
@@ -1007,12 +976,12 @@ static esp_err_t matrix_test_post(httpd_req_t *req)
     light_state_t blue = { .on = true, .brightness = 255, .b = 255 };
     const esp_err_t err = light_show_halves(&red, &blue, MATRIX_TEST_MS);
     if (err == ESP_ERR_INVALID_STATE) {
-        return web_send_error(req, WEB_HTTP_409, "Pairing in progress");
+        return web_send_error(req, WEB_HTTP_409, "A phone is pairing right now. Please try again afterwards");
     }
     if (err != ESP_OK) {
-        return web_send_error(req, HTTPD_500, "Matrix test not possible");
+        return web_send_error(req, HTTPD_500, "The test did not start. Please try again");
     }
-    return web_send_ok(req, HTTPD_200, "10 seconds: red left, blue right");
+    return web_send_ok(req, HTTPD_200, "Showing red on the left and blue on the right for 10 seconds.");
 }
 
 /* ---------------------------------------------------------------- registration */

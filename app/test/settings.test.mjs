@@ -90,12 +90,13 @@ function mount(role, answers, extra = {}, confirmAnswer = true) {
   const doc = makeDoc(confirmAnswer);
   const box = doc.createElement("div");
   const light = fakeLight(answers);
-  const events = { roles: [], restarts: 0 };
+  const events = { roles: [], restarts: 0, restartData: [], forgets: [] };
   const ui = OLUI.renderSettings(box, SETTINGS, {
     role,
     request: light.request,
     onRole: (r) => events.roles.push(r),
-    onRestart: () => { events.restarts++; },
+    onRestart: (data) => { events.restarts++; events.restartData.push(data); },
+    onForget: (data) => events.forgets.push(data),
     ...extra,
   });
   return { OLUI, doc, box, ui, light, events };
@@ -103,14 +104,39 @@ function mount(role, answers, extra = {}, confirmAnswer = true) {
 
 /* ---- the description */
 
-test("settings_schema.json is valid, under 3 KB, and every op exists with a fitting role", () => {
+// 3.5 KB: the settings.schema reply carries the file (as compact JSON, a little shorter) inside one sealed message
+// of at most 4096 bytes, together with {"id":..,"ok":true,"data":..}, the 9-byte header and the 16-byte tag.
+const SETTINGS_MAX = 3584;
+
+test("settings_schema.json is valid, under 3.5 KB, and every op exists with a fitting role", () => {
   const OLUI = load();
-  assert.ok(statSync(SETTINGS_URL).size < 3072, "settings_schema.json must stay under 3 KB (BLE replies: 4 KB)");
+  assert.ok(statSync(SETTINGS_URL).size < SETTINGS_MAX, "settings_schema.json must stay under 3.5 KB (BLE messages: 4 KB)");
   const groups = OLUI.validateSettings(SETTINGS);
-  assert.deepEqual(groups.map((g) => g.id + ":" + g.role), ["wifi:admin", "phones:admin", "admin:admin", "elevate:user"]);
-  assert.deepEqual(groups.flatMap((g) => g.items.map((i) => i.type + ":" + i.id)), [
-    "info:wifi", "form:wifi_set", "action:wifi_forget", "action:pair_open", "form:admin_pw", "form:elevate",
+  assert.deepEqual(groups.map((g) => g.id + ":" + g.role), [
+    "wifi:admin", "name:admin", "phones:admin", "admin:admin", "user_pw:admin", "matrix:admin", "diag:admin",
+    "reset:admin", "elevate:user",
   ]);
+  assert.deepEqual(groups.flatMap((g) => g.items.map((i) => i.type + ":" + i.id)), [
+    "info:wifi", "form:wifi_set", "action:wifi_forget",
+    "info:device", "form:name_set",
+    "info:phones", "action:pair_open", "action:phones_forget",
+    "form:admin_pw",
+    "info:user_pw", "form:user_pw_set", "action:user_pw_clear",
+    "action:matrix",
+    "action:diag", "action:log",
+    "action:reset_accounts",
+    "form:elevate",
+  ]);
+  // what changes the name, forgets phones or erases accounts asks first
+  const items = Object.fromEntries(groups.flatMap((g) => g.items.map((i) => [i.id, i])));
+  for (const id of ["wifi_forget", "name_set", "phones_forget", "user_pw_clear", "reset_accounts"]) {
+    assert.equal(typeof items[id].confirm, "string", id + " needs a confirm");
+  }
+  assert.match(items.phones_forget.confirm, /this phone too/);
+  assert.match(items.phones_forget.confirm, /no admin until the next pairing/);
+  assert.match(items.reset_accounts.confirm, /unplug it and plug it in again, then pair/);
+  // info ids are the settings event ids of the light (ops.h): wifi, phones, user_pw (device: no event, rename restarts)
+  assert.deepEqual(groups.flatMap((g) => g.items.filter((i) => i.type === "info").map((i) => i.id)), ["wifi", "device", "phones", "user_pw"]);
   assert.equal(OPS["settings.schema"], "user");
   for (const g of groups) {
     for (const it of g.items) {
@@ -144,9 +170,9 @@ test("settings checks reject malformed items and skip unknown types", () => {
 
 /* ---- rendering */
 
-test("role filter: admin phones see Wi-Fi, Phones and Admin password, user phones only Become admin", async () => {
+test("role filter: admin phones see every admin group, user phones only Become admin", async () => {
   const admin = mount("admin", { "wifi.get": { text: "Connected to Home (192.168.1.5)." } });
-  assert.deepEqual([...admin.ui.groups()], ["wifi", "phones", "admin"]);
+  assert.deepEqual([...admin.ui.groups()], ["wifi", "name", "phones", "admin", "user_pw", "matrix", "diag", "reset"]);
   assert.equal(admin.box.group("elevate"), null);
   await settle();
   assert.equal(admin.box.control("wifi").textContent, "Connected to Home (192.168.1.5).");
@@ -246,18 +272,24 @@ test("network: a failed or malformed scan reply shows an error or an empty list,
 test("info: refreshes on a settings event naming its id, ignores others", async () => {
   let n = 0;
   const { box, ui, light } = mount("admin", { "wifi.get": () => ({ text: "state " + ++n }) });
+  const wifiCalls = () => light.calls.filter((c) => c.op === "wifi.get").length;
   await settle();
   assert.equal(box.control("wifi").textContent, "state 1");
+  assert.deepEqual(light.calls.map((c) => c.op), ["wifi.get", "device.get", "phones.get", "auth.user_get"], "each info reads once");
   ui.refresh(["name"]);
   await settle();
-  assert.equal(light.calls.length, 1);
+  assert.equal(light.calls.length, 4);
   ui.refresh(["wifi"]);
   await settle();
   assert.equal(box.control("wifi").textContent, "state 2");
+  assert.equal(light.calls.length, 5);
+  ui.refresh(["phones", "user_pw"]);
+  await settle();
+  assert.deepEqual(light.calls.slice(5).map((c) => c.op), ["phones.get", "auth.user_get"]);
   ui.destroy();
   ui.refresh(["wifi"]);
   await settle();
-  assert.equal(light.calls.length, 2, "nothing after destroy");
+  assert.equal(wifiCalls(), 2, "nothing after destroy");
 });
 
 test("action: asks first, shows the message; role and restart replies reach the app", async () => {
@@ -279,4 +311,135 @@ test("action: asks first, shows the message; role and restart replies reach the 
   await settle();
   assert.deepEqual(user.light.calls, [{ op: "auth.elevate", args: { password: "pw" } }]);
   assert.deepEqual(user.events.roles, ["admin"]);
+});
+
+/* ---- stage B2a: confirm on forms, text replies, restart and forget */
+
+// the pre.log of an item: inside a form, or right after an action's button and message
+const pre = (box, id) => {
+  const c = box.control(id);
+  if (c.tagName !== "BUTTON") return c.children.find((e) => e.tagName === "PRE" && e.className === "log") || null;
+  const sib = c.parentNode.children;
+  const p = sib[sib.indexOf(c) + 2];
+  return p && p.tagName === "PRE" && p.className === "log" ? p : null;
+};
+
+test("form with confirm: asks first, sends nothing when cancelled, then sends", async () => {
+  const no = mount("admin", { "name.set": { message: "Saved.", restart: true } }, {}, false);
+  no.box.input("name").value = "Front Door";
+  no.box.control("name_set").q((e) => e.dataset.submit === "name_set").click();
+  await settle();
+  assert.equal(no.doc.defaultView.asked.length, 1);
+  assert.match(no.doc.defaultView.asked[0], /restarts/);
+  assert.equal(no.light.calls.some((c) => c.op === "name.set"), false, "cancelled");
+  assert.equal(no.events.restarts, 0);
+  // an empty field is refused before asking
+  const empty = mount("admin", {}, {}, true);
+  empty.box.control("name_set").q((e) => e.dataset.submit === "name_set").click();
+  await settle();
+  assert.equal(empty.doc.defaultView.asked.length, 0);
+  const yes = mount("admin", { "name.set": { message: "Saved.", restart: true, host: "front-door", host_local: "front-door.local" } });
+  yes.box.input("name").value = "Front Door";
+  yes.box.control("name_set").q((e) => e.dataset.submit === "name_set").click();
+  await settle();
+  assert.deepEqual(yes.light.calls.at(-1), { op: "name.set", args: { name: "Front Door" } });
+  assert.equal(yes.events.restarts, 1);
+  assert.equal(yes.events.restartData[0].host, "front-door", "onRestart receives the reply");
+});
+
+test("form with confirm: a cancelled password form clears its password fields", async () => {
+  const OLUI = load();
+  const settings = { settings: 1, groups: [{ id: "g", label: "G", role: "admin", items: [
+    { type: "form", id: "f", op: "auth.set_user", submit: "Save", confirm: "Sure?", inputs: [{ name: "password", label: "P", kind: "password", repeat: true }] },
+  ] }] };
+  const doc = makeDoc(false);
+  const box = doc.createElement("div");
+  const light = fakeLight({});
+  OLUI.renderSettings(box, settings, { role: "admin", request: light.request });
+  box.input("password").value = "pw1";
+  box.input("password_again").value = "pw1";
+  box.control("f").q((e) => e.dataset.submit === "f").click();
+  await settle();
+  assert.equal(light.calls.length, 0);
+  assert.equal(box.input("password").value, "");
+  assert.equal(box.input("password_again").value, "");
+  assert.throws(() => OLUI.validateSettings({ settings: 1, groups: [{ id: "g", label: "G", role: "admin", items: [
+    { type: "form", id: "f", op: "x", submit: "Go", confirm: 5, inputs: [{ name: "a", label: "A", kind: "text" }] },
+  ] }] }), /confirm/);
+});
+
+test("text reply: shows in a pre.log as plain text, hidden before and cleared on the next click", async () => {
+  const evil = "line 1\n<img src=x onerror=alert(1)>\n<script>alert(2)</script>";
+  let n = 0;
+  const { box } = mount("admin", { "diag.get": () => ({ text: n++ ? "second" : evil }), "diag.log": { text: "" } });
+  const p = pre(box, "diag");
+  assert.ok(p, "a pre.log belongs to the action");
+  assert.equal(p.hidden, true);
+  box.control("diag").click();
+  await settle();
+  assert.equal(p.hidden, false);
+  assert.equal(p.textContent, evil, "markup stays text");
+  assert.equal(p.children.length, 1, "one text node, no elements");
+  assert.equal(p.children[0].constructor.name, "Text");
+  const msg = box.control("diag").parentNode.children.find((c) => c.className === "msg");
+  assert.equal(msg.textContent, "", "no \"Done.\" above a text");
+  box.control("diag").click();
+  await settle();
+  assert.equal(p.textContent, "second");
+  // an empty text keeps the box hidden
+  box.control("log").click();
+  await settle();
+  assert.equal(pre(box, "log").hidden, true);
+});
+
+test("text reply of a form, and a failed text request shows the error without text", async () => {
+  const err = Object.assign(new Error("raw"), { code: "busy" });
+  const OLUI = load();
+  const settings = { settings: 1, groups: [{ id: "g", label: "G", role: "admin", items: [
+    { type: "form", id: "f", op: "x.run", submit: "Go", inputs: [{ name: "a", label: "A", kind: "text" }] },
+    { type: "action", id: "b", op: "x.fail", label: "B" },
+  ] }] };
+  const doc = makeDoc();
+  const box = doc.createElement("div");
+  OLUI.renderSettings(box, settings, { role: "admin", request: fakeLight({ "x.run": { message: "Ok.", text: "<b>x</b>" }, "x.fail": err }).request, errText: (e) => "E:" + e.code });
+  box.input("a").value = "1";
+  box.control("f").q((e) => e.dataset.submit === "f").click();
+  await settle();
+  assert.equal(pre(box, "f").textContent, "<b>x</b>");
+  assert.equal(box.control("f").q((e) => e.className === "msg").textContent, "Ok.");
+  box.control("b").click();
+  await settle();
+  assert.equal(pre(box, "b").hidden, true);
+  assert.equal(box.control("b").parentNode.children.find((c) => c.className === "msg err").textContent, "E:busy");
+});
+
+test("forget reply: onForget gets the reply and wins over restart", async () => {
+  const fa = mount("admin", { "phones.forget_all": { message: "All forgotten.", forget: true } });
+  fa.box.control("phones_forget").click();
+  await settle();
+  assert.match(fa.doc.defaultView.asked[0], /this phone too/);
+  assert.deepEqual(fa.events.forgets, [{ message: "All forgotten.", forget: true }]);
+  assert.equal(fa.events.restarts, 0);
+  const reset = mount("admin", { "reset.accounts": { message: "Erased.", restart: true, forget: true } });
+  reset.box.control("reset_accounts").click();
+  await settle();
+  assert.equal(reset.events.forgets.length, 1);
+  assert.equal(reset.events.restarts, 0, "a forgotten phone cannot reconnect: no restart wait");
+  const cancelled = mount("admin", { "reset.accounts": { message: "Erased.", restart: true, forget: true } }, {}, false);
+  cancelled.box.control("reset_accounts").click();
+  await settle();
+  assert.equal(cancelled.light.calls.some((c) => c.op === "reset.accounts"), false);
+  // without onForget nothing breaks and restart is not called instead
+  const bare = mount("admin", { "phones.forget_all": { message: "x", forget: true, restart: true } }, { onForget: undefined });
+  bare.box.control("phones_forget").click();
+  await settle();
+  assert.equal(bare.events.restarts, 0);
+});
+
+test("every new op of the settings is admin only in the light's op table", () => {
+  for (const op of ["device.get", "name.set", "auth.user_get", "auth.set_user", "auth.clear_user", "phones.get",
+    "phones.forget_all", "matrix.test", "diag.get", "diag.log", "reset.accounts"]) {
+    assert.equal(OPS[op], "admin", op);
+  }
+  assert.equal(Object.keys(OPS).length, 28);
 });

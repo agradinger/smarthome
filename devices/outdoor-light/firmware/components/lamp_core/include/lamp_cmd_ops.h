@@ -7,7 +7,12 @@
  *   auth.elevate, settings.schema      any paired phone
  *   pair.open                          admin phones only
  *   wifi.get, wifi.scan, wifi.set,     admin phones only
- *   wifi.forget, auth.set_admin
+ *   wifi.forget, auth.set_admin,
+ *   device.get, name.set,
+ *   auth.user_get, auth.set_user, auth.clear_user,
+ *   phones.get, phones.forget_all,
+ *   matrix.test, diag.get, diag.log,
+ *   reset.accounts
  * A plain op may also be sent sealed.
  */
 #pragma once

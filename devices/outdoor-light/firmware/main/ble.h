@@ -7,12 +7,13 @@
  *
  * Packets are framed with lamp_ble_frame.h. A message is [kind][body]: 0x01 plain JSON, 0x02 sealed
  * ([ctr u64 BE][AES-256-GCM ciphertext || tag], lamp_olp1.h). The NimBLE host task only reassembles and queues
- * complete messages; the task ble_worker decrypts, parses and answers them (ops: lamp_cmd_ops.h).
+ * complete messages; the task ble_worker decrypts, parses and answers them (ops: lamp_cmd_ops.h). hello,
+ * session.start, pair.* and auth.elevate are answered here; every other op runs in ops.c (transport-neutral).
  *
  * Plain: hello, pairing (pair.h) and session.start. A session of a paired phone (phones.h) seals everything
  * else; its role is checked per op, the phone's counter after the tag. Sessions are sent sealed state events
- * {"ev":"state","values":{...}} at most every 100 ms. Advertising carries the service UUID, the scan response
- * the lamp name (cut to fit). No BLE bonding; the BLE stack stores nothing in NVS (phones.h does).
+ * {"ev":"state","values":{...}} and settings events {"ev":"settings","ids":[...]} (ops_notify()), each at most
+ * every 100 ms. Advertising carries the service UUID, the scan response the lamp name (cut to fit). No BLE bonding; the BLE stack stores nothing in NVS (phones.h does).
  */
 #pragma once
 

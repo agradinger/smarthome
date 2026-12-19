@@ -18,6 +18,7 @@
 #include "hub.h"
 #include "light.h"
 #include "net.h"
+#include "ops.h"
 #include "pair.h"
 #include "phones.h"
 #include "settings.h"
@@ -102,6 +103,12 @@ void app_main(void)
     err = pair_init();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "pairing init: %s", esp_err_to_name(err));
+    }
+
+    /* restart timer and the Wi-Fi listener of the app's settings events; before Bluetooth and Wi-Fi */
+    err = ops_init();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "ops init: %s", esp_err_to_name(err)); /* not fatal: only settings events are missing */
     }
 
     /* after light, hub, auth, phones and pairing (and so after a factory reset), before Wi-Fi */

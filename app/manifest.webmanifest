@@ -1,7 +1,7 @@
 {
-  "name": "Outdoor Light",
-  "short_name": "Light",
-  "description": "Control the outdoor light over Bluetooth",
+  "name": "Athena Home",
+  "short_name": "Athena",
+  "description": "One app for the devices of your home",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

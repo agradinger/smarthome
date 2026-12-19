@@ -1,9 +1,16 @@
-# Outdoor Light app (Bluetooth)
+# Athena Home (app)
 
-A web app (PWA) that controls the outdoor light over Bluetooth Low Energy. It is published on
-GitHub Pages, works offline once opened, and needs no Wi-Fi on the light. It runs in Chrome on
-Android (and Chrome / Edge on a computer). Samsung Internet, Firefox and iPhone browsers have no Web
-Bluetooth: open and install the app in Chrome.
+**Athena Home** is the one app for the devices of the home: the devices only offer an API, the app shows
+everything. Today it is a web app (PWA) that controls the outdoor light over Bluetooth Low Energy. It is
+published on GitHub Pages, works offline once opened, and needs no Wi-Fi on the light.
+
+**Supported** (the app needs Web Bluetooth):
+
+- Chrome on Android; Chrome or Edge on Windows: works properly. Open the app there and install it.
+- Other browsers (Samsung Internet, Firefox): no Web Bluetooth, the app does not work.
+- iPhone and iPad: no browser there has Web Bluetooth. Using iOS? Really bad luck.
+
+**Use:**
 
 - Add a light: the browser's Bluetooth chooser, then a one-time pairing. Light and phone each show
   a picture of red, green, blue and white stripes; if they look the same (the light's may be turned
@@ -18,25 +25,27 @@ Bluetooth: open and install the app in Chrome.
   The controls come from the light (`schema.json`) and are drawn by `ui.js`, which the light's own
   page uses as well.
 - **Settings** below the controls come from the light as well (`settings_schema.json`, drawn by
-  `OLUI.renderSettings`). Admin phones: Wi-Fi (status, Search, Connect, Forget Wi-Fi), Phones (Open
-  pairing), Admin password. User phones: Become admin. Shown only if the light lists `settings.schema`
-  in `hello.ops`.
+  `OLUI.renderSettings`). Admin phones: Wi-Fi (status, Search, Connect, Forget Wi-Fi), Name (Rename),
+  Phones (status, Open pairing, Forget all phones), Admin password, User password (set, remove), Matrix
+  test, Diagnostics (Show diagnostics, Show log) and Reset (Reset accounts & settings). User phones:
+  Become admin. Everything except the firmware update works in the app; the update stays on the
+  light's web page. Shown only if the light lists `settings.schema` in `hello.ops`.
 
 ## Files
 
-| Path | Contents |
-|---|---|
-| `index.html`, `app.js`, `style.css` | App shell: views, pairing screen, light screen |
-| `ui.js` | Shared renderer `OLUI` (classic script; also used by the light's web page) |
-| `sw.js` | Service worker: precache, cache-first, "Update available" |
-| `lib/ble.js` | The only Web Bluetooth code (thin) |
-| `lib/client.js` | Requests, responses, events over any packet transport |
-| `lib/frame.js` | GATT fragmentation and reassembly |
-| `lib/proto.js` | Plain and sealed messages, session keys, counters |
-| `lib/pairing.js` | OLP1 pairing (ECDH P-256, HKDF, HMAC, SHA-256 via Web Crypto) |
-| `lib/patterns.js` | Comparison pictures |
-| `lib/store.js` | IndexedDB `lights` (key stored as a non-extractable CryptoKey) |
-| `test/` | Node tests, test vectors (`vectors/pair-v1.json`) and their generator |
+| Path                                | Contents                                                                   |
+| ----------------------------------- | -------------------------------------------------------------------------- |
+| `index.html`, `app.js`, `style.css` | App shell: views, pairing screen, light screen                             |
+| `ui.js`                             | Shared renderer `OLUI` (classic script; also used by the light's web page) |
+| `sw.js`                             | Service worker: precache, cache-first, "Update available"                  |
+| `lib/ble.js`                        | The only Web Bluetooth code (thin)                                         |
+| `lib/client.js`                     | Requests, responses, events over any packet transport                      |
+| `lib/frame.js`                      | GATT fragmentation and reassembly                                          |
+| `lib/proto.js`                      | Plain and sealed messages, session keys, counters                          |
+| `lib/pairing.js`                    | OLP1 pairing (ECDH P-256, HKDF, HMAC, SHA-256 via Web Crypto)              |
+| `lib/patterns.js`                   | Comparison pictures                                                        |
+| `lib/store.js`                      | IndexedDB `lights` (key stored as a non-extractable CryptoKey)             |
+| `test/`                             | Node tests, test vectors (`vectors/pair-v1.json`) and their generator      |
 
 No dependencies, no build step.
 
@@ -88,34 +97,59 @@ as a non-extractable key. A mismatch, **Does not match**, 120 s or a disconnect 
 from `K_phone` and the two nonces. Counters start at 1 and must strictly increase. After that every
 request except `hello` is sealed.
 
-| Op | Role | Args → reply |
-|---|---|---|
-| `hello` | none (plain) | → `{proto, mtu, dev, pairing{open, runs_left, window_min}, ops}` |
-| `schema.get`, `state.get`, `state.set{values}` | user | light controls and values |
-| `auth.elevate` | user | `{password}` → `{role:"admin"}`; a wrong one counts toward the login block |
-| `settings.schema` | user | → the settings description (below) |
-| `pair.open` | admin | → `{open, runs_left, window_min, message}` |
-| `wifi.get` | admin | → `{state, ssid, ip, rssi, text}`; state `connected`, `connecting`, `testing`, `none` or `hotspot`; `text` is a ready sentence |
-| `wifi.scan` | admin | → `{networks:[{ssid, rssi, secure}]}` (blocks a few seconds) |
-| `wifi.set` | admin | `{ssid, password}` → `{message}` at once; the result follows as a `settings` event |
-| `wifi.forget` | admin | → `{message}`; the light runs on Bluetooth only |
-| `auth.set_admin` | admin | `{password}` → `{message}`; sets or changes the web admin password, web admin logins end |
+| Op                                             | Role         | Args → reply                                                                                                                           |
+| ---------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `hello`                                        | none (plain) | → `{proto, mtu, dev, pairing{open, runs_left, window_min}, ops}`                                                                       |
+| `schema.get`, `state.get`, `state.set{values}` | user         | light controls and values                                                                                                              |
+| `auth.elevate`                                 | user         | `{password}` → `{role:"admin"}`; a wrong one counts toward the login block                                                             |
+| `settings.schema`                              | user         | → the settings description (below)                                                                                                     |
+| `pair.open`                                    | admin        | → `{open, runs_left, window_min, message}`                                                                                             |
+| `phones.get`                                   | admin        | → `{text}`: number of phones and admin phones, pairing open or closed                                                                  |
+| `phones.forget_all`                            | admin        | → `{message, forget:true}`; every phone is forgotten, this one too                                                                     |
+| `wifi.get`                                     | admin        | → `{state, ssid, ip, rssi, text}`; state `connected`, `connecting`, `testing`, `none` or `hotspot`; `text` is a ready sentence         |
+| `wifi.scan`                                    | admin        | → `{networks:[{ssid, rssi, secure}]}` (blocks a few seconds)                                                                           |
+| `wifi.set`                                     | admin        | `{ssid, password}` → `{message}` at once; the result follows as a `settings` event                                                     |
+| `wifi.forget`                                  | admin        | → `{message}`; the light runs on Bluetooth only                                                                                        |
+| `auth.set_admin`                               | admin        | `{password}` → `{message}`; sets or changes the web admin password, web admin logins end                                               |
+| `auth.user_get`                                | admin        | → `{text}`: whether a user password is set                                                                                             |
+| `auth.set_user`                                | admin        | `{password}` → `{message}`; sets or changes the user password (must differ from the admin password), web user logins end               |
+| `auth.clear_user`                              | admin        | → `{message}`; removes the user password, web user logins end                                                                          |
+| `device.get`                                   | admin        | → `{text}`: name, host names and addresses                                                                                             |
+| `name.set`                                     | admin        | `{name}` → `{message, restart:true, host, host_local}`; 1–32 bytes, no control characters; the light restarts after the answer         |
+| `matrix.test`                                  | admin        | → `{message}`; red left, blue right for 10 s; `busy` ("A phone is pairing right now") while pairing pictures are shown               |
+| `diag.get`                                     | admin        | → `{text}`: several lines (firmware, uptime, last restart, Wi-Fi, memory, NVS, Bluetooth)                                              |
+| `diag.log`                                     | admin        | → `{text}`: the end of the RAM log (about 3 KB, from a line start, control characters except newlines replaced, valid UTF-8)           |
+| `reset.accounts`                               | admin        | → `{message, restart:true, forget:true}`; erases passwords, phones, name, certificate and the saved light (Wi-Fi stays), then restarts |
 
-`wifi.set` and `wifi.forget` answer `busy` while a new firmware is not yet confirmed. The event
-`{"ev":"settings","ids":["wifi"]}` tells the app to read the info items with these ids again (Wi-Fi
-connected, lost, test result, forgotten).
+Every op except `hello`, `session.start` and `pair.*` (without `pair.open`) is sealed; all ops added
+for the settings are admin only. `wifi.set`, `wifi.forget`, `name.set` and `reset.accounts` answer
+`busy` while a new firmware is not yet confirmed (nothing may restart it before HTTPS confirmed it).
+While a restart is pending (after `name.set` or `reset.accounts`) every request answers `busy`.
+`auth.set_user` and `auth.clear_user` answer `no_admin` ("Set the admin password first") without an
+admin password. The log tail over Bluetooth is cut so the whole sealed answer fits into 4096 bytes;
+the full 16 KB log stays on the web page (`/api/log`).
 
-**Settings description** (`settings_schema.json`, under 3 KB):
+The event `{"ev":"settings","ids":[...]}` tells the app to read the info items with these ids again.
+Ids: `wifi` (Wi-Fi connected, lost, test result, forgotten), `phones` (pairing opened, a phone paired,
+a phone became admin, all phones forgotten) and `user_pw` (user password set or removed). The light's
+web page gets the same ids as a Server-Sent Event `event: settings` with `data: {"ids":[...]}`.
+
+**Settings description** (`settings_schema.json`, under 3.5 KB, so the `settings.schema` answer fits into
+one 4096-byte message with its envelope):
 `{"settings":1,"groups":[{id, label, role:"admin"|"user", items:[...]}]}`. A group shows only on phones
 of exactly that role. Items:
 
 - `{"type":"info", id, op}`: shows `data.text` of `op`; read again on a `settings` event naming `id`.
 - `{"type":"action", id, op, label, confirm?}`: a button, `confirm` asks first; shows `data.message`.
-- `{"type":"form", id, op, submit, inputs:[{name, label, kind, scan?, optional?, repeat?}]}`: sends
-  `{name: value}` as args and shows `data.message`. `kind` is `text`, `password` or `network` (a text
+- `{"type":"form", id, op, submit, confirm?, inputs:[{name, label, kind, scan?, optional?, repeat?}]}`: sends
+  `{name: value}` as args and shows `data.message`; `confirm` asks first. `kind` is `text`, `password` or `network` (a text
   field plus **Search**, which calls the `scan` op and offers the networks found). Empty inputs are
   refused unless `optional`. `repeat: true` adds a second field that must match; it is never sent.
   Password fields are cleared after sending.
 
-A reply with `role` changes the phone's stored role; a reply with `restart: true` makes the app wait
-and reconnect. Unknown item types are skipped, malformed ones reject the description.
+Replies of actions and forms: `data.message` shows below the item; `data.text` (e.g. diagnostics, log)
+shows in a `<pre class="log">`, always as plain text. A reply with `role` changes the phone's stored
+role. A reply with `forget: true` calls `onForget(data)`: the app removes the light from its list and
+goes home with the message (it wins over `restart`). Otherwise a reply with `restart: true` calls
+`onRestart(data)`: the app waits, reconnects and shows the light's name from `hello` (a rename shows
+the new name). Unknown item types are skipped, malformed ones reject the description.

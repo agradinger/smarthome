@@ -1,4 +1,4 @@
-idf_component_register(SRCS "app_main.c" "auth.c" "ble.c" "cmd.c" "hub.c" "light.c" "net.c" "pair.c" "phones.c"
+idf_component_register(SRCS "app_main.c" "auth.c" "ble.c" "cmd.c" "hub.c" "light.c" "net.c" "ops.c" "pair.c" "phones.c"
                             "settings.c" "status_led.c" "tls.c" "web.c" "web_api.c" "web_sse.c" "weblog.c"
                        INCLUDE_DIRS "."
                        PRIV_REQUIRES lamp_core lamp_crypto esp_wifi esp_netif esp_event esp_http_server

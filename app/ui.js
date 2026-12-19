@@ -10,7 +10,8 @@
  *   ui.update(values, { response: true }) // the answer to our own change
  *   ui.destroy()
  *
- * Settings (app only, settings_schema.json): OLUI.renderSettings(container, settings, opts), see below.
+ * Settings (settings_schema.json): OLUI.renderSettings(container, settings, opts), see below. Used by the app;
+ * the light's page loads the same file and may use it as well.
  *
  * Options: onChange(part) gets every user change (fields of the light, including "sets" such as
  * on:true); busy() tells whether a change is still on its way; switchHost (optional element)
@@ -450,6 +451,7 @@
           if (it.confirm !== undefined && typeof it.confirm !== "string") sfail(w, "confirm must be text");
         } else if (it.type === "form") {
           if (typeof it.submit !== "string") sfail(w, "submit missing");
+          if (it.confirm !== undefined && typeof it.confirm !== "string") sfail(w, "confirm must be text");
           if (!Array.isArray(it.inputs) || !it.inputs.length) sfail(w, "inputs missing");
           const names = new Set();
           for (const f of it.inputs) {
@@ -471,13 +473,15 @@
 
   /* Renders the groups of the phone's role, one card each.
    *
-   *   const s = OLUI.renderSettings(container, settings, { request, role, onRole, onRestart, errText, confirm });
+   *   const s = OLUI.renderSettings(container, settings, { request, role, onRole, onRestart, onForget, errText, confirm });
    *   s.refresh(["wifi"])  // read the info items with these ids again (settings event)
    *   s.destroy()
    *
-   * request(op, args) returns a promise of the reply data. A reply with role ("admin"/"user") calls onRole(role),
-   * one with restart: true calls onRestart(). errText(e) turns an error into text; confirm(text) asks (default:
-   * window.confirm). Everything from the light is set as text, never as HTML. */
+   * request(op, args) returns a promise of the reply data. Actions and forms show data.message, and data.text in a
+   * <pre class="log"> below it. A reply with role ("admin"/"user") calls onRole(role); one with forget: true calls
+   * onForget(data) (the light forgot this phone), otherwise one with restart: true calls onRestart(data).
+   * errText(e) turns an error into text; confirm(text) asks (default: window.confirm), for actions and forms with
+   * confirm. Everything from the light is set as text (textContent), never as HTML. */
   function renderSettings(container, settings, opts) {
     opts = opts || {};
     const groups = validateSettings(settings).filter(function (g) { return g.role === opts.role; });
@@ -494,11 +498,22 @@
     const ask = (text) => (opts.confirm ? opts.confirm(text) : !win.confirm || win.confirm(text));
     const setMsg = (box, text, isErr) => { box.textContent = text || ""; box.className = "msg" + (isErr ? " err" : ""); };
 
-    function handleReply(data, box) {
+    // A reply's text (diagnostics, log) as plain text; hidden while there is none.
+    function textBox() {
+      const pre = el("pre", "log");
+      pre.hidden = true;
+      return pre;
+    }
+    const setText = (pre, text) => { pre.textContent = text || ""; pre.hidden = !text; };
+
+    function handleReply(data, box, pre) {
       if (destroyed) return;
-      setMsg(box, data && typeof data.message === "string" ? data.message : "Done.", false);
+      const text = data && typeof data.text === "string" ? data.text : "";
+      setMsg(box, data && typeof data.message === "string" ? data.message : text ? "" : "Done.", false);
+      setText(pre, text);
       if (data && (data.role === "admin" || data.role === "user") && opts.onRole) opts.onRole(data.role);
-      if (data && data.restart === true && opts.onRestart) opts.onRestart();
+      if (data && data.forget === true) { if (opts.onForget) opts.onForget(data); } // the phone is gone: no reconnect
+      else if (data && data.restart === true && opts.onRestart) opts.onRestart(data);
     }
 
     function info(it) {
@@ -529,19 +544,21 @@
       b.dataset.control = it.id;
       b.textContent = it.label;
       const msg = el("div", "msg");
+      const pre = textBox();
       on(b, "click", async function () {
         if (it.confirm && !ask(it.confirm)) return;
         b.disabled = true;
         setMsg(msg, "", false);
+        setText(pre, "");
         try {
-          handleReply(await opts.request(it.op, {}), msg);
+          handleReply(await opts.request(it.op, {}), msg, pre);
         } catch (e) {
           if (!destroyed) setMsg(msg, errText(e), true);
         } finally {
           b.disabled = false;
         }
       });
-      return [b, msg];
+      return [b, msg, pre];
     }
 
     function input(it, f, suffix, labelText) {
@@ -563,6 +580,7 @@
       const box = el("div", "form");
       box.dataset.control = it.id;
       const msg = el("div", "msg");
+      const pre = textBox();
       const fields = []; // {f, inp, again}
       for (const f of it.inputs) {
         const main = input(it, f, "", f.label);
@@ -616,6 +634,13 @@
         }
         fields.push({ f: f, inp: main.inp, again: again });
       }
+      function clearPasswords() {
+        for (const x of fields) {
+          if (x.f.kind !== "password") continue;
+          x.inp.value = "";
+          if (x.again) x.again.value = "";
+        }
+      }
       const submit = el("button", "btn");
       submit.type = "button";
       submit.dataset.submit = it.id;
@@ -628,22 +653,20 @@
           if (x.again && x.again.value !== v) { setMsg(msg, "The two entries do not match.", true); return; }
           args[x.f.name] = v; // the repeat field is never sent
         }
+        if (it.confirm && !ask(it.confirm)) { clearPasswords(); return; }
         submit.disabled = true;
         setMsg(msg, "Sending…", false);
+        setText(pre, "");
         try {
-          handleReply(await opts.request(it.op, args), msg);
+          handleReply(await opts.request(it.op, args), msg, pre);
         } catch (e) {
           if (!destroyed) setMsg(msg, errText(e), true);
         } finally {
           submit.disabled = false;
-          for (const x of fields) {
-            if (x.f.kind !== "password") continue;
-            x.inp.value = "";
-            if (x.again) x.again.value = "";
-          }
+          clearPasswords();
         }
       });
-      box.append(submit, msg);
+      box.append(submit, msg, pre);
       return [box];
     }
 

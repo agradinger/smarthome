@@ -25,7 +25,8 @@ Generated, do not edit by hand: `build/`, `managed_components/`, `sdkconfig`, `s
 
 - **Host tests** (logic in `components/lamp_core`, without a device, MSVC): `test_apps\host\build.bat` – builds all
   `components/lamp_core/*.c` and all `test_apps/lamp_core/main/test_*.c`, exit code 0 = all green. Among them:
-  BLE framing, pairing gate (window, runs, proximity, roles), phone table, op table and replay counter, the comparison
+  BLE framing, pairing gate (window, runs, proximity, roles), phone table, op table and replay counter, the log tail of
+  `diag.log` (`test_log_tail.c`: line start, plain text, valid UTF-8, size budget), the comparison
   pictures (`test_pair_matrix.c`) and the OLP1 byte layouts against the app's vectors `app/test/vectors/pair-v1.json`
   (`test_olp1.c`: commitment, SAS, transcript, keys, MACs, session keys, both sealed frames, b64url).
 - `test_apps/lamp_core`: the same tests on a device (build, flash, result on the console).
@@ -38,7 +39,7 @@ Generated, do not edit by hand: `build/`, `managed_components/`, `sdkconfig`, `s
 ## Flashing (first time only, afterwards by update)
 
 Once the light is built into its housing there is no USB and no serial console any more: updates only by web
-update (OTA), recovery only by the automatic rollback, logs only in the admin area ("Diagnostics").
+update (OTA), recovery only by the automatic rollback, logs only in the app or the admin area ("Diagnostics").
 
 
 1. **Disconnect the power supply** (pull the mains plug). Never USB to a PC while the power supply is on.
@@ -91,8 +92,8 @@ the light and plug it in again.
   A password change logs out all devices of that role. From the 5th failed attempt the login is blocked for 60 s,
   then twice as long each time, at most 15 minutes. The block survives a restart (the countdown
   starts again).
-- Name: Admin area → "Light name". It sets the address (`Front Door` → https://front-door);
-  the light restarts and creates a new certificate (confirm the warning once).
+- Name: app (admin phone) Settings → "Name", or Admin area → "Light name". It sets the address
+  (`Front Door` → https://front-door); the light restarts and creates a new certificate (confirm the warning once).
 - If the light gets a different IP while running, the certificate matches the IP again only after the next power-on
   (then confirm the warning once). `https://<name>` and `https://<name>.local` work throughout. Tip: give the light
   a fixed IP in the router.
@@ -118,30 +119,42 @@ The app in [`app/`](../../../app/README.md) (on GitHub Pages) controls the light
   admin password nor an admin phone yet; every other phone is a **user phone** (light only). A user phone becomes an
   admin phone with the admin password (app: Settings → "Become admin"; a wrong one counts toward the login block like
   a wrong login).
-- **Settings in the app**: an admin phone sees **Wi-Fi** (status, Search, Connect, Forget Wi-Fi), **Phones** (Open
-  pairing) and **Admin password** (set or change it, without the 30-minute window; web logins as admin end). A user
-  phone sees only **Become admin**. Wi-Fi changes take effect without a restart; while a new firmware is not yet
-  confirmed (see Rollback) the light refuses them. Name, user password, forgetting phones and diagnostics stay on the
-  web page.
-- Admin area → "Phones": number of phones, **Open pairing** (5 min), **Forget all phones**. Forgotten phones must pair
-  again. "Reset accounts & settings" and the factory reset forget all phones as well.
+- **Settings in the app**: everything except the firmware update works in the app. An admin phone sees **Wi-Fi**
+  (status, Search, Connect, Forget Wi-Fi), **Name** (name, host names and addresses; Rename), **Phones** (number of
+  phones and admin phones, pairing state, Open pairing, Forget all phones), **Admin password** (set or change it,
+  without the 30-minute window; web logins as admin end), **User password** (whether one is set; set, change or
+  remove it), **Matrix test**, **Diagnostics** (Show diagnostics, Show log) and **Reset** (Reset accounts &
+  settings). A user phone sees only **Become admin**.
+  Wi-Fi changes take effect without a restart. Rename and Reset restart the light after the answer. After a rename
+  the app waits, connects again and shows the new name. After Reset the app forgets the light: unplug it, plug it in
+  again and pair again (see "Reset"). While a new firmware is not yet confirmed (see Rollback)
+  the light refuses Wi-Fi changes, Rename and Reset ("busy"), so nothing restarts an unconfirmed image. The user
+  password needs an admin password first ("Set the admin password first").
+  **Forget all phones** forgets this phone too: the app removes the light from its list. Without an admin password
+  there is then no admin until the next pairing (the first phone paired again becomes the admin phone).
+  The firmware update stays on the web page (Admin area → "Firmware update").
+- Admin area → "Phones" on the web page offers the same: number of phones, **Open pairing** (5 min), **Forget all
+  phones**. Forgotten phones must pair again. "Reset accounts & settings" and the factory reset forget all phones as
+  well.
 - If pairing seems to fail right at the end (Bluetooth dropped just as the light confirmed), the light may have kept
-  a half-paired phone the app does not know. "Forget all phones" on the web page clears it.
+  a half-paired phone the app does not know. "Forget all phones" (app on an admin phone, or the web page) clears it.
 - Every message after pairing is encrypted and protected against replay (OLP1, see `components/lamp_core/include/lamp_olp1.h`).
   Settings in menuconfig: pairing window, runs per window, minimum RSSI (-100 switches the proximity check off).
 
 ## Matrix
 
 Menuconfig: `OUTDOOR_LIGHT_MATRIX_WIDTH`/`HEIGHT` (32 × 8), `OUTDOOR_LIGHT_MATRIX_VERTICAL` (data line runs by columns),
-`OUTDOOR_LIGHT_MATRIX_SERPENTINE` (every second column/row reversed). Check: Admin area → "Matrix test" shows red on
-the left and blue on the right for 10 s.
+`OUTDOOR_LIGHT_MATRIX_SERPENTINE` (every second column/row reversed). Check: app (admin phone) Settings → "Matrix test", or Admin area →
+"Matrix test" on the web page, shows red on the left and blue on the right for 10 s. Not possible while pairing
+pictures are shown ("A phone is pairing right now").
 
 ## Reset
 
-- **Accounts & settings** (Admin area): erases passwords, logins, paired phones, name, certificate and the saved
-  light. Wi-Fi stays.
-  Afterwards pair a phone again (the first one becomes the admin phone) or set an admin password on the web page
-  within the first 30 minutes.
+- **Accounts & settings** (app on an admin phone: Settings → Reset; or Admin area on the web page): erases passwords,
+  logins, paired phones, name, certificate and the saved light. Wi-Fi stays. The light restarts; the app removes it
+  from its list. Afterwards **unplug the light and plug it in again** (that opens the pairing window), then pair a
+  phone (the first one becomes the admin phone), or set an admin password on the web page within the first 30
+  minutes. The app refuses it while a new firmware is not yet confirmed.
 - **Reset Wi-Fi** (Admin area): erases the Wi-Fi and restarts; the light then runs on Bluetooth only, set a new Wi-Fi
   in the app. An admin phone can do the same without a restart: Settings → Wi-Fi → **Forget Wi-Fi**.
 - **Factory reset without the website**: plug in, unplug again within 5 s – do that four times. Leave it plugged in
@@ -162,10 +175,15 @@ a crash or a power cut before the confirmation. The light is built in without US
 to install a fix: an image must prove that HTTPS works before it is kept. Only HTTPS confirms an update, a Bluetooth
 connection does not. A failed Bluetooth start does not stop Wi-Fi and HTTPS (it is only logged). Install updates at
 home: the light confirms the update as soon as HTTPS runs (usually within 30 seconds), so once its web page loads
-again, the update is kept. Until then the app cannot change or forget the Wi-Fi ("busy").
+again, the update is kept. Until then the app cannot change or forget the Wi-Fi, rename or reset the light ("busy").
 
 ## Diagnostics
 
-Admin area → "Diagnostics" (collapsed): free internal RAM and largest block, free PSRAM, saved-settings (NVS) entries, Bluetooth
-connections, signal strength (RSSI) of the last pairing step, uptime, reason of the last restart, and **Show log**: the last 16 KB of
-the log in RAM (lost on every restart). Keys, passwords, tokens and message contents are never logged.
+In the app (admin phone): Settings → **Diagnostics**. **Show diagnostics**: firmware version, partition, uptime,
+reason of the last restart, clock, Wi-Fi address and signal, name and host names, free internal RAM and largest
+block, free PSRAM, saved-settings (NVS) entries, Bluetooth connections and the signal strength (RSSI) of the last
+pairing step. **Show log**: the last part of the log in RAM (about 3 KB, starting at a line; the newest lines last).
+
+On the web page: Admin area → "Diagnostics" (collapsed) shows the same values, and **Show log** the last 16 KB of the
+log (the full log stays web-only). The log is lost on every restart. Keys, passwords, tokens, op arguments and message
+contents are never logged.

@@ -20,6 +20,17 @@ static const cmd_op_t s_ops[] = {
     { "wifi.set", CMD_ROLE_ADMIN, true },
     { "wifi.forget", CMD_ROLE_ADMIN, true },
     { "auth.set_admin", CMD_ROLE_ADMIN, true },
+    { "device.get", CMD_ROLE_ADMIN, true },
+    { "name.set", CMD_ROLE_ADMIN, true },
+    { "auth.user_get", CMD_ROLE_ADMIN, true },
+    { "auth.set_user", CMD_ROLE_ADMIN, true },
+    { "auth.clear_user", CMD_ROLE_ADMIN, true },
+    { "phones.get", CMD_ROLE_ADMIN, true },
+    { "phones.forget_all", CMD_ROLE_ADMIN, true },
+    { "matrix.test", CMD_ROLE_ADMIN, true },
+    { "diag.get", CMD_ROLE_ADMIN, true },
+    { "diag.log", CMD_ROLE_ADMIN, true },
+    { "reset.accounts", CMD_ROLE_ADMIN, true },
 };
 
 size_t cmd_op_count(void)
