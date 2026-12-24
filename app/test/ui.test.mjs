@@ -95,20 +95,28 @@ const VALUES = { on: true, brightness: 128, r: 255, g: 0, b: 0, w: 51, current_m
 
 /* ---- schema */
 
-test("schema.json is valid, under 2 KB and uses the API field names", () => {
+// 3.5 KB, as settings_schema.json: the schema.get reply carries the file (as compact JSON, a little shorter) inside one
+// sealed message of at most 4096 bytes, together with {"id":..,"ok":true,"data":..}, the 9-byte header and the 16-byte tag.
+const SCHEMA_MAX = 3584;
+
+test("schema.json is valid, under 3.5 KB and uses the API field names", () => {
   const { OLUI } = load();
-  assert.ok(statSync(SCHEMA_URL).size < 2048, "schema.json must stay under 2 KB");
+  const text = readFileSync(SCHEMA_URL, "utf8");
+  assert.ok(statSync(SCHEMA_URL).size < SCHEMA_MAX, "schema.json must stay under 3.5 KB (BLE messages: 4 KB)");
+  assert.ok(text.replace(/\n/g, "\r\n").length < SCHEMA_MAX, "also with CRLF line ends");
+  const reply = JSON.stringify({ id: 4294967295, ok: true, data: JSON.parse(text) });
+  assert.ok(Buffer.byteLength(reply) + 9 + 16 <= 4096, "the sealed schema.get reply fits one BLE message");
   const cs = OLUI.validate(SCHEMA);
   assert.deepEqual([...cs.map((c) => c.type + ":" + c.id)], [
-    "switch:power", "presets:mode", "color:wheel", "color:wheel2", "presets:chips", "slider:brightness", "slider:white",
-    "slider:speed", "readout:current",
+    "switch:power", "presets:mode", "presets:chips", "presets:grads", "color:wheel", "color:wheel2", "slider:brightness",
+    "slider:white", "slider:speed", "readout:current",
   ]);
   const fields = new Set();
   for (const c of cs) {
     if (c.field) fields.add(c.field);
     if (c.fields) c.fields.forEach((f) => fields.add(f));
     if (c.badge) fields.add(c.badge.field);
-    for (const p of c.items || []) Object.keys(p.v).forEach((f) => fields.add(f));
+    for (const p of c.items || []) Object.keys(p.v || {}).forEach((f) => fields.add(f));
   }
   // cmd_state_add() in cmd.c (lamp_json(), state.get) and the POST body of /api/lamps/state (state.set)
   const api = ["on", "brightness", "r", "g", "b", "w", "mode", "r2", "g2", "b2", "speed", "current_ma", "limited"];
@@ -117,19 +125,37 @@ test("schema.json is valid, under 2 KB and uses the API field names", () => {
   assert.deepEqual([...modes.map((p) => p.key)], ["color", "gradient", "rainbow", "christmas"]);
   assert.deepEqual([...modes.map((p) => p.v.mode)], [0, 1, 2, 3]);
   const chipItems = cs.find((c) => c.id === "chips").items;
-  assert.deepEqual([...chipItems.map((p) => p.key)], ["warm", "cozy", "red", "yellow", "green", "blue", "purple", "off"]);
-  for (const p of chipItems) assert.equal(p.v.mode, 0, p.key + " sets mode colour");
+  assert.deepEqual([...chipItems.map((p) => p.key)], ["warm", "cozy", "red", "orange", "yellow", "green", "turquoise", "blue",
+    "purple", "pink", "custom"]);
+  for (const p of chipItems.slice(0, -1)) {
+    assert.equal(p.v.mode, 0, p.key + " sets mode colour");
+    assert.equal(p.v.on, true, p.key);
+    for (const f of ["r", "g", "b", "w"]) assert.equal(typeof p.v[f], "number", p.key + "." + f);
+  }
   assert.deepEqual({ ...chipItems.find((p) => p.key === "yellow").v }, { on: true, r: 255, g: 170, b: 0, w: 0, mode: 0 });
+  const grads = cs.find((c) => c.id === "grads").items;
+  assert.deepEqual([...grads.map((p) => p.key)], ["sunset", "ocean", "forest", "candy", "fire", "gcustom"]);
+  for (const p of grads.slice(0, -1)) {
+    assert.deepEqual(Object.keys(p.v).sort(), ["b", "b2", "g", "g2", "mode", "on", "r", "r2", "w"], p.key);
+    assert.equal(p.v.mode, 1, p.key);
+    assert.ok(p.c && p.c2, p.key + " shows both colours");
+  }
+  for (const p of [chipItems.at(-1), grads.at(-1)]) {
+    assert.equal(p.ui, "custom", "the last chip of a row is the Custom view toggle");
+    assert.equal(p.v, undefined, "Custom sends nothing");
+  }
   for (const c of cs.filter((x) => x.type === "slider" || x.type === "color")) assert.deepEqual({ ...c.sets }, { on: true });
-  const show = (id) => { const c = cs.find((x) => x.id === id); return c.show ? [...c.show.mode] : null; };
-  assert.deepEqual(show("wheel"), [0, 1]);
-  assert.deepEqual(show("wheel2"), [1]);
-  assert.deepEqual(show("white"), [0, 1]);
-  assert.deepEqual(show("speed"), [3]);
+  const show = (id) => { const c = cs.find((x) => x.id === id); return c.show ? JSON.parse(JSON.stringify(c.show)) : null; };
+  assert.deepEqual(show("chips"), { mode: [0] });
+  assert.deepEqual(show("grads"), { mode: [1] });
+  assert.deepEqual(show("wheel"), { mode: [0, 1], custom: [1] });
+  assert.deepEqual(show("wheel2"), { mode: [1], custom: [1] });
+  assert.deepEqual(show("white"), { mode: [0, 1] });
+  assert.deepEqual(show("speed"), { mode: [1, 3] });
   assert.equal(show("brightness"), null);
-  assert.equal(show("chips"), null);
+  assert.equal(show("mode"), null);
   const speed = cs.find((x) => x.id === "speed");
-  assert.deepEqual([speed.field, speed.min, speed.max], ["speed", 1, 255]);
+  assert.deepEqual([speed.field, speed.min, speed.max], ["speed", 0, 255]);
   assert.deepEqual([...cs.find((x) => x.id === "wheel2").fields], ["r2", "g2", "b2"]);
 });
 
@@ -153,10 +179,35 @@ test("schema checks reject a malformed show", () => {
   const { OLUI } = load();
   const sl = (show) => ({ schema: 1, kind: "light", controls: [{ type: "slider", id: "s", field: "w", min: 0, max: 9, show }] });
   for (const bad of [null, [], "mode", 3, {}, { mode: [] }, { mode: 0 }, { mode: ["0"] }, { mode: [0, NaN] },
-    { mode: [0, Infinity] }, { mode: [true] }, { mode: [0], speed: [1] }, { "Mode!": [0] }]) {
+    { mode: [0, Infinity] }, { mode: [true] }, { mode: [0], speed: [] }, { mode: [0], speed: 1 }, { "Mode!": [0] },
+    { mode: [0], "Ui!": [1] }]) {
     assert.throws(() => OLUI.validate(sl(bad)), /show/, JSON.stringify(bad));
   }
   assert.equal(OLUI.validate(sl({ mode: [0, 2.5, -1] })).length, 1);
+  assert.equal(OLUI.validate(sl({ mode: [0], custom: [1] })).length, 1);
+});
+
+test("schema checks reject malformed view chips and gradient dots", () => {
+  const { OLUI } = load();
+  const pr = (item) => ({ schema: 1, kind: "light", controls: [{ type: "presets", id: "p", items: [item] }] });
+  assert.throws(() => OLUI.validate(pr({ key: "x", name: "X", ui: "Bad!" })), /ui/);
+  assert.throws(() => OLUI.validate(pr({ key: "x", name: "X", ui: 1 })), /ui/);
+  assert.throws(() => OLUI.validate(pr({ key: "x", name: "X", ui: "custom", v: { r: 1 } })), /ui/);
+  assert.throws(() => OLUI.validate(pr({ key: "x", name: "X" })), /object/);
+  assert.throws(() => OLUI.validate(pr({ key: "x", name: "X", c: "#fff", c2: "url(x)", v: { r: 1 } })), /colour/);
+  assert.throws(() => OLUI.validate(pr({ key: "x", name: "X", c2: "#fff", v: { r: 1 } })), /colour/);
+  assert.equal(OLUI.validate(pr({ key: "x", name: "X", ui: "custom" })).length, 1);
+});
+
+test("multi-key show: every field must match, a missing field matches", () => {
+  const { OLUI } = load();
+  const c = { type: "slider", id: "s", field: "w", min: 0, max: 9, show: { mode: [0, 1], custom: [1] } };
+  assert.equal(OLUI.visible(c, { mode: 0, custom: 1 }), true);
+  assert.equal(OLUI.visible(c, { mode: 1, custom: 0 }), false);
+  assert.equal(OLUI.visible(c, { mode: 2, custom: 1 }), false);
+  assert.equal(OLUI.visible(c, { custom: 1 }), true, "no mode from an older light");
+  assert.equal(OLUI.visible(c, { mode: 1 }), true);
+  assert.equal(OLUI.visible(c, {}), true);
 });
 
 /* ---- values to control state */
@@ -185,9 +236,11 @@ test("values to control state", () => {
   assert.deepEqual([...OLUI.controlState(modes, {}).active], []);
   assert.deepEqual([...OLUI.controlState(chips, { on: false, r: 255, g: 170, b: 0, w: 0, mode: 0 }).active], ["yellow"]);
   assert.deepEqual([...OLUI.controlState(chips, { r: 255, g: 170, b: 0, w: 0, mode: 1 }).active], []);
+  assert.deepEqual([...OLUI.controlState(chips, { r: 1, mode: 0, custom: 1 }).active], ["custom"], "a view chip is active while its flag is 1");
   assert.equal(OLUI.presetActive({ key: "x", name: "X", v: { on: true } }, { on: true }), false, "on alone never marks a chip");
-  assert.equal(OLUI.visible(color, { mode: 2 }), false);
-  assert.equal(OLUI.visible(color, { mode: 1 }), true);
+  assert.equal(OLUI.visible(color, { mode: 2, custom: 1 }), false);
+  assert.equal(OLUI.visible(color, { mode: 1, custom: 1 }), true);
+  assert.equal(OLUI.visible(color, { mode: 1, custom: 0 }), false);
   assert.equal(OLUI.visible(color, {}), true, "a missing field shows the control");
   assert.equal(OLUI.visible(bri, { mode: 2 }), true);
 });
@@ -224,13 +277,19 @@ function mount(opts = {}) {
 
 test("render emits the page's hooks and classes", () => {
   const { box, ui } = mount(() => ({}));
-  for (const id of ["power", "mode", "wheel", "wheel2", "chips", "brightness", "white", "speed", "current"]) assert.ok(box.control(id), id);
-  for (const k of ["color", "gradient", "rainbow", "christmas", "warm", "cozy", "red", "yellow", "green", "blue", "purple", "off"]) {
+  for (const id of ["power", "mode", "chips", "grads", "wheel", "wheel2", "brightness", "white", "speed", "current"]) assert.ok(box.control(id), id);
+  for (const k of ["color", "gradient", "rainbow", "christmas", "warm", "cozy", "red", "orange", "yellow", "green", "turquoise",
+    "blue", "purple", "pink", "custom", "sunset", "ocean", "forest", "candy", "fire", "gcustom"]) {
     assert.equal(box.preset(k).className, "chip", k);
   }
+  assert.equal(box.preset("off"), null, "White only is gone");
   const chipKeys = box.control("chips").children.map((b) => b.dataset.preset);
-  assert.deepEqual(chipKeys.slice(2, 5), ["red", "yellow", "green"], "Yellow sits between Red and Green");
+  assert.deepEqual(chipKeys.slice(2, 6), ["red", "orange", "yellow", "green"]);
+  assert.equal(chipKeys.at(-1), "custom");
   assert.equal(box.preset("yellow").children[0].style.background, "#ffd21f");
+  assert.equal(box.preset("custom").textContent, "Custom");
+  assert.equal(box.preset("custom").children.length, 1, "Custom has no colour dot");
+  assert.equal(box.preset("sunset").children[0].style.background, "linear-gradient(90deg, #ff3b3b, #ffa41f)");
   assert.equal(box.control("power").className, "switch");
   assert.equal(box.control("power").parentNode.className, "power-row");
   assert.equal(box.control("wheel").className, "wheel-wrap");
@@ -239,8 +298,6 @@ test("render emits the page's hooks and classes", () => {
   assert.equal(box.control("white").style.props["--track"], "linear-gradient(90deg, #222 0%, #fff4dc 100%)");
   assert.equal(box.control("current").className, "stat");
   assert.equal(box.preset("warm").children[0].style.background, "#ffe6b8");
-  assert.equal(box.preset("off").textContent, "White only");
-  assert.equal(box.preset("off").children.length, 1, "White only has no colour dot");
   ui.update(VALUES);
   assert.equal(box.control("power").className, "switch on");
   assert.equal(box.control("power").getAttribute("aria-checked"), "true");
@@ -254,57 +311,170 @@ test("render emits the page's hooks and classes", () => {
 
 const hidden = (box, id) => box.control(id).hidden === true || (box.control(id).parentNode.className === "slider" && box.control(id).parentNode.hidden === true);
 
+const SUNSET = { on: true, r: 255, g: 0, b: 0, r2: 255, g2: 110, b2: 0, w: 0, mode: 1 };
+const RED = { on: true, r: 255, g: 0, b: 0, w: 0, mode: 0 };
+
 test("show hides and shows controls by mode", () => {
   const { box, ui, changes } = mount(() => ({}));
-  const state = () => ["wheel", "wheel2", "white", "speed", "brightness", "chips", "mode", "current"].filter((id) => !hidden(box, id)).join(",");
-  ui.update({ ...VALUES, mode: 0 });
-  assert.equal(state(), "wheel,white,brightness,chips,mode,current");
-  ui.update({ mode: 1 });
-  assert.equal(state(), "wheel,wheel2,white,brightness,chips,mode,current");
+  const state = () => ["mode", "chips", "grads", "wheel", "wheel2", "white", "speed", "brightness", "current"].filter((id) => !hidden(box, id)).join(",");
+  ui.update({ ...VALUES, ...RED });
+  assert.equal(state(), "mode,chips,white,brightness,current", "a matching pill: no wheel");
+  ui.update({ ...SUNSET, speed: 0 });
+  assert.equal(state(), "mode,grads,white,speed,brightness,current", "gradient: gradient pills and speed");
   ui.update({ mode: 2 });
-  assert.equal(state(), "brightness,chips,mode,current");
+  assert.equal(state(), "mode,brightness,current");
   ui.update({ mode: 3 });
-  assert.equal(state(), "speed,brightness,chips,mode,current");
+  assert.equal(state(), "mode,speed,brightness,current");
   assert.equal(box.control("power").parentNode.hidden, false);
   // a mode chip switches at once, locally
   box.preset("gradient").click();
   assert.deepEqual(changes, [{ on: true, mode: 1 }]);
-  assert.equal(state(), "wheel,wheel2,white,brightness,chips,mode,current");
+  assert.equal(state(), "mode,grads,white,speed,brightness,current");
   box.preset("christmas").click();
   const sp = box.control("speed");
-  sp.value = "200";
+  sp.value = "0";
   sp.dispatch("input");
-  assert.deepEqual(changes[2], { on: true, speed: 200 });
-  // a colour chip goes back to mode colour
+  assert.deepEqual(changes[2], { on: true, speed: 0 }, "speed 0 stands still");
+  // a colour pill goes back to mode colour
+  box.preset("color").click();
   box.preset("yellow").click();
-  assert.deepEqual(changes[3], { on: true, r: 255, g: 170, b: 0, w: 0, mode: 0 });
-  assert.equal(state(), "wheel,white,brightness,chips,mode,current");
+  assert.deepEqual(changes[4], { on: true, r: 255, g: 170, b: 0, w: 0, mode: 0 });
+  assert.equal(state(), "mode,chips,white,brightness,current");
+});
+
+test("Custom: opens the wheel, closes on a pill, opens by itself on a colour no pill has", async () => {
+  const { box, ui, changes, tick } = mount(() => ({}));
+  const wheels = () => ["wheel", "wheel2"].filter((id) => !hidden(box, id)).join(",");
+  ui.update({ ...VALUES, ...RED });
+  assert.equal(wheels(), "");
+  assert.equal(box.preset("custom").className, "chip");
+  assert.equal(box.preset("red").className, "chip on");
+  // tap Custom: the wheel shows, nothing is sent
+  box.preset("custom").click();
+  assert.equal(wheels(), "wheel");
+  assert.equal(box.preset("custom").className, "chip on");
+  assert.equal(box.preset("custom").getAttribute("aria-pressed"), "true");
+  assert.deepEqual(changes, []);
+  // the device's echo of the same colour keeps it open
+  await tick(2000);
+  ui.update({ ...RED });
+  assert.equal(wheels(), "wheel");
+  // tap it again: closed
+  box.preset("custom").click();
+  assert.equal(wheels(), "");
+  // a wheel change (no pill matches): Custom stays open by itself
+  box.preset("custom").click();
+  const wheel = box.control("wheel");
+  wheel.dispatch("pointerdown", { clientX: 50, clientY: 100, pointerId: 1 });
+  wheel.dispatch("pointerup");
+  assert.equal(box.preset("red").className, "chip");
+  assert.equal(box.preset("custom").className, "chip on");
+  // a pill closes it, even the one already active
+  box.preset("blue").click();
+  assert.equal(wheels(), "");
+  assert.equal(box.preset("custom").className, "chip");
+  box.preset("custom").click();
+  box.preset("blue").click();
+  assert.equal(wheels(), "", "tapping the active pill closes Custom too");
+  assert.equal(changes.filter((c) => c.custom !== undefined).length, 0, "the view flag is never sent");
+  // a colour from elsewhere (another phone) that no pill has: opens by itself
+  await tick(2000);
+  ui.update({ r: 12, g: 34, b: 56, w: 0, mode: 0 });
+  assert.equal(wheels(), "wheel");
+  // and one that a pill has: closes by itself
+  ui.update({ ...RED });
+  assert.equal(wheels(), "");
+});
+
+test("Custom opens on load when the colour matches no pill", () => {
+  const { box, ui } = mount(() => ({}));
+  ui.update({ ...VALUES, mode: 0 }); // red with white 51: no pill
+  assert.equal(hidden(box, "wheel"), false);
+  assert.equal(box.preset("custom").className, "chip on");
+  const g = mount(() => ({}));
+  g.ui.update({ ...VALUES, mode: 1, r2: 1, g2: 2, b2: 3 });
+  assert.equal(hidden(g.box, "wheel"), false);
+  assert.equal(hidden(g.box, "wheel2"), false);
+  assert.equal(g.box.preset("gcustom").className, "chip on");
+});
+
+test("gradient pills: set both colours and mode gradient, Custom shows both wheels", () => {
+  const { box, ui, changes } = mount(() => ({}));
+  ui.update({ ...VALUES, ...SUNSET });
+  assert.equal(box.preset("sunset").className, "chip on");
+  assert.equal(hidden(box, "chips"), true, "colour pills hide in gradient mode");
+  assert.equal(hidden(box, "wheel"), true);
+  assert.equal(hidden(box, "wheel2"), true);
+  box.preset("ocean").click();
+  assert.deepEqual(changes[0], { on: true, r: 0, g: 30, b: 255, r2: 0, g2: 255, b2: 170, w: 0, mode: 1 });
+  assert.equal(box.preset("ocean").className, "chip on");
+  assert.equal(box.preset("sunset").className, "chip");
+  box.preset("gcustom").click();
+  assert.equal(hidden(box, "wheel"), false);
+  assert.equal(hidden(box, "wheel2"), false);
+  assert.equal(box.preset("gcustom").className, "chip on");
+  assert.equal(changes.length, 1, "Custom sends nothing");
+  // the end colour wheel changes only r2, g2, b2
+  const w2 = box.control("wheel2");
+  w2.dispatch("pointerdown", { clientX: 100, clientY: 50, pointerId: 1 });
+  w2.dispatch("pointerup");
+  assert.deepEqual(changes[1], { on: true, r2: 255, g2: 0, b2: 0 });
+  assert.equal(box.preset("gcustom").className, "chip on");
+  // back to Colour by a local tap: the colour row shows closed, although ocean's blue start is no colour pill
+  box.preset("color").click();
+  assert.equal(hidden(box, "chips"), false);
+  assert.equal(hidden(box, "grads"), true);
+  assert.equal(hidden(box, "wheel"), true);
+  assert.equal(hidden(box, "wheel2"), true);
+  assert.equal(box.preset("custom").className, "chip");
+});
+
+test("switching to Gradient locally does not open Custom, values from another phone do", async () => {
+  const { box, ui, tick } = mount(() => ({}));
+  ui.update({ ...VALUES, ...RED, r2: 0, g2: 60, b2: 255 }); // the default end colour: no gradient pill
+  box.preset("gradient").click();
+  assert.equal(hidden(box, "grads"), false);
+  assert.equal(hidden(box, "wheel"), true, "no wheels after a local mode switch");
+  assert.equal(hidden(box, "wheel2"), true);
+  assert.equal(box.preset("gcustom").className, "chip");
+  ui.update({ ...RED, mode: 1, r2: 0, g2: 60, b2: 255 }, { response: true }); // the answer: changes nothing
+  assert.equal(hidden(box, "wheel2"), true);
+  await tick(2000);
+  ui.update({ ...SUNSET }); // another phone picks Sunset: still closed, Sunset active
+  assert.equal(hidden(box, "wheel2"), true);
+  assert.equal(box.preset("sunset").className, "chip on");
+  ui.update({ r: 1, g: 2, b: 3, mode: 1 }); // then a gradient no pill has: Custom opens
+  assert.equal(hidden(box, "wheel"), false);
+  assert.equal(hidden(box, "wheel2"), false);
+  assert.equal(box.preset("gcustom").className, "chip on");
 });
 
 test("the active chip follows mode and colour", async () => {
   const { box, ui, tick } = mount(() => ({}));
-  const on = () => [...box.find((e) => e.dataset.preset && e.className === "chip on").map((e) => e.dataset.preset)].join(",");
+  // active chips of the rows that show (both Custom chips share one view flag)
+  const on = () => [...box.find((e) => e.dataset.preset && e.className === "chip on" && !e.parentNode.hidden).map((e) => e.dataset.preset)].join(",");
   ui.update({ ...VALUES, mode: 3 });
   assert.equal(on(), "christmas");
   assert.equal(box.preset("christmas").getAttribute("aria-pressed"), "true");
   assert.equal(box.preset("rainbow").getAttribute("aria-pressed"), "false");
   box.preset("color").click();
-  assert.equal(on(), "color", "red 255,0,0 w 51 is no chip");
+  assert.equal(on(), "color", "red 255,0,0 w 51 is no pill, but a local tap does not open Custom");
   ui.update({ mode: 0, r: 255, g: 170, b: 0, w: 0 }); // live: waits for the hold time after the click
   assert.equal(on(), "color");
   await tick(1600);
   assert.equal(on(), "color,yellow");
   ui.update({ mode: 1 });
-  assert.equal(on(), "gradient", "colour chips belong to mode colour");
+  assert.equal(on(), "gradient,gcustom", "colour pills belong to mode colour; no gradient pill matches");
   ui.update({ mode: 0, r: 0, g: 0, b: 0, w: 255, on: false });
-  assert.equal(on(), "color,warm,off", "on does not count");
+  assert.equal(on(), "color,warm", "on does not count");
 });
 
 test("an old schema without mode, or values without mode, still render everything", () => {
   const old = JSON.parse(JSON.stringify(SCHEMA));
-  old.controls = old.controls.filter((c) => !["mode", "wheel2", "speed"].includes(c.id));
+  old.controls = old.controls.filter((c) => !["mode", "grads", "wheel2", "speed"].includes(c.id));
   for (const c of old.controls) {
     delete c.show;
+    if (c.items) c.items = c.items.filter((p) => p.ui === undefined);
     for (const p of c.items || []) delete p.v.mode;
   }
   const env = load();
@@ -317,11 +487,11 @@ test("an old schema without mode, or values without mode, still render everythin
   // the new schema with an older light's values (no mode): every control shows, no mode chip is active
   const m = mount(() => ({}));
   m.ui.update(VALUES);
-  for (const id of ["mode", "wheel", "wheel2", "chips", "brightness", "white", "speed", "current"]) assert.ok(!hidden(m.box, id), id);
+  for (const id of ["mode", "chips", "grads", "wheel", "wheel2", "brightness", "white", "speed", "current"]) assert.ok(!hidden(m.box, id), id);
   assert.equal(m.box.preset("color").className, "chip");
 });
 
-test("a wheel shown again by its mode is drawn again", () => {
+test("a wheel shown again by its mode or Custom is drawn again", () => {
   class ImageData { constructor(w, h) { this.width = w; this.height = h; this.data = new Uint8ClampedArray(w * h * 4); } }
   const env = load({ ImageData });
   const doc = makeDoc();
@@ -337,10 +507,16 @@ test("a wheel shown again by its mode is drawn again", () => {
   ui.update({ ...VALUES, mode: 0, r2: 0, g2: 60, b2: 255 });
   assert.equal(wrap.hidden, true);
   assert.equal(draws, 0, "nothing to draw while hidden");
-  ui.update({ mode: 1 });
+  ui.update({ mode: 1 }); // no gradient pill matches: Custom opens, both wheels show
   assert.equal(wrap.hidden, false);
   assert.ok(draws >= 1, "drawn when shown");
   assert.equal(wrap.dataset.rgb, "0,60,255");
+  box.preset("gcustom").click();
+  assert.equal(wrap.hidden, true);
+  const before = draws;
+  box.preset("gcustom").click();
+  assert.equal(wrap.hidden, false);
+  assert.ok(draws > before, "drawn again when Custom opens");
 });
 
 test("switchHost takes the power switch", () => {
@@ -354,7 +530,7 @@ test("user input calls onChange with the schema's fields and sets", () => {
   const { box, ui, changes } = mount(() => ({}));
   ui.update({ ...VALUES, on: false });
   box.preset("cozy").click();
-  box.preset("off").click();
+  box.preset("pink").click();
   const bri = box.control("brightness");
   bri.value = "200";
   bri.dispatch("input");
@@ -364,7 +540,7 @@ test("user input calls onChange with the schema's fields and sets", () => {
   wheel.dispatch("pointerup");
   assert.deepEqual(changes, [
     { on: true, r: 255, g: 90, b: 0, w: 60, mode: 0 },
-    { r: 0, g: 0, b: 0, mode: 0 },
+    { on: true, r: 255, g: 0, b: 110, w: 0, mode: 0 },
     { on: true, brightness: 200 },
     { on: false },
     { on: true, r: 128, g: 255, b: 0 },
@@ -454,4 +630,35 @@ test("sender: at most one send per 150 ms, merged, the last value always arrives
   s.cancel();
   await tick(500);
   assert.equal(sent.length, 2);
+});
+
+/* ---- review (Zelenka): local input must not open or close Custom under the finger */
+
+test("Custom stays open while the wheel is dragged across a pill colour on the rim", () => {
+  const { box, ui } = mount(() => ({}));
+  ui.update({ on: true, brightness: 128, r: 12, g: 34, b: 56, w: 0, mode: 0 }); // no pill: Custom open
+  assert.equal(hidden(box, "wheel"), false);
+  const wheel = box.control("wheel");
+  // stub rect 100 x 100: (100, 50) is the rim at hue 0, saturation 1 -> 255,0,0 = the Red pill
+  wheel.dispatch("pointerdown", { clientX: 100, clientY: 50, pointerId: 1 });
+  assert.equal(wheel.dataset.rgb, "255,0,0");
+  assert.equal(hidden(box, "wheel"), false, "the wheel must not vanish under the finger");
+  wheel.dispatch("pointerup");
+});
+
+test("the white slider on a pill colour does not open the wheel", () => {
+  const { box, ui } = mount(() => ({}));
+  ui.update({ on: true, brightness: 128, r: 255, g: 0, b: 0, w: 0, mode: 0 }); // the Red pill
+  assert.equal(hidden(box, "wheel"), true);
+  const white = box.control("white");
+  white.value = "100";
+  white.dispatch("input");
+  assert.equal(hidden(box, "wheel"), true, "a wheel appearing above the slider moves the slider away mid-drag");
+});
+
+test("fresh load with a non-pill colour opens Custom", () => {
+  const a = mount(() => ({}));
+  a.ui.update({ on: true, brightness: 128, r: 12, g: 34, b: 56, w: 0, mode: 0 });
+  assert.equal(hidden(a.box, "wheel"), false);
+  assert.equal(a.box.preset("custom").className, "chip on");
 });

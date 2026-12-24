@@ -5,8 +5,8 @@
  *
  * Values object: {"on":bool, "brightness":0..255, "r":.., "g":.., "b":.., "w":.., "mode":0..3, "r2":.., "g2":..,
  * "b2":.., "speed":..}; every key optional, other keys are ignored. mode: 0 colour, 1 gradient (r, g, b to r2, g2,
- * b2), 2 rainbow, 3 christmas (moving, speed). State object: the eleven values plus "current_ma" (estimate) and
- * "limited" (current limit active).
+ * b2), 2 rainbow, 3 christmas; gradient and christmas move with speed (0 = still). State object: the eleven values
+ * plus "current_ma" (estimate) and "limited" (current limit active).
  */
 #pragma once
 

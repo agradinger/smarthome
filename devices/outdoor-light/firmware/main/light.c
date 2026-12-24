@@ -254,7 +254,7 @@ static void fx_task(void *arg)
     bool failed = false;
     for (;;) {
         xSemaphoreTake(s_lock, portMAX_DELAY);
-        const bool moving = s_state.on && light_mode_moves(s_state.mode);
+        const bool moving = s_state.on && light_mode_moves(s_state.mode, s_state.speed);
         xSemaphoreGive(s_lock);
         if (!moving) {
             (void)ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
@@ -266,7 +266,7 @@ static void fx_task(void *arg)
         }
         esp_err_t err = ESP_OK;
         xSemaphoreTake(s_lock, portMAX_DELAY);
-        if (s_overlay == OVERLAY_NONE && s_state.on && light_mode_moves(s_state.mode)) {
+        if (s_overlay == OVERLAY_NONE && s_state.on && light_mode_moves(s_state.mode, s_state.speed)) {
             s_fx_t_ms += FX_FRAME_MS;
             if (s_fx_t_ms >= 0x80000000u) { /* about 24 days on: fold back into one cycle before it wraps */
                 s_fx_t_ms = light_fx_retime(s_state.mode, &s_layout, s_fx_t_ms, s_state.speed, s_state.speed);

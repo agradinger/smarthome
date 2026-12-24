@@ -68,7 +68,7 @@ static bool px_near(light_pixel_t p, uint8_t r, uint8_t g, uint8_t b, int tol)
     return abs((int)p.r - r) <= tol && abs((int)p.g - g) <= tol && abs((int)p.b - b) <= tol;
 }
 
-TEST_CASE("fx: mode 4 is invalid, only christmas moves", "[light_fx]")
+TEST_CASE("fx: mode 4 is invalid, gradient and christmas move above speed 0", "[light_fx]")
 {
     TEST_ASSERT_TRUE(light_mode_valid(LIGHT_MODE_COLOR));
     TEST_ASSERT_TRUE(light_mode_valid(LIGHT_MODE_GRADIENT));
@@ -76,11 +76,13 @@ TEST_CASE("fx: mode 4 is invalid, only christmas moves", "[light_fx]")
     TEST_ASSERT_TRUE(light_mode_valid(LIGHT_MODE_CHRISTMAS));
     TEST_ASSERT_FALSE(light_mode_valid(4));
     TEST_ASSERT_FALSE(light_mode_valid(255));
-    TEST_ASSERT_FALSE(light_mode_moves(LIGHT_MODE_COLOR));
-    TEST_ASSERT_FALSE(light_mode_moves(LIGHT_MODE_GRADIENT));
-    TEST_ASSERT_FALSE(light_mode_moves(LIGHT_MODE_RAINBOW));
-    TEST_ASSERT_TRUE(light_mode_moves(LIGHT_MODE_CHRISTMAS));
-    TEST_ASSERT_FALSE(light_mode_moves(4));
+    TEST_ASSERT_FALSE(light_mode_moves(LIGHT_MODE_COLOR, 128));
+    TEST_ASSERT_TRUE(light_mode_moves(LIGHT_MODE_GRADIENT, 1));
+    TEST_ASSERT_FALSE(light_mode_moves(LIGHT_MODE_GRADIENT, 0));
+    TEST_ASSERT_FALSE(light_mode_moves(LIGHT_MODE_RAINBOW, 255));
+    TEST_ASSERT_TRUE(light_mode_moves(LIGHT_MODE_CHRISTMAS, 128));
+    TEST_ASSERT_FALSE(light_mode_moves(LIGHT_MODE_CHRISTMAS, 0));
+    TEST_ASSERT_FALSE(light_mode_moves(4, 128));
 }
 
 TEST_CASE("fx: colour is uniform, LEDs beyond the matrix are off", "[light_fx]")
@@ -135,6 +137,148 @@ TEST_CASE("fx: gradient runs from A on column 0 to B on the last column, monoton
     /* the middle is about half way */
     const light_pixel_t mid = column_px(&m, frame, 16);
     TEST_ASSERT_TRUE(px_near(mid, 123, 108, 132, 2));
+}
+
+static light_state_t grad_state(uint8_t speed)
+{
+    light_state_t s = fx_state(LIGHT_MODE_GRADIENT);
+    s.r = 255;
+    s.g = 10;
+    s.b = 0;
+    s.w = 77;
+    s.r2 = 0;
+    s.g2 = 200;
+    s.b2 = 255;
+    s.speed = speed;
+    return s;
+}
+
+TEST_CASE("fx: gradient at speed 0 is the static picture at any time", "[light_fx]")
+{
+    const matrix_layout_t m = fx_layout();
+    static light_pixel_t still[FX_LEDS];
+    static light_pixel_t f[FX_LEDS];
+    const light_state_t s0 = grad_state(0);
+    light_fx_frame(&s0, &m, FX_LEDS, 0, still);
+    static const uint32_t times[] = { 1, 40, 31000, 123456, 0x7FFFFFFFu, 0xFFFFFFFFu };
+    for (size_t k = 0; k < sizeof(times) / sizeof(times[0]); k++) {
+        light_fx_frame(&s0, &m, FX_LEDS, times[k], f);
+        TEST_ASSERT_EQUAL_MEMORY(still, f, sizeof(f));
+    }
+    /* the static picture itself: A on column 0, B on column 31, linear (rounded) in between */
+    for (uint16_t x = 0; x < FX_W; x++) {
+        const light_pixel_t c = column_px(&m, still, x);
+        TEST_ASSERT_EQUAL_UINT8((255u * (31u - x) + 15u) / 31u, c.r);
+        TEST_ASSERT_EQUAL_UINT8((10u * (31u - x) + 200u * x + 15u) / 31u, c.g);
+        TEST_ASSERT_EQUAL_UINT8((255u * x + 15u) / 31u, c.b);
+        TEST_ASSERT_EQUAL_UINT8(77, c.w);
+    }
+}
+
+TEST_CASE("fx: moving gradient starts as the static picture, scrolls A-B-A, never jumps", "[light_fx]")
+{
+    const matrix_layout_t m = fx_layout();
+    static light_pixel_t still[FX_LEDS];
+    static light_pixel_t f[FX_LEDS];
+    static light_pixel_t prev[FX_LEDS];
+    const light_state_t s0 = grad_state(0);
+    light_fx_frame(&s0, &m, FX_LEDS, 0, still);
+    const light_state_t s = grad_state(32); /* 1 column per second */
+    light_fx_frame(&s, &m, FX_LEDS, 0, f);
+    TEST_ASSERT_EQUAL_MEMORY(still, f, sizeof(f)); /* offset 0 */
+    light_fx_frame(&s, &m, FX_LEDS, 1000, f);
+    TEST_ASSERT_FALSE(memcmp(still, f, sizeof(f)) == 0);
+    /* one column on: column x + 1 shows what column x showed */
+    for (uint16_t x = 0; x + 1 < FX_W; x++) {
+        const light_pixel_t a = column_px(&m, still, x);
+        const light_pixel_t b = column_px(&m, f, (uint16_t)(x + 1));
+        TEST_ASSERT_TRUE(px_equal(&a, &b));
+    }
+    /* column 0 comes from the mirrored half: it shows what column 1 showed (triangle, no jump to B) */
+    const light_pixel_t c1 = column_px(&m, still, 1);
+    const light_pixel_t f0 = column_px(&m, f, 0);
+    TEST_ASSERT_TRUE(px_equal(&c1, &f0));
+    /* half a period (31 columns, 31 s) on: B on column 0, A on column 31 */
+    light_fx_frame(&s, &m, FX_LEDS, 31000, f);
+    const light_pixel_t a = { 255, 10, 0, 77 };
+    const light_pixel_t b = { 0, 200, 255, 77 };
+    const light_pixel_t h0 = column_px(&m, f, 0);
+    const light_pixel_t h31 = column_px(&m, f, FX_W - 1);
+    TEST_ASSERT_TRUE(px_equal(&b, &h0));
+    TEST_ASSERT_TRUE(px_equal(&a, &h31));
+    /* a full period (62 columns, 62 s) on: the static picture again */
+    light_fx_frame(&s, &m, FX_LEDS, 62000, f);
+    TEST_ASSERT_EQUAL_MEMORY(still, f, sizeof(f));
+    /* continuous: 1/32 column steps over more than a full period change every channel by at most 2 */
+    const light_state_t slow = grad_state(1); /* 1/32 column per second: one step per 1000 ms */
+    light_fx_frame(&slow, &m, FX_LEDS, 0, prev);
+    for (uint32_t t = 1000; t <= 2100000u; t += 1000) {
+        light_fx_frame(&slow, &m, FX_LEDS, t, f);
+        for (uint32_t i = 0; i < FX_LEDS; i++) {
+            TEST_ASSERT_TRUE(abs((int)f[i].r - prev[i].r) <= 2);
+            TEST_ASSERT_TRUE(abs((int)f[i].g - prev[i].g) <= 2);
+            TEST_ASSERT_TRUE(abs((int)f[i].b - prev[i].b) <= 2);
+            TEST_ASSERT_EQUAL_UINT8(77, f[i].w);
+        }
+        memcpy(prev, f, sizeof(prev));
+    }
+}
+
+TEST_CASE("fx: retime keeps the moving gradient where it is", "[light_fx]")
+{
+    const matrix_layout_t m = fx_layout();
+    static light_pixel_t before[FX_LEDS];
+    static light_pixel_t after[FX_LEDS];
+    static const uint8_t speeds[] = { 1, 32, 128, 255 };
+    for (size_t a = 0; a < sizeof(speeds); a++) {
+        for (size_t b = 0; b < sizeof(speeds); b++) {
+            const uint32_t t = 0xFFFFF000u - 7777u * (uint32_t)a;
+            light_state_t s = grad_state(speeds[a]);
+            light_fx_frame(&s, &m, FX_LEDS, t, before);
+            const uint32_t t2 = light_fx_retime(LIGHT_MODE_GRADIENT, &m, t, speeds[a], speeds[b]);
+            TEST_ASSERT_TRUE(t2 <= 62u * 256u * 1000u / 8u); /* one period at speed 1 at most */
+            s.speed = speeds[b];
+            light_fx_frame(&s, &m, FX_LEDS, t2, after);
+            for (uint32_t i = 0; i < FX_LEDS; i++) {
+                TEST_ASSERT_TRUE(abs((int)before[i].r - after[i].r) <= 3);
+                TEST_ASSERT_TRUE(abs((int)before[i].g - after[i].g) <= 3);
+                TEST_ASSERT_TRUE(abs((int)before[i].b - after[i].b) <= 3);
+            }
+        }
+    }
+    /* from speed 0 (the static picture) to moving: it starts at the static picture */
+    TEST_ASSERT_EQUAL_UINT32(0, light_fx_retime(LIGHT_MODE_GRADIENT, &m, 99999, 0, 64));
+}
+
+TEST_CASE("fx: christmas has no white, red, gold and green bands hold their colour", "[light_fx]")
+{
+    const matrix_layout_t m = fx_layout();
+    light_state_t s = fx_state(LIGHT_MODE_CHRISTMAS);
+    static light_pixel_t f[FX_LEDS];
+    for (uint32_t sp = 0; sp <= 255; sp += 51) {
+        s.speed = (uint8_t)sp;
+        for (uint32_t t = 0; t < 70000; t += 113) {
+            light_fx_frame(&s, &m, FX_LEDS, t, f);
+            for (uint32_t i = 0; i < FX_LEDS; i++) {
+                TEST_ASSERT_EQUAL_UINT8(0, f[i].w);
+                TEST_ASSERT_EQUAL_UINT8(0, f[i].b);
+                TEST_ASSERT_TRUE((uint32_t)f[i].r + f[i].g + f[i].b + f[i].w <= 255);
+            }
+        }
+    }
+    /* at time 0: columns 0..2 red, 4..6 gold, 8..10 green, 12..14 gold, blends on columns 3, 7, 11, 15 */
+    s.speed = 0;
+    light_fx_frame(&s, &m, FX_LEDS, 0, f);
+    const light_pixel_t red = { 255, 0, 0, 0 };
+    const light_pixel_t gold = { 200, 55, 0, 0 };
+    const light_pixel_t green = { 0, 255, 0, 0 };
+    const light_pixel_t *want[4] = { &red, &gold, &green, &gold };
+    for (uint16_t band = 0; band < 4; band++) {
+        for (uint16_t k = 0; k < 3; k++) {
+            const light_pixel_t c = column_px(&m, f, (uint16_t)(band * 4 + k));
+            TEST_ASSERT_TRUE(px_equal(want[band], &c));
+        }
+    }
 }
 
 TEST_CASE("fx: gradient on the horizontal layout uses the same columns", "[light_fx]")

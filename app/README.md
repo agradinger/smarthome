@@ -24,7 +24,10 @@ published on GitHub Pages, works offline once opened, and needs no Wi-Fi on the 
 - Afterwards the phone reconnects on its own and shows the same controls as the light's web page.
   The controls come from the light (`schema.json`) and are drawn by `ui.js`, which the light's own
   page uses as well. Light modes (Colour, Gradient, Rainbow, Christmas) are such controls: a control with
-  `show` appears only in the modes it lists (e.g. Speed only in Christmas).
+  `show` appears only while every field it lists has one of its values (e.g. Speed only in Gradient and Christmas).
+  Colours are pills (ten colours in Colour mode, five gradients in Gradient mode); the last pill of each row,
+  **Custom**, is a local view switch (never sent) that shows the colour wheel(s). It opens by itself when the light's
+  colour matches no pill and closes when a pill is tapped.
 - **Settings** below the controls come from the light as well (`settings_schema.json`, drawn by
   `OLUI.renderSettings`). Admin phones: Wi-Fi (status, Search, Connect, Forget Wi-Fi), Name (Rename),
   Phones (status, Open pairing, Forget all phones), Admin password, User password (set, remove), Matrix

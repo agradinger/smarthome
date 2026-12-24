@@ -2,4 +2,5 @@ idf_component_register(SRCS "test_lamp_core.c" "test_name_host.c" "test_auth_hub
                             "test_auth_edges.c" "test_ble_core.c" "test_olp1.c" "test_net_policy.c"
                             "test_log_tail.c" "test_light_fx.c"
                        INCLUDE_DIRS "."
-                       PRIV_REQUIRES unity lamp_core)
+                       PRIV_REQUIRES unity lamp_core
+                       WHOLE_ARCHIVE) # keep the TEST_CASEs of every file, not only those of the file with app_main

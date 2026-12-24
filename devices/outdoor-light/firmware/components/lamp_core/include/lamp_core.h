@@ -15,9 +15,9 @@ extern "C" {
 /** Light modes (light_state_t.mode). New presets: one value here, one palette in light_fx.c, one app chip. */
 typedef enum {
     LIGHT_MODE_COLOR = 0,     /**< one colour r, g, b, w on every LED */
-    LIGHT_MODE_GRADIENT = 1,  /**< r, g, b on column 0 to r2, g2, b2 on the last column, w uniform */
+    LIGHT_MODE_GRADIENT = 1,  /**< r, g, b on column 0 to r2, g2, b2 on the last, w uniform; scrolls */
     LIGHT_MODE_RAINBOW = 2,   /**< static rainbow across the width */
-    LIGHT_MODE_CHRISTMAS = 3, /**< red, warm white, green, scrolling with speed */
+    LIGHT_MODE_CHRISTMAS = 3, /**< red, gold, green, gold bands, scrolling with speed */
     LIGHT_MODE_COUNT = 4,
 } light_mode_t;
 

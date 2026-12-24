@@ -150,16 +150,22 @@ pictures are shown ("A phone is pairing right now").
 
 ## Light modes
 
-The app and the web page offer four modes (chips above the colour chips):
+The app and the web page offer four modes (pills on top):
 
-- **Colour**: one colour on every LED (colour wheel, colour chips, white slider). Every colour chip switches back to
-  this mode.
-- **Gradient**: colour A (first wheel) on the left (column 0, the red side of the matrix test) runs linearly to
-  colour B (second wheel, "Gradient end") on the right, along the 32 columns; the white slider adds the same white
-  everywhere.
+- **Colour**: one colour on every LED. Pills: Warm white, Cozy, Red, Orange, Yellow, Green, Turquoise, Blue, Purple,
+  Pink; each switches back to this mode. The last pill, **Custom**, opens the colour wheel (it is only a view switch,
+  never sent to the light); it opens by itself when the colour matches no pill (after a wheel change or on loading)
+  and closes when a pill is tapped. The white slider adds white.
+- **Gradient**: colour A on the left (column 0, the red side of the matrix test) runs linearly to colour B on the
+  right, along the 32 columns; the white slider adds the same white everywhere. Pills: Sunset, Ocean, Forest, Candy,
+  Fire (both colours at once); **Custom** shows both wheels (A, and B "Gradient end"). It moves with the speed
+  slider as a wave A → B → A over 62 columns (0 % stands still and shows the plain A → B picture).
 - **Rainbow**: red, yellow, green, cyan, blue, magenta across the width, static (no wheel, no white slider).
-- **Christmas**: red, warm white, green, warm white, one cycle per 16 columns, scrolling; the speed slider sets the
-  rate (full speed: about 8 columns per second). Drawn at 25 frames per second on core 1.
+- **Christmas**: bands of red, gold, green, gold (no white channel, so the colours stay clear behind the diffuser),
+  each colour held for about 3 columns with a short blend, one cycle per 16 columns, scrolling; the speed slider sets
+  the rate (full speed: about 8 columns per second, 0 % stands still).
+
+Moving pictures are drawn at 25 frames per second on core 1.
 
 The mode is saved like the colour (3 s after the last change, never per frame) and restored after a power cut; the
 state (app, web page) carries `mode` (0 colour, 1 gradient, 2 rainbow, 3 christmas), `r2`/`g2`/`b2` (colour B) and

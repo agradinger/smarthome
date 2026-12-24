@@ -2,7 +2,7 @@
  *
  * Classic script, shared by the light's own web page and the Bluetooth app; also loads in Node
  * (vm) for the tests. Emits the same hooks as the light's page: data-control="<control id>" (power,
- * mode, wheel, wheel2, chips, brightness, white, speed, current) and data-preset="<key>", and uses
+ * mode, chips, grads, wheel, wheel2, brightness, white, speed, current) and data-preset="<key>", and uses
  * the page's CSS classes.
  *
  *   const s = OLUI.sender((values) => send(values), 150);
@@ -18,10 +18,18 @@
  * on:true); busy() tells whether a change is still on its way; switchHost (optional element)
  * receives the power switch, e.g. a page header; without it the switch sits in a row on top.
  *
- * Any control may carry "show":{"<field>":[numbers]}: it is hidden while values[field] is not in the
- * list (shown while the field is missing, e.g. from an older light). Not applied to the switch in
- * switchHost. A preset chip is marked active (class "chip on", aria-pressed) while every field of
- * its v except "on" equals the current values.
+ * Any control may carry "show":{"<field>":[numbers], ...}: it is shown only while every listed
+ * field's value is in its list (AND); a missing field counts as matching, e.g. from an older light.
+ * Not applied to the switch in switchHost. A preset chip is marked active (class "chip on",
+ * aria-pressed) while every field of its v except "on" equals the current values. "c2" gives the
+ * chip's dot a second colour (a gradient).
+ *
+ * View flags: a chip {"key","name","ui":"<flag>"} (no v) toggles a local flag 0/1 that is never
+ * sent; "show" may test it like a field. It is active while the flag is 1. When values from the
+ * light (ui.update without response: loading, another phone) change the active chips of its visible
+ * row, the flag opens if no other chip of the row matches and closes if one does. Local input never
+ * flips it (no wheel vanishing under the finger); a row shown by local input starts closed; tapping
+ * a chip of the row closes it.
  */
 (function (root) {
   "use strict";
@@ -62,22 +70,26 @@
   function checkShow(i, show) {
     if (!show || typeof show !== "object" || Array.isArray(show)) fail(i, "show must be an object");
     const keys = Object.keys(show);
-    if (keys.length !== 1 || !FIELD.test(keys[0])) fail(i, "show needs exactly one field");
-    const list = show[keys[0]];
-    if (!Array.isArray(list) || !list.length || !list.every((v) => typeof v === "number" && isFinite(v))) fail(i, "show needs a list of numbers");
+    if (!keys.length) fail(i, "show needs a field");
+    for (const k of keys) {
+      if (!FIELD.test(k)) fail(i, "show: bad field name " + k);
+      const list = show[k];
+      if (!Array.isArray(list) || !list.length || !list.every((v) => typeof v === "number" && isFinite(v))) fail(i, "show needs a list of numbers for " + k);
+    }
   }
 
   // Whether a control is shown for the given values (see "show" above).
   function visible(c, values) {
     if (!c.show) return true;
-    const field = Object.keys(c.show)[0];
-    const v = (values || {})[field];
-    return v === undefined || c.show[field].indexOf(v) >= 0;
+    values = values || {};
+    return Object.keys(c.show).every((k) => values[k] === undefined || c.show[k].indexOf(values[k]) >= 0);
   }
 
-  // Whether a preset matches the values: every field of v except "on" (at least one) is equal.
+  // Whether a preset matches the values: every field of v except "on" (at least one) is equal;
+  // a view chip (ui) while its flag is 1.
   function presetActive(p, values) {
     values = values || {};
+    if (p.ui !== undefined) return values[p.ui] === 1;
     const keys = Object.keys(p.v).filter((k) => k !== "on");
     return keys.length > 0 && keys.every((k) => values[k] === p.v[k]);
   }
@@ -119,7 +131,12 @@
           keys.add(p.key);
           if (typeof p.name !== "string") fail(i, "preset name missing");
           if (p.c !== undefined && (typeof p.c !== "string" || !COLOR.test(p.c))) fail(i, "bad preset colour");
-          checkValues(i, p.v, "preset " + p.key);
+          if (p.c2 !== undefined && (typeof p.c2 !== "string" || !COLOR.test(p.c2) || p.c === undefined)) fail(i, "bad preset colour");
+          if (p.ui !== undefined) {
+            if (typeof p.ui !== "string" || !FIELD.test(p.ui) || p.v !== undefined) fail(i, "preset " + p.key + ": ui needs a flag name and no v");
+          } else {
+            checkValues(i, p.v, "preset " + p.key);
+          }
         }
       } else {
         if (typeof c.field !== "string" || !FIELD.test(c.field)) fail(i, "bad field");
@@ -216,6 +233,8 @@
     const doc = container.ownerDocument;
     const win = doc.defaultView || root;
     const model = {};
+    const view = {}; // local view flags of ui chips, never sent
+    const autos = []; // {c, flag, sig}: rows whose flag opens when none of their chips matches
     const parts = []; // {c, input, node, paint(state, apply), redraw?}; node: hidden by "show", may be null
     const nodes = []; // created top-level nodes, removed on destroy
     const listeners = [];
@@ -235,20 +254,39 @@
       if (opts.onChange) opts.onChange(part);
     }
 
-    function paint(response) {
+    const merged = () => Object.assign({}, model, view);
+
+    // View flags follow their row (see above). outside: the values came from the light, not from
+    // this user's input or the answer to it.
+    function autoView(outside) {
+      for (const a of autos) {
+        const vals = merged();
+        if (!visible(a.c, vals)) { a.sig = null; continue; } // judged again when the row shows
+        const sig = a.c.items.filter((p) => p.ui === undefined && presetActive(p, vals)).map((p) => p.key).join(",");
+        if (sig !== a.sig) {
+          if (outside) view[a.flag] = sig ? 0 : 1;
+          else if (a.sig === null) view[a.flag] = 0; // the row was shown by local input: closed
+          a.sig = sig;
+        }
+      }
+    }
+
+    function paint(response, outside) {
       const st = {
         response: response, now: Date.now(), lastInput: lastInput, dragging: dragging,
         sending: opts.busy ? !!opts.busy() : false, focused: false,
       };
+      autoView(!!outside);
+      const vals = merged();
       for (const p of parts) {
         let shown = false;
         if (p.node) {
           const was = !p.node.hidden;
-          p.node.hidden = !visible(p.c, model);
+          p.node.hidden = !visible(p.c, vals);
           shown = !was && !p.node.hidden;
         }
         st.focused = !!p.input && doc.activeElement === p.input;
-        p.paint(controlState(p.c, model), shouldApply(p.c.type, st));
+        p.paint(controlState(p.c, vals), shouldApply(p.c.type, st));
         if (shown && p.redraw) p.redraw(); // the wheel had no width while hidden
       }
     }
@@ -263,7 +301,7 @@
       deferTimer = setTimeout(function () {
         deferTimer = null;
         if (destroyed) return;
-        if (held()) deferPaint(); else paint(false);
+        if (held()) deferPaint(); else paint(false, true);
       }, wait);
     }
 
@@ -300,17 +338,29 @@
         const box = el("div", "chips");
         box.dataset.control = c.id;
         const chips = [];
+        const flags = c.items.filter((p) => p.ui !== undefined).map((p) => p.ui);
+        for (const f of flags) {
+          view[f] = 0;
+          autos.push({ c: c, flag: f, sig: null });
+        }
         for (const p of c.items) {
           const b = el("button", "chip");
           b.type = "button";
           b.dataset.preset = p.key;
           if (p.c) {
             const i = el("i");
-            i.style.background = p.c;
+            i.style.background = p.c2 ? "linear-gradient(90deg, " + p.c + ", " + p.c2 + ")" : p.c;
             b.append(i);
           }
           b.append(p.name);
-          on(b, "click", function () { userChange(Object.assign({}, p.v)); });
+          if (p.ui !== undefined) {
+            on(b, "click", function () { view[p.ui] = view[p.ui] === 1 ? 0 : 1; paint(true); });
+          } else {
+            on(b, "click", function () {
+              for (const f of flags) view[f] = 0; // a chosen colour closes the row's custom view
+              userChange(Object.assign({}, p.v));
+            });
+          }
           box.append(b);
           chips.push({ key: p.key, b: b });
         }
@@ -448,7 +498,7 @@
         Object.assign(model, values);
         const response = !!(o && o.response);
         if (!response && held()) { deferPaint(); return; }
-        paint(response);
+        paint(response, !response); // a response answers our own change: it never flips a view flag
       },
       // Call when the container became visible or changed size (the wheel needs a real width).
       redraw: function () { for (const p of parts) if (p.redraw) p.redraw(); },

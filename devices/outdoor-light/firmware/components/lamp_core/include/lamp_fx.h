@@ -18,17 +18,22 @@ extern "C" {
 /** True for LIGHT_MODE_COLOR .. LIGHT_MODE_CHRISTMAS, false from LIGHT_MODE_COUNT on. */
 bool light_mode_valid(uint8_t mode);
 
-/** True if the picture of this mode changes with time (only christmas); it must be redrawn again and again. */
-bool light_mode_moves(uint8_t mode);
+/**
+ * True if the picture changes with time, so it must be redrawn again and again: gradient and christmas at a speed
+ * above 0. Colour and rainbow never move; speed 0 always stands still.
+ */
+bool light_mode_moves(uint8_t mode, uint8_t speed);
 
 /**
  * Raw colours of one frame, before on/off, brightness and the current limit (see light_pixels_output()).
  *
  * Colour (and an invalid mode): r, g, b, w on every LED. Gradient: per channel linear from r, g, b on column 0 to
- * r2, g2, b2 on column width-1 (rounded), w uniform. Rainbow: red, yellow, green, cyan, blue, magenta, cyclic
- * across the full width, column 0 red, w 0, static. Christmas: red, warm white (w only), green, warm white,
- * cyclic, one cycle per 16 columns, every channel sum at most 255; it scrolls by
- * (t_ms * speed * 8 / 1000) / 256 columns, i.e. speed / 32 columns per second, towards the higher columns.
+ * r2, g2, b2 on column width-1 (rounded), w uniform; it scrolls as a triangle A to B to A over 2 * (width-1)
+ * columns (continuous, no jump), and at offset 0 or speed 0 it is exactly the static linear picture.
+ * Rainbow: red, yellow, green, cyan, blue, magenta, cyclic across the full width, column 0 red, w 0, static.
+ * Christmas: bands of red, gold, green, gold (no w), each holding its colour with a short blend, one cycle per 16
+ * columns, every channel sum at most 255. Moving modes scroll by (t_ms * speed * 8 / 1000) / 256 columns, i.e.
+ * speed / 32 columns per second, towards the higher columns.
  * LEDs beyond width * height (and every LED of an invalid layout) are off.
  *
  * @param s       light state (must not be NULL)

@@ -1,8 +1,9 @@
 /*
  * Central light state of the lamp. Every control path (web page, BLE app) goes through this interface.
  * Brightness, colour and mode are saved in NVS 3 s after the last change (and before a restart via esp_restart)
- * and restored at boot; on/off is not saved, the lamp always starts on. A moving mode (christmas) is drawn by the
- * task light_fx at 25 frames per second on core 1; frames are never saved and never call the listeners.
+ * and restored at boot; on/off is not saved, the lamp always starts on. A moving mode (gradient or christmas at a
+ * speed above 0) is drawn by the task light_fx at 25 frames per second on core 1; frames are never saved and never
+ * call the listeners.
  */
 #pragma once
 
