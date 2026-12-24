@@ -3,9 +3,10 @@
  * the control schema (main/schema.json, embedded) and the settings description for the app (main/settings_schema.json,
  * embedded). Thread-safe (light.c locks).
  *
- * Values object: {"on":bool, "brightness":0..255, "r":.., "g":.., "b":.., "w":..}; every key optional, other
- * keys are ignored. State object: the six values plus "current_ma" (estimate) and "limited" (current limit
- * active).
+ * Values object: {"on":bool, "brightness":0..255, "r":.., "g":.., "b":.., "w":.., "mode":0..3, "r2":.., "g2":..,
+ * "b2":.., "speed":..}; every key optional, other keys are ignored. mode: 0 colour, 1 gradient (r, g, b to r2, g2,
+ * b2), 2 rainbow, 3 christmas (moving, speed). State object: the eleven values plus "current_ma" (estimate) and
+ * "limited" (current limit active).
  */
 #pragma once
 
@@ -20,7 +21,7 @@ extern "C" {
 #endif
 
 /** Error text for invalid values (HTTP 400, BLE bad_request). */
-#define CMD_VALUES_ERROR "Invalid value (on: true/false, all others: integer 0-255)"
+#define CMD_VALUES_ERROR "Invalid value (on: true/false, mode: 0-3, all others: integer 0-255)"
 
 /**
  * Read the values of a JSON object into a change (zeroed first).

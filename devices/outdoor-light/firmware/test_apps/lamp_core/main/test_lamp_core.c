@@ -38,13 +38,16 @@ TEST_CASE("saved light: NULL or wrong length gives the default", "[light_saved]"
 {
     const uint8_t six[6] = { 200, 10, 20, 30, 40, 50 };
     assert_is_default(light_from_saved(NULL, LIGHT_SAVED_LEN));
+    const uint8_t eleven[11] = { 200, 10, 20, 30, 40, 1, 1, 2, 3, 4, 5 };
     assert_is_default(light_from_saved(six, 4));
     assert_is_default(light_from_saved(six, 6));
+    assert_is_default(light_from_saved(eleven, 9));
+    assert_is_default(light_from_saved(eleven, 11));
 }
 
 TEST_CASE("saved light: values are restored and on is true", "[light_saved]")
 {
-    const uint8_t saved[LIGHT_SAVED_LEN] = { 200, 10, 20, 30, 40 };
+    const uint8_t saved[LIGHT_SAVED_LEN_V1] = { 200, 10, 20, 30, 40 };
     light_state_t s = light_from_saved(saved, sizeof(saved));
     TEST_ASSERT_TRUE(s.on);
     TEST_ASSERT_EQUAL_UINT8(200, s.brightness);
@@ -59,7 +62,7 @@ TEST_CASE("saved light: brightness raised to at least 13", "[light_saved]")
     static const uint8_t in[] = { 0, 12, 13, 14 };
     static const uint8_t want[] = { 13, 13, 13, 14 };
     for (size_t i = 0; i < sizeof(in); i++) {
-        const uint8_t saved[LIGHT_SAVED_LEN] = { in[i], 0, 0, 0, 255 };
+        const uint8_t saved[LIGHT_SAVED_LEN_V1] = { in[i], 0, 0, 0, 255 };
         light_state_t s = light_from_saved(saved, sizeof(saved));
         TEST_ASSERT_TRUE(s.on);
         TEST_ASSERT_EQUAL_UINT8(want[i], s.brightness);
@@ -69,13 +72,13 @@ TEST_CASE("saved light: brightness raised to at least 13", "[light_saved]")
 
 TEST_CASE("saved light: dark result gives the default", "[light_saved]")
 {
-    const uint8_t black[LIGHT_SAVED_LEN] = { 255, 0, 0, 0, 0 };
+    const uint8_t black[LIGHT_SAVED_LEN_V1] = { 255, 0, 0, 0, 0 };
     assert_is_default(light_from_saved(black, sizeof(black)));
 
-    const uint8_t too_dim[LIGHT_SAVED_LEN] = { 13, 0, 0, 0, 19 }; /* 19 * 13 = 247 < 255 */
+    const uint8_t too_dim[LIGHT_SAVED_LEN_V1] = { 13, 0, 0, 0, 19 }; /* 19 * 13 = 247 < 255 */
     assert_is_default(light_from_saved(too_dim, sizeof(too_dim)));
 
-    const uint8_t dim[LIGHT_SAVED_LEN] = { 13, 0, 0, 0, 20 }; /* 20 * 13 = 260 */
+    const uint8_t dim[LIGHT_SAVED_LEN_V1] = { 13, 0, 0, 0, 20 }; /* 20 * 13 = 260 */
     light_state_t s = light_from_saved(dim, sizeof(dim));
     TEST_ASSERT_TRUE(s.on);
     TEST_ASSERT_EQUAL_UINT8(13, s.brightness);
@@ -87,14 +90,12 @@ TEST_CASE("saved light: dark result gives the default", "[light_saved]")
 
 TEST_CASE("saved light: roundtrip ignores on", "[light_saved]")
 {
-    const light_state_t off = { .on = false, .brightness = 100, .r = 1, .g = 2, .b = 3, .w = 4 };
+    const light_state_t off = { .on = false, .brightness = 100, .r = 1, .g = 2, .b = 3, .w = 4, .mode = 1,
+                                .r2 = 5, .g2 = 6, .b2 = 7, .speed = 8 };
     uint8_t saved[LIGHT_SAVED_LEN] = { 0 };
     light_to_saved(&off, saved);
-    TEST_ASSERT_EQUAL_UINT8(100, saved[0]);
-    TEST_ASSERT_EQUAL_UINT8(1, saved[1]);
-    TEST_ASSERT_EQUAL_UINT8(2, saved[2]);
-    TEST_ASSERT_EQUAL_UINT8(3, saved[3]);
-    TEST_ASSERT_EQUAL_UINT8(4, saved[4]);
+    static const uint8_t want[LIGHT_SAVED_LEN] = { 100, 1, 2, 3, 4, 1, 5, 6, 7, 8 };
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(want, saved, LIGHT_SAVED_LEN);
     light_state_t s = light_from_saved(saved, sizeof(saved));
     TEST_ASSERT_TRUE(s.on);
     TEST_ASSERT_EQUAL_UINT8(100, s.brightness);
@@ -102,15 +103,87 @@ TEST_CASE("saved light: roundtrip ignores on", "[light_saved]")
     TEST_ASSERT_EQUAL_UINT8(2, s.g);
     TEST_ASSERT_EQUAL_UINT8(3, s.b);
     TEST_ASSERT_EQUAL_UINT8(4, s.w);
+    TEST_ASSERT_EQUAL_UINT8(LIGHT_MODE_GRADIENT, s.mode);
+    TEST_ASSERT_EQUAL_UINT8(5, s.r2);
+    TEST_ASSERT_EQUAL_UINT8(6, s.g2);
+    TEST_ASSERT_EQUAL_UINT8(7, s.b2);
+    TEST_ASSERT_EQUAL_UINT8(8, s.speed);
+}
+
+TEST_CASE("saved light: default has mode colour, end colour 0/60/255, speed 128", "[light_saved]")
+{
+    const light_state_t d = light_default();
+    TEST_ASSERT_EQUAL_UINT8(LIGHT_MODE_COLOR, d.mode);
+    TEST_ASSERT_EQUAL_UINT8(0, d.r2);
+    TEST_ASSERT_EQUAL_UINT8(60, d.g2);
+    TEST_ASSERT_EQUAL_UINT8(255, d.b2);
+    TEST_ASSERT_EQUAL_UINT8(128, d.speed);
+}
+
+TEST_CASE("saved light: an old 5-byte light loads unchanged in mode colour with defaults", "[light_saved]")
+{
+    const uint8_t old[LIGHT_SAVED_LEN_V1] = { 90, 255, 90, 0, 60 };
+    const light_state_t s = light_from_saved(old, sizeof(old));
+    const light_state_t d = light_default();
+    TEST_ASSERT_TRUE(s.on);
+    TEST_ASSERT_EQUAL_UINT8(90, s.brightness);
+    TEST_ASSERT_EQUAL_UINT8(255, s.r);
+    TEST_ASSERT_EQUAL_UINT8(90, s.g);
+    TEST_ASSERT_EQUAL_UINT8(0, s.b);
+    TEST_ASSERT_EQUAL_UINT8(60, s.w);
+    TEST_ASSERT_EQUAL_UINT8(LIGHT_MODE_COLOR, s.mode);
+    TEST_ASSERT_EQUAL_UINT8(d.r2, s.r2);
+    TEST_ASSERT_EQUAL_UINT8(d.g2, s.g2);
+    TEST_ASSERT_EQUAL_UINT8(d.b2, s.b2);
+    TEST_ASSERT_EQUAL_UINT8(d.speed, s.speed);
+}
+
+TEST_CASE("saved light: an unknown mode becomes colour and keeps the rest", "[light_saved]")
+{
+    const uint8_t saved[LIGHT_SAVED_LEN] = { 200, 10, 20, 30, 40, LIGHT_MODE_COUNT, 5, 6, 7, 8 };
+    const light_state_t s = light_from_saved(saved, sizeof(saved));
+    TEST_ASSERT_EQUAL_UINT8(LIGHT_MODE_COLOR, s.mode);
+    TEST_ASSERT_EQUAL_UINT8(200, s.brightness);
+    TEST_ASSERT_EQUAL_UINT8(10, s.r);
+    TEST_ASSERT_EQUAL_UINT8(40, s.w);
+    TEST_ASSERT_EQUAL_UINT8(5, s.r2);
+    TEST_ASSERT_EQUAL_UINT8(6, s.g2);
+    TEST_ASSERT_EQUAL_UINT8(7, s.b2);
+    TEST_ASSERT_EQUAL_UINT8(8, s.speed);
+    const uint8_t dark[LIGHT_SAVED_LEN] = { 200, 0, 0, 0, 0, 255, 5, 6, 7, 8 }; /* colour rule: dark */
+    assert_is_default(light_from_saved(dark, sizeof(dark)));
+}
+
+TEST_CASE("saved light: dark rule per mode", "[light_saved]")
+{
+    /* colour: r2, g2, b2 do not count */
+    const uint8_t color[LIGHT_SAVED_LEN] = { 255, 0, 0, 0, 0, LIGHT_MODE_COLOR, 255, 255, 255, 128 };
+    assert_is_default(light_from_saved(color, sizeof(color)));
+    /* gradient: end colour B alone keeps it */
+    const uint8_t grad[LIGHT_SAVED_LEN] = { 13, 0, 0, 0, 0, LIGHT_MODE_GRADIENT, 0, 0, 20, 128 };
+    const light_state_t g = light_from_saved(grad, sizeof(grad));
+    TEST_ASSERT_EQUAL_UINT8(LIGHT_MODE_GRADIENT, g.mode);
+    TEST_ASSERT_EQUAL_UINT8(20, g.b2);
+    /* gradient: everything dark */
+    const uint8_t grad_dark[LIGHT_SAVED_LEN] = { 13, 0, 0, 0, 19, LIGHT_MODE_GRADIENT, 19, 0, 0, 128 };
+    assert_is_default(light_from_saved(grad_dark, sizeof(grad_dark)));
+    /* palette modes: brightness rule only, black channels do not matter */
+    for (uint8_t m = LIGHT_MODE_RAINBOW; m < LIGHT_MODE_COUNT; m++) {
+        const uint8_t pal[LIGHT_SAVED_LEN] = { 0, 0, 0, 0, 0, m, 0, 0, 0, 0 };
+        const light_state_t p = light_from_saved(pal, sizeof(pal));
+        TEST_ASSERT_EQUAL_UINT8(m, p.mode);
+        TEST_ASSERT_EQUAL_UINT8(LIGHT_BOOT_MIN_BRIGHTNESS, p.brightness);
+        TEST_ASSERT_EQUAL_UINT8(0, p.speed);
+    }
 }
 
 TEST_CASE("saved light: never dark at boot", "[light_saved]")
 {
     static const uint8_t levels[] = { 0, 1, 19, 20, 255 };
-    for (size_t ch = 1; ch < LIGHT_SAVED_LEN; ch++) { /* r, g, b, w each alone */
+    for (size_t ch = 1; ch < LIGHT_SAVED_LEN_V1; ch++) { /* r, g, b, w each alone */
         for (size_t i = 0; i < sizeof(levels); i++) {
             for (uint32_t bri = 0; bri <= 255; bri++) {
-                uint8_t saved[LIGHT_SAVED_LEN] = { (uint8_t)bri, 0, 0, 0, 0 };
+                uint8_t saved[LIGHT_SAVED_LEN_V1] = { (uint8_t)bri, 0, 0, 0, 0 };
                 saved[ch] = levels[i];
                 const light_state_t s = light_from_saved(saved, sizeof(saved));
                 const light_pixel_t px = light_output(&s, &CFG, N_LEDS, NULL, NULL);
@@ -119,7 +192,7 @@ TEST_CASE("saved light: never dark at boot", "[light_saved]")
         }
     }
     /* all channels full at full brightness: the current limit scales down, but never to dark */
-    const uint8_t full[LIGHT_SAVED_LEN] = { 255, 255, 255, 255, 255 };
+    const uint8_t full[LIGHT_SAVED_LEN_V1] = { 255, 255, 255, 255, 255 };
     const light_state_t sf = light_from_saved(full, sizeof(full));
     const light_pixel_t pf = light_output(&sf, &CFG, N_LEDS, NULL, NULL);
     TEST_ASSERT_TRUE(pf.r > 0 && pf.g > 0 && pf.b > 0 && pf.w > 0);

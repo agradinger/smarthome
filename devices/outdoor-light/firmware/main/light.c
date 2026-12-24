@@ -11,6 +11,7 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "led_strip.h"
+#include "lamp_fx.h"
 #include "lamp_matrix.h"
 #include "lamp_pair.h"
 #include "settings.h"
@@ -22,6 +23,14 @@
 #define SAVE_FLUSH_WAIT_MS 500    /* longest wait for the save before a restart */
 #define SAVE_TASK_STACK 3072
 #define SAVE_TASK_PRIO 2
+#define FX_TASK_STACK 3072
+#define FX_TASK_PRIO 3
+#if CONFIG_FREERTOS_UNICORE
+#define FX_TASK_CORE 0
+#else
+#define FX_TASK_CORE 1 /* Wi-Fi, NimBLE, the BT controller and esp_timer run on core 0 */
+#endif
+#define FX_FRAME_MS 40 /* 25 frames per second in moving modes */
 #define OVERLAY_GROUPS_MAX 5     /* pairing pattern: R, G, B, W, and off for LEDs outside the matrix */
 #define OVERLAY_GROUP_OFF 4
 #define PAIR_BRIGHTNESS 128
@@ -72,6 +81,9 @@ static uint8_t s_pair_a, s_pair_b; /* patterns of OVERLAY_PAIR */
 static int64_t s_ov_until_us;      /* overlay end (esp_timer time) */
 static light_listener_t s_listeners[LISTENERS_MAX];
 static size_t s_n_listeners;
+static light_pixel_t s_frame[CONFIG_OUTDOOR_LIGHT_LED_COUNT]; /* frame of the light modes, guarded by s_lock */
+static uint32_t s_fx_t_ms;         /* animation time of moving modes, guarded by s_lock */
+static TaskHandle_t s_fx_task;     /* light_fx: frames of moving modes */
 
 /* Saving (NVS). Never under s_lock and never in the esp_timer task: only the task light_save writes. */
 static TaskHandle_t s_save_task;
@@ -117,11 +129,36 @@ static esp_err_t render_overlay_locked(void)
     return led_strip_refresh(s_strip);
 }
 
+/* Caller holds s_lock. One frame of a light mode other than colour (light_fx_frame()), under the current limit. */
+static esp_err_t render_frame_locked(void)
+{
+    light_fx_frame(&s_state, &s_layout, CONFIG_OUTDOOR_LIGHT_LED_COUNT, s_fx_t_ms, s_frame);
+    uint32_t est_ma = 0;
+    bool limited = false;
+    light_pixels_output(s_frame, CONFIG_OUTDOOR_LIGHT_LED_COUNT, s_state.on, s_state.brightness, &s_power_cfg,
+                        &est_ma, &limited);
+    s_est_ma = est_ma;
+    s_limited = limited;
+    s_shown_valid = false; /* the uniform skip below does not know this picture */
+    /* no log here: this runs 25 times a second, light_fx logs a failure once */
+    for (uint32_t i = 0; i < CONFIG_OUTDOOR_LIGHT_LED_COUNT; i++) {
+        const light_pixel_t *p = &s_frame[i];
+        const esp_err_t err = led_strip_set_pixel_rgbw(s_strip, i, p->r, p->g, p->b, p->w);
+        if (err != ESP_OK) {
+            return err;
+        }
+    }
+    return led_strip_refresh(s_strip);
+}
+
 /* Caller holds s_lock. */
 static esp_err_t render_locked(void)
 {
     if (s_overlay != OVERLAY_NONE) {
         return render_overlay_locked();
+    }
+    if (s_state.mode != LIGHT_MODE_COLOR) {
+        return render_frame_locked();
     }
     uint32_t est_ma = 0;
     bool limited = false;
@@ -189,6 +226,61 @@ static esp_err_t overlay_start_locked(overlay_owner_t owner, uint32_t ms)
     return err;
 }
 
+/* Caller holds s_lock. Keeps a moving picture where it is when only its speed changes. */
+static void fx_retime_locked(uint8_t old_speed)
+{
+    if (s_state.speed != old_speed) {
+        s_fx_t_ms = light_fx_retime(s_state.mode, &s_layout, s_fx_t_ms, old_speed, s_state.speed);
+    }
+}
+
+/* Wake light_fx after a change, so it starts or stops drawing frames. Caller must not hold s_lock. */
+static void notify_fx(void)
+{
+    if (s_fx_task != NULL) {
+        xTaskNotifyGive(s_fx_task);
+    }
+}
+
+/*
+ * Task light_fx (core 1): while the light is on in a moving mode, one frame every FX_FRAME_MS; otherwise it sleeps
+ * until light_set()/light_update() wake it. Overlays (matrix test, pairing pattern) win: no frame while one is shown,
+ * its end shows the mode again (render_locked()). Frames neither save nor call the listeners.
+ */
+static void fx_task(void *arg)
+{
+    (void)arg;
+    TickType_t last = xTaskGetTickCount();
+    bool failed = false;
+    for (;;) {
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        const bool moving = s_state.on && light_mode_moves(s_state.mode);
+        xSemaphoreGive(s_lock);
+        if (!moving) {
+            (void)ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+            last = xTaskGetTickCount();
+            continue;
+        }
+        if (xTaskDelayUntil(&last, pdMS_TO_TICKS(FX_FRAME_MS)) == pdFALSE) {
+            last = xTaskGetTickCount(); /* late (lock held long): no burst of catch-up frames */
+        }
+        esp_err_t err = ESP_OK;
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        if (s_overlay == OVERLAY_NONE && s_state.on && light_mode_moves(s_state.mode)) {
+            s_fx_t_ms += FX_FRAME_MS;
+            if (s_fx_t_ms >= 0x80000000u) { /* about 24 days on: fold back into one cycle before it wraps */
+                s_fx_t_ms = light_fx_retime(s_state.mode, &s_layout, s_fx_t_ms, s_state.speed, s_state.speed);
+            }
+            err = render_locked();
+        }
+        xSemaphoreGive(s_lock);
+        if (err != ESP_OK && !failed) {
+            ESP_LOGE(TAG, "frame: %s", esp_err_to_name(err)); /* once per run of failures, not 25 times a second */
+        }
+        failed = err != ESP_OK;
+    }
+}
+
 /* Call listeners with the new state, outside s_lock. */
 static void notify_listeners(const light_state_t *state)
 {
@@ -215,7 +307,8 @@ static void save_if_changed(void)
         if (err == ESP_OK) {
             memcpy(s_saved, now, sizeof(now));
             s_have_saved = true;
-            ESP_LOGI(TAG, "light saved: bri %u r %u g %u b %u w %u", now[0], now[1], now[2], now[3], now[4]);
+            ESP_LOGI(TAG, "light saved: bri %u r %u g %u b %u w %u mode %u r2 %u g2 %u b2 %u speed %u", now[0], now[1],
+                     now[2], now[3], now[4], now[5], now[6], now[7], now[8], now[9]);
         } else {
             ESP_LOGE(TAG, "light save: %s", esp_err_to_name(err));
         }
@@ -289,20 +382,22 @@ esp_err_t light_init(void)
 {
     ESP_RETURN_ON_FALSE(s_lock == NULL, ESP_ERR_INVALID_STATE, TAG, "already initialised");
 
-    /* saved light; a read error counts as "nothing saved" (default) */
+    /* saved light (10 bytes, or 5 from the firmware before the light modes); a read error counts as "nothing
+     * saved" (default) */
     uint8_t saved[LIGHT_SAVED_LEN] = { 0 };
     size_t saved_len = sizeof(saved);
     const esp_err_t lerr = settings_get_blob(SETTINGS_NS_LIGHT, SETTINGS_KEY_LIGHT, saved, &saved_len);
     if (lerr != ESP_OK && lerr != ESP_ERR_NVS_NOT_FOUND) {
         ESP_LOGW(TAG, "saved light: read: %s", esp_err_to_name(lerr));
     }
-    const bool loaded = lerr == ESP_OK && saved_len == LIGHT_SAVED_LEN;
-    if (loaded) {
+    const bool loaded = lerr == ESP_OK && (saved_len == LIGHT_SAVED_LEN || saved_len == LIGHT_SAVED_LEN_V1);
+    if (loaded && saved_len == LIGHT_SAVED_LEN) {
         memcpy(s_saved, saved, sizeof(saved));
-        s_have_saved = true;
+        s_have_saved = true; /* not for a 5-byte light: its first change writes the 10-byte form */
     }
-    const light_state_t start = light_from_saved(loaded ? saved : NULL, LIGHT_SAVED_LEN);
-    /* light_from_saved() only raises the brightness; any other difference means it fell back to the default */
+    const light_state_t start = light_from_saved(loaded ? saved : NULL, saved_len);
+    /* light_from_saved() only raises the brightness (and turns an unknown mode into colour); a different colour
+     * means it fell back to the default */
     const bool restored = loaded && start.brightness >= saved[0] && start.r == saved[1] && start.g == saved[2] &&
                           start.b == saved[3] && start.w == saved[4];
 
@@ -346,10 +441,15 @@ esp_err_t light_init(void)
     xSemaphoreTake(s_lock, portMAX_DELAY);
     err = render_locked();
     xSemaphoreGive(s_lock);
-    ESP_LOGI(TAG, "%d LEDs on GPIO %d, light %s: bri %u r %u g %u b %u w %u, %" PRIu32 " mA", CONFIG_OUTDOOR_LIGHT_LED_COUNT,
-             CONFIG_OUTDOOR_LIGHT_LED_GPIO, restored ? "restored" : "default", start.brightness, start.r, start.g, start.b,
-             start.w, s_est_ma);
+    ESP_LOGI(TAG, "%d LEDs on GPIO %d, light %s: bri %u r %u g %u b %u w %u mode %u, %" PRIu32 " mA",
+             CONFIG_OUTDOOR_LIGHT_LED_COUNT, CONFIG_OUTDOOR_LIGHT_LED_GPIO, restored ? "restored" : "default",
+             start.brightness, start.r, start.g, start.b, start.w, start.mode, s_est_ma);
     save_start();
+    if (xTaskCreatePinnedToCore(fx_task, "light_fx", FX_TASK_STACK, NULL, FX_TASK_PRIO, &s_fx_task, FX_TASK_CORE) !=
+        pdPASS) {
+        s_fx_task = NULL;
+        ESP_LOGE(TAG, "light_fx: task failed, moving modes stand still"); /* every change still shows one frame */
+    }
     return err;
 }
 
@@ -367,13 +467,17 @@ light_state_t light_get(void)
 esp_err_t light_set(const light_state_t *state)
 {
     ESP_RETURN_ON_FALSE(state != NULL, ESP_ERR_INVALID_ARG, TAG, "state NULL");
+    ESP_RETURN_ON_FALSE(light_mode_valid(state->mode), ESP_ERR_INVALID_ARG, TAG, "mode");
     ESP_RETURN_ON_FALSE(s_lock != NULL, ESP_ERR_INVALID_STATE, TAG, "not initialised");
 
     xSemaphoreTake(s_lock, portMAX_DELAY);
+    const uint8_t old_speed = s_state.speed;
     s_state = *state;
+    fx_retime_locked(old_speed);
     const esp_err_t err = render_locked();
     const light_state_t now = s_state;
     xSemaphoreGive(s_lock);
+    notify_fx();
     notify_save();
     notify_listeners(&now);
     return err;
@@ -382,9 +486,11 @@ esp_err_t light_set(const light_state_t *state)
 esp_err_t light_update(const light_change_t *change, light_state_t *result)
 {
     ESP_RETURN_ON_FALSE(change != NULL, ESP_ERR_INVALID_ARG, TAG, "change NULL");
+    ESP_RETURN_ON_FALSE(!change->has_mode || light_mode_valid(change->value.mode), ESP_ERR_INVALID_ARG, TAG, "mode");
     ESP_RETURN_ON_FALSE(s_lock != NULL, ESP_ERR_INVALID_STATE, TAG, "not initialised");
 
     xSemaphoreTake(s_lock, portMAX_DELAY);
+    const uint8_t old_speed = s_state.speed;
     if (change->has_on) {
         s_state.on = change->value.on;
     }
@@ -403,12 +509,29 @@ esp_err_t light_update(const light_change_t *change, light_state_t *result)
     if (change->has_w) {
         s_state.w = change->value.w;
     }
+    if (change->has_mode) {
+        s_state.mode = change->value.mode;
+    }
+    if (change->has_r2) {
+        s_state.r2 = change->value.r2;
+    }
+    if (change->has_g2) {
+        s_state.g2 = change->value.g2;
+    }
+    if (change->has_b2) {
+        s_state.b2 = change->value.b2;
+    }
+    if (change->has_speed) {
+        s_state.speed = change->value.speed;
+    }
+    fx_retime_locked(old_speed);
     const esp_err_t err = render_locked();
     const light_state_t now = s_state;
     xSemaphoreGive(s_lock);
     if (result != NULL) {
         *result = now;
     }
+    notify_fx();
     notify_save();
     notify_listeners(&now);
     return err;

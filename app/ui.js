@@ -1,8 +1,9 @@
 /* OLUI: renders the controls of a light from its schema (schema.json).
  *
  * Classic script, shared by the light's own web page and the Bluetooth app; also loads in Node
- * (vm) for the tests. Emits the same hooks as the light's page: data-control="power|wheel|
- * brightness|white|current" and data-preset="<key>", and uses the page's CSS classes.
+ * (vm) for the tests. Emits the same hooks as the light's page: data-control="<control id>" (power,
+ * mode, wheel, wheel2, chips, brightness, white, speed, current) and data-preset="<key>", and uses
+ * the page's CSS classes.
  *
  *   const s = OLUI.sender((values) => send(values), 150);
  *   const ui = OLUI.render(container, schema, { onChange: s.change, busy: s.busy, switchHost });
@@ -16,6 +17,11 @@
  * Options: onChange(part) gets every user change (fields of the light, including "sets" such as
  * on:true); busy() tells whether a change is still on its way; switchHost (optional element)
  * receives the power switch, e.g. a page header; without it the switch sits in a row on top.
+ *
+ * Any control may carry "show":{"<field>":[numbers]}: it is hidden while values[field] is not in the
+ * list (shown while the field is missing, e.g. from an older light). Not applied to the switch in
+ * switchHost. A preset chip is marked active (class "chip on", aria-pressed) while every field of
+ * its v except "on" equals the current values.
  */
 (function (root) {
   "use strict";
@@ -53,6 +59,29 @@
 
   function fail(i, msg) { throw new Error("schema: control " + i + ": " + msg); }
 
+  function checkShow(i, show) {
+    if (!show || typeof show !== "object" || Array.isArray(show)) fail(i, "show must be an object");
+    const keys = Object.keys(show);
+    if (keys.length !== 1 || !FIELD.test(keys[0])) fail(i, "show needs exactly one field");
+    const list = show[keys[0]];
+    if (!Array.isArray(list) || !list.length || !list.every((v) => typeof v === "number" && isFinite(v))) fail(i, "show needs a list of numbers");
+  }
+
+  // Whether a control is shown for the given values (see "show" above).
+  function visible(c, values) {
+    if (!c.show) return true;
+    const field = Object.keys(c.show)[0];
+    const v = (values || {})[field];
+    return v === undefined || c.show[field].indexOf(v) >= 0;
+  }
+
+  // Whether a preset matches the values: every field of v except "on" (at least one) is equal.
+  function presetActive(p, values) {
+    values = values || {};
+    const keys = Object.keys(p.v).filter((k) => k !== "on");
+    return keys.length > 0 && keys.every((k) => values[k] === p.v[k]);
+  }
+
   function checkValues(i, obj, what) {
     if (!obj || typeof obj !== "object" || Array.isArray(obj)) fail(i, what + " must be an object");
     for (const k of Object.keys(obj)) {
@@ -79,6 +108,7 @@
       ids.add(c.id);
       if (c.label !== undefined && typeof c.label !== "string") fail(i, "label must be text");
       if (c.sets !== undefined) checkValues(i, c.sets, "sets");
+      if (c.show !== undefined) checkShow(i, c.show);
       if (c.type === "color") {
         if (!Array.isArray(c.fields) || c.fields.length !== 3 || !c.fields.every((f) => typeof f === "string" && FIELD.test(f))) fail(i, "fields must be 3 field names");
       } else if (c.type === "presets") {
@@ -127,6 +157,8 @@
         const text = (c.label ? c.label + ": " : "") + formatValue(c.display, num(values[c.field], 0));
         return { text: text, badge: c.badge && values[c.badge.field] === true ? c.badge.text : null };
       }
+      case "presets":
+        return { active: c.items.filter((p) => presetActive(p, values)).map((p) => p.key) };
       default:
         return {};
     }
@@ -184,7 +216,7 @@
     const doc = container.ownerDocument;
     const win = doc.defaultView || root;
     const model = {};
-    const parts = []; // {c, input, paint(state, apply)}
+    const parts = []; // {c, input, node, paint(state, apply), redraw?}; node: hidden by "show", may be null
     const nodes = []; // created top-level nodes, removed on destroy
     const listeners = [];
     let lastInput = 0;
@@ -209,8 +241,15 @@
         sending: opts.busy ? !!opts.busy() : false, focused: false,
       };
       for (const p of parts) {
+        let shown = false;
+        if (p.node) {
+          const was = !p.node.hidden;
+          p.node.hidden = !visible(p.c, model);
+          shown = !was && !p.node.hidden;
+        }
         st.focused = !!p.input && doc.activeElement === p.input;
         p.paint(controlState(p.c, model), shouldApply(p.c.type, st));
+        if (shown && p.redraw) p.redraw(); // the wheel had no width while hidden
       }
     }
 
@@ -240,17 +279,18 @@
           part[c.field] = model[c.field] !== true;
           userChange(part);
         });
+        let row = null;
         if (opts.switchHost) {
           opts.switchHost.append(b);
           nodes.push(b);
         } else {
-          const row = el("div", "power-row");
+          row = el("div", "power-row");
           const lab = el("span");
           lab.textContent = c.label || "";
           row.append(lab, b);
           place(row);
         }
-        parts.push({ c: c, input: null, paint: function (s) {
+        parts.push({ c: c, input: null, node: row, paint: function (s) {
           b.className = "switch" + (s.on ? " on" : "");
           b.setAttribute("aria-checked", s.on ? "true" : "false");
         } });
@@ -259,6 +299,7 @@
       } else if (c.type === "presets") {
         const box = el("div", "chips");
         box.dataset.control = c.id;
+        const chips = [];
         for (const p of c.items) {
           const b = el("button", "chip");
           b.type = "button";
@@ -271,8 +312,16 @@
           b.append(p.name);
           on(b, "click", function () { userChange(Object.assign({}, p.v)); });
           box.append(b);
+          chips.push({ key: p.key, b: b });
         }
         place(box);
+        parts.push({ c: c, input: null, node: box, paint: function (s) {
+          for (const x of chips) {
+            const active = s.active.indexOf(x.key) >= 0;
+            x.b.className = "chip" + (active ? " on" : "");
+            x.b.setAttribute("aria-pressed", active ? "true" : "false");
+          }
+        } });
       } else if (c.type === "slider") {
         const wrap = el("div", "slider");
         const lab = el("div", "lab");
@@ -294,7 +343,7 @@
         });
         wrap.append(lab, input);
         place(wrap);
-        parts.push({ c: c, input: input, paint: function (s, apply) {
+        parts.push({ c: c, input: input, node: wrap, paint: function (s, apply) {
           if (apply) input.value = String(s.value);
           val.textContent = formatValue(c.display, +input.value, c.min, c.max);
         } });
@@ -302,7 +351,7 @@
         const st = el("div", "stat");
         st.dataset.control = c.id;
         place(st);
-        parts.push({ c: c, input: null, paint: function (s) {
+        parts.push({ c: c, input: null, node: st, paint: function (s) {
           st.textContent = s.text;
           if (s.badge) {
             const b = el("span", "badge");
@@ -383,7 +432,7 @@
       on(wrap, "pointercancel", endDrag);
       if (win.addEventListener) on(win, "resize", function () { w.size = 0; draw(); });
 
-      return { c: c, input: null, redraw: function () { w.size = 0; draw(); }, paint: function (s, apply) {
+      return { c: c, input: null, node: wrap, redraw: function () { w.size = 0; draw(); }, paint: function (s, apply) {
         if (!apply) return;
         w.show = s.show;
         w.h = s.h;
@@ -707,6 +756,8 @@
     sender: sender,
     validate: validate,
     controlState: controlState,
+    visible: visible,
+    presetActive: presetActive,
     shouldApply: shouldApply,
     formatValue: formatValue,
     hsv2rgb: hsv2rgb,

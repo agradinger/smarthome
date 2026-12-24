@@ -75,6 +75,7 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 
 .chip { border: 1px solid var(--line); background: var(--card2); color: var(--text); border-radius: 999px; padding: 9px 14px;
         font-size: .92rem; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
 .chip i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+.chip.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .power-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .badge { display: inline-block; font-size: .78rem; padding: 3px 8px; border-radius: 999px; background: #3a2a12; color: var(--accent); margin-left: 6px; }
 .stat { font-size: .9rem; color: var(--muted); margin-top: 12px; }

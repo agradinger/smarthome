@@ -1,15 +1,23 @@
 {"schema":1,"kind":"light","controls":[
 {"type":"switch","id":"power","field":"on","label":"On/Off"},
-{"type":"color","id":"wheel","fields":["r","g","b"],"label":"Colour wheel","sets":{"on":true}},
+{"type":"presets","id":"mode","items":[
+{"key":"color","name":"Colour","v":{"on":true,"mode":0}},
+{"key":"gradient","name":"Gradient","v":{"on":true,"mode":1}},
+{"key":"rainbow","name":"Rainbow","v":{"on":true,"mode":2}},
+{"key":"christmas","name":"Christmas","v":{"on":true,"mode":3}}]},
+{"type":"color","id":"wheel","fields":["r","g","b"],"sets":{"on":true},"show":{"mode":[0,1]}},
+{"type":"color","id":"wheel2","fields":["r2","g2","b2"],"label":"Gradient end","sets":{"on":true},"show":{"mode":[1]}},
 {"type":"presets","id":"chips","items":[
-{"key":"warm","name":"Warm white","c":"#ffe6b8","v":{"on":true,"r":0,"g":0,"b":0,"w":255}},
-{"key":"cozy","name":"Cozy","c":"#ffb050","v":{"on":true,"r":255,"g":90,"b":0,"w":60}},
-{"key":"red","name":"Red","c":"#ff3b3b","v":{"on":true,"r":255,"g":0,"b":0,"w":0}},
-{"key":"green","name":"Green","c":"#3ddc6a","v":{"on":true,"r":0,"g":255,"b":40,"w":0}},
-{"key":"blue","name":"Blue","c":"#3b7bff","v":{"on":true,"r":0,"g":60,"b":255,"w":0}},
-{"key":"purple","name":"Purple","c":"#b45cff","v":{"on":true,"r":170,"g":0,"b":255,"w":0}},
-{"key":"off","name":"White only","v":{"r":0,"g":0,"b":0}}]},
+{"key":"warm","name":"Warm white","c":"#ffe6b8","v":{"on":true,"r":0,"g":0,"b":0,"w":255,"mode":0}},
+{"key":"cozy","name":"Cozy","c":"#ffb050","v":{"on":true,"r":255,"g":90,"b":0,"w":60,"mode":0}},
+{"key":"red","name":"Red","c":"#ff3b3b","v":{"on":true,"r":255,"g":0,"b":0,"w":0,"mode":0}},
+{"key":"yellow","name":"Yellow","c":"#ffd21f","v":{"on":true,"r":255,"g":170,"b":0,"w":0,"mode":0}},
+{"key":"green","name":"Green","c":"#3ddc6a","v":{"on":true,"r":0,"g":255,"b":40,"w":0,"mode":0}},
+{"key":"blue","name":"Blue","c":"#3b7bff","v":{"on":true,"r":0,"g":60,"b":255,"w":0,"mode":0}},
+{"key":"purple","name":"Purple","c":"#b45cff","v":{"on":true,"r":170,"g":0,"b":255,"w":0,"mode":0}},
+{"key":"off","name":"White only","v":{"r":0,"g":0,"b":0,"mode":0}}]},
 {"type":"slider","id":"brightness","field":"brightness","label":"Brightness","min":0,"max":255,"display":"percent","track":"#fff","sets":{"on":true}},
-{"type":"slider","id":"white","field":"w","label":"White","min":0,"max":255,"display":"percent","track":"#fff4dc","sets":{"on":true}},
+{"type":"slider","id":"white","field":"w","label":"White","min":0,"max":255,"display":"percent","track":"#fff4dc","sets":{"on":true},"show":{"mode":[0,1]}},
+{"type":"slider","id":"speed","field":"speed","label":"Speed","min":1,"max":255,"display":"percent","sets":{"on":true},"show":{"mode":[3]}},
 {"type":"readout","id":"current","field":"current_ma","label":"Estimated current","display":"amps","badge":{"field":"limited","text":"Current limit active"}}
 ]}

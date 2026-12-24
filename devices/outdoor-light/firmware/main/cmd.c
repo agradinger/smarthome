@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "lamp_fx.h"
+
 /* EMBED_TXTFILES adds a terminating NUL that is not part of the file */
 extern const char cmd_schema_start[] asm("_binary_schema_json_start");
 extern const char cmd_schema_end[] asm("_binary_schema_json_end");
@@ -48,6 +50,12 @@ bool cmd_values_to_change(const cJSON *values, light_change_t *change)
     valid = valid && read_channel(values, "g", &change->has_g, &change->value.g);
     valid = valid && read_channel(values, "b", &change->has_b, &change->value.b);
     valid = valid && read_channel(values, "w", &change->has_w, &change->value.w);
+    valid = valid && read_channel(values, "mode", &change->has_mode, &change->value.mode);
+    valid = valid && (!change->has_mode || light_mode_valid(change->value.mode));
+    valid = valid && read_channel(values, "r2", &change->has_r2, &change->value.r2);
+    valid = valid && read_channel(values, "g2", &change->has_g2, &change->value.g2);
+    valid = valid && read_channel(values, "b2", &change->has_b2, &change->value.b2);
+    valid = valid && read_channel(values, "speed", &change->has_speed, &change->value.speed);
     if (!valid) {
         memset(change, 0, sizeof(*change));
     }
@@ -68,6 +76,11 @@ void cmd_state_add(cJSON *obj, const light_state_t *s)
     cJSON_AddNumberToObject(obj, "g", s->g);
     cJSON_AddNumberToObject(obj, "b", s->b);
     cJSON_AddNumberToObject(obj, "w", s->w);
+    cJSON_AddNumberToObject(obj, "mode", s->mode);
+    cJSON_AddNumberToObject(obj, "r2", s->r2);
+    cJSON_AddNumberToObject(obj, "g2", s->g2);
+    cJSON_AddNumberToObject(obj, "b2", s->b2);
+    cJSON_AddNumberToObject(obj, "speed", s->speed);
     cJSON_AddNumberToObject(obj, "current_ma", ma);
     cJSON_AddBoolToObject(obj, "limited", limited);
 }

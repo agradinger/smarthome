@@ -2,6 +2,8 @@
 
 #include <stddef.h>
 
+#include "lamp_fx.h"
+
 light_state_t light_default(void)
 {
     const light_state_t s = {
@@ -11,6 +13,11 @@ light_state_t light_default(void)
         .g = 0,
         .b = 0,
         .w = 255,
+        .mode = LIGHT_MODE_COLOR,
+        .r2 = 0,
+        .g2 = 60,
+        .b2 = 255,
+        .speed = 128,
     };
     return s;
 }
@@ -22,28 +29,47 @@ void light_to_saved(const light_state_t *s, uint8_t out[LIGHT_SAVED_LEN])
     out[2] = s->g;
     out[3] = s->b;
     out[4] = s->w;
+    out[5] = s->mode;
+    out[6] = s->r2;
+    out[7] = s->g2;
+    out[8] = s->b2;
+    out[9] = s->speed;
+}
+
+static uint8_t max_u8(uint8_t a, uint8_t b)
+{
+    return a > b ? a : b;
 }
 
 light_state_t light_from_saved(const uint8_t *saved, size_t len)
 {
-    if (saved == NULL || len != LIGHT_SAVED_LEN) {
+    if (saved == NULL || (len != LIGHT_SAVED_LEN && len != LIGHT_SAVED_LEN_V1)) {
         return light_default();
     }
-    light_state_t s = {
-        .on = true,
-        .brightness = saved[0],
-        .r = saved[1],
-        .g = saved[2],
-        .b = saved[3],
-        .w = saved[4],
-    };
+    light_state_t s = light_default(); /* V1: mode colour, default end colour and speed */
+    s.on = true;
+    s.brightness = saved[0];
+    s.r = saved[1];
+    s.g = saved[2];
+    s.b = saved[3];
+    s.w = saved[4];
+    if (len == LIGHT_SAVED_LEN) {
+        s.mode = light_mode_valid(saved[5]) ? saved[5] : (uint8_t)LIGHT_MODE_COLOR;
+        s.r2 = saved[6];
+        s.g2 = saved[7];
+        s.b2 = saved[8];
+        s.speed = saved[9];
+    }
     if (s.brightness < LIGHT_BOOT_MIN_BRIGHTNESS) {
         s.brightness = LIGHT_BOOT_MIN_BRIGHTNESS;
     }
-    uint8_t peak = s.r;
-    peak = s.g > peak ? s.g : peak;
-    peak = s.b > peak ? s.b : peak;
-    peak = s.w > peak ? s.w : peak;
+    if (s.mode >= LIGHT_MODE_RAINBOW) {
+        return s; /* palettes always have a full channel: 255 * LIGHT_BOOT_MIN_BRIGHTNESS >= 255 */
+    }
+    uint8_t peak = max_u8(max_u8(s.r, s.g), max_u8(s.b, s.w));
+    if (s.mode == LIGHT_MODE_GRADIENT) {
+        peak = max_u8(peak, max_u8(s.r2, max_u8(s.g2, s.b2)));
+    }
     /* every channel would be scaled to 0 (rounded down): the lamp would stay dark */
     if ((uint32_t)peak * s.brightness < 255) {
         return light_default();
@@ -110,6 +136,47 @@ void light_groups_output(const light_state_t *const states[], const uint32_t cou
         for (size_t i = 0; i < n; i++) {
             scale_pixel(&out[i], num, den);
             led_ma_x255 += (uint64_t)counts[i] * channel_sum(&out[i]);
+        }
+        led_ma_x255 *= cfg->ma_per_channel;
+    }
+
+    if (est_ma != NULL) {
+        const uint64_t total = led_ma_x255 / 255 + idle_ma;
+        *est_ma = total > UINT32_MAX ? UINT32_MAX : (uint32_t)total;
+    }
+    if (limited != NULL) {
+        *limited = lim;
+    }
+}
+
+void light_pixels_output(light_pixel_t px[], uint32_t n, bool on, uint8_t brightness, const light_power_cfg_t *cfg,
+                         uint32_t *est_ma, bool *limited)
+{
+    bool lim = false;
+    /* LED current times 255, kept unrounded for the scaling below (same formula as light_groups_output) */
+    uint64_t led_ma_x255 = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        if (on) {
+            scale_pixel(&px[i], brightness, 255);
+        } else {
+            const light_pixel_t dark = { 0 };
+            px[i] = dark;
+        }
+        led_ma_x255 += channel_sum(&px[i]);
+    }
+    led_ma_x255 *= cfg->ma_per_channel;
+    const uint64_t idle_ma = (uint64_t)n * cfg->idle_ma;
+
+    if (cfg->current_limit_ma > 0 && led_ma_x255 > 0 &&
+        led_ma_x255 / 255 + idle_ma > cfg->current_limit_ma) {
+        lim = true;
+        const uint64_t budget_ma = cfg->current_limit_ma > idle_ma ? cfg->current_limit_ma - idle_ma : 0;
+        const uint64_t num = budget_ma * 255;
+        const uint64_t den = led_ma_x255;
+        led_ma_x255 = 0;
+        for (uint32_t i = 0; i < n; i++) {
+            scale_pixel(&px[i], num, den);
+            led_ma_x255 += channel_sum(&px[i]);
         }
         led_ma_x255 *= cfg->ma_per_channel;
     }

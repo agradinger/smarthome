@@ -1,7 +1,7 @@
 # Outdoor Light – Firmware
 
 Own firmware for the XIAO ESP32-S3 (ESP-IDF v6.0). After every power-on the light is on, always with the
-last brightness and colour set (at least 5 % brightness). Without a saved light: white, brightness 60 %.
+last brightness, colour and mode set (at least 5 % brightness). Without a saved light: white, brightness 60 %.
 It is saved 3 s after the last change; on/off is not saved. A change in the last 3 s before
 a power cut is lost; restarts triggered from the website save it first.
 The current is limited to 10 A in the firmware (estimated, all channels scaled equally).
@@ -27,7 +27,7 @@ Generated, do not edit by hand: `build/`, `managed_components/`, `sdkconfig`, `s
   `components/lamp_core/*.c` and all `test_apps/lamp_core/main/test_*.c`, exit code 0 = all green. Among them:
   BLE framing, pairing gate (window, runs, proximity, roles), phone table, op table and replay counter, the log tail of
   `diag.log` (`test_log_tail.c`: line start, plain text, valid UTF-8, size budget), the comparison
-  pictures (`test_pair_matrix.c`) and the OLP1 byte layouts against the app's vectors `app/test/vectors/pair-v1.json`
+  pictures (`test_pair_matrix.c`), the light modes and their frame current (`test_light_fx.c`) and the OLP1 byte layouts against the app's vectors `app/test/vectors/pair-v1.json`
   (`test_olp1.c`: commitment, SAS, transcript, keys, MACs, session keys, both sealed frames, b64url).
 - `test_apps/lamp_core`: the same tests on a device (build, flash, result on the console).
 - `test_apps/lamp_crypto`: PBKDF2 (RFC 7914 vectors, timing), SHA-256, certificate, ECDH (NIST vectors and the app's
@@ -147,6 +147,26 @@ Menuconfig: `OUTDOOR_LIGHT_MATRIX_WIDTH`/`HEIGHT` (32 × 8), `OUTDOOR_LIGHT_MATR
 `OUTDOOR_LIGHT_MATRIX_SERPENTINE` (every second column/row reversed). Check: app (admin phone) Settings → "Matrix test", or Admin area →
 "Matrix test" on the web page, shows red on the left and blue on the right for 10 s. Not possible while pairing
 pictures are shown ("A phone is pairing right now").
+
+## Light modes
+
+The app and the web page offer four modes (chips above the colour chips):
+
+- **Colour**: one colour on every LED (colour wheel, colour chips, white slider). Every colour chip switches back to
+  this mode.
+- **Gradient**: colour A (first wheel) on the left (column 0, the red side of the matrix test) runs linearly to
+  colour B (second wheel, "Gradient end") on the right, along the 32 columns; the white slider adds the same white
+  everywhere.
+- **Rainbow**: red, yellow, green, cyan, blue, magenta across the width, static (no wheel, no white slider).
+- **Christmas**: red, warm white, green, warm white, one cycle per 16 columns, scrolling; the speed slider sets the
+  rate (full speed: about 8 columns per second). Drawn at 25 frames per second on core 1.
+
+The mode is saved like the colour (3 s after the last change, never per frame) and restored after a power cut; the
+state (app, web page) carries `mode` (0 colour, 1 gradient, 2 rainbow, 3 christmas), `r2`/`g2`/`b2` (colour B) and
+`speed` (0..255). The current limit covers every frame. Pairing pictures and the matrix test replace any mode while
+they run; the mode comes back afterwards. A light saved by older firmware comes back unchanged in mode Colour.
+**Rollback note:** the saved light now has 10 bytes. If an update is rolled back (see "Rollback"), the older firmware
+cannot read it and starts with the default light (white, 60 %) until the light is set again.
 
 ## Reset
 

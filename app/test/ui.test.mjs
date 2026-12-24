@@ -61,7 +61,7 @@ function makeDoc() {
 }
 
 // Loads ui.js as a classic script into a fresh context with a controllable clock.
-function load() {
+function load(globals = {}) {
   const clock = { t: 1_000_000 };
   const timers = [];
   const ctx = {
@@ -69,6 +69,7 @@ function load() {
     setTimeout: (fn, ms) => { const t = { fn, at: clock.t + ms, done: false }; timers.push(t); return t; },
     clearTimeout: (t) => { if (t) t.done = true; },
     console,
+    ...globals,
   };
   vm.createContext(ctx);
   vm.runInContext(SRC, ctx, { filename: "ui.js" });
@@ -99,7 +100,8 @@ test("schema.json is valid, under 2 KB and uses the API field names", () => {
   assert.ok(statSync(SCHEMA_URL).size < 2048, "schema.json must stay under 2 KB");
   const cs = OLUI.validate(SCHEMA);
   assert.deepEqual([...cs.map((c) => c.type + ":" + c.id)], [
-    "switch:power", "color:wheel", "presets:chips", "slider:brightness", "slider:white", "readout:current",
+    "switch:power", "presets:mode", "color:wheel", "color:wheel2", "presets:chips", "slider:brightness", "slider:white",
+    "slider:speed", "readout:current",
   ]);
   const fields = new Set();
   for (const c of cs) {
@@ -108,11 +110,27 @@ test("schema.json is valid, under 2 KB and uses the API field names", () => {
     if (c.badge) fields.add(c.badge.field);
     for (const p of c.items || []) Object.keys(p.v).forEach((f) => fields.add(f));
   }
-  // lamp_json() in web_api.c and the POST body of /api/lamps/state
-  for (const f of fields) assert.ok(["on", "brightness", "r", "g", "b", "w", "current_ma", "limited"].includes(f), f);
-  const chips = [...cs.find((c) => c.type === "presets").items.map((p) => p.key)];
-  assert.deepEqual(chips, ["warm", "cozy", "red", "green", "blue", "purple", "off"]);
+  // cmd_state_add() in cmd.c (lamp_json(), state.get) and the POST body of /api/lamps/state (state.set)
+  const api = ["on", "brightness", "r", "g", "b", "w", "mode", "r2", "g2", "b2", "speed", "current_ma", "limited"];
+  for (const f of fields) assert.ok(api.includes(f), f);
+  const modes = cs.find((c) => c.id === "mode").items;
+  assert.deepEqual([...modes.map((p) => p.key)], ["color", "gradient", "rainbow", "christmas"]);
+  assert.deepEqual([...modes.map((p) => p.v.mode)], [0, 1, 2, 3]);
+  const chipItems = cs.find((c) => c.id === "chips").items;
+  assert.deepEqual([...chipItems.map((p) => p.key)], ["warm", "cozy", "red", "yellow", "green", "blue", "purple", "off"]);
+  for (const p of chipItems) assert.equal(p.v.mode, 0, p.key + " sets mode colour");
+  assert.deepEqual({ ...chipItems.find((p) => p.key === "yellow").v }, { on: true, r: 255, g: 170, b: 0, w: 0, mode: 0 });
   for (const c of cs.filter((x) => x.type === "slider" || x.type === "color")) assert.deepEqual({ ...c.sets }, { on: true });
+  const show = (id) => { const c = cs.find((x) => x.id === id); return c.show ? [...c.show.mode] : null; };
+  assert.deepEqual(show("wheel"), [0, 1]);
+  assert.deepEqual(show("wheel2"), [1]);
+  assert.deepEqual(show("white"), [0, 1]);
+  assert.deepEqual(show("speed"), [3]);
+  assert.equal(show("brightness"), null);
+  assert.equal(show("chips"), null);
+  const speed = cs.find((x) => x.id === "speed");
+  assert.deepEqual([speed.field, speed.min, speed.max], ["speed", 1, 255]);
+  assert.deepEqual([...cs.find((x) => x.id === "wheel2").fields], ["r2", "g2", "b2"]);
 });
 
 test("schema checks reject malformed controls and skip unknown types", () => {
@@ -131,11 +149,22 @@ test("schema checks reject malformed controls and skip unknown types", () => {
   assert.equal(OLUI.validate(base([{ type: "fancy", id: "f" }, { type: "switch", id: "p", field: "on" }])).length, 1);
 });
 
+test("schema checks reject a malformed show", () => {
+  const { OLUI } = load();
+  const sl = (show) => ({ schema: 1, kind: "light", controls: [{ type: "slider", id: "s", field: "w", min: 0, max: 9, show }] });
+  for (const bad of [null, [], "mode", 3, {}, { mode: [] }, { mode: 0 }, { mode: ["0"] }, { mode: [0, NaN] },
+    { mode: [0, Infinity] }, { mode: [true] }, { mode: [0], speed: [1] }, { "Mode!": [0] }]) {
+    assert.throws(() => OLUI.validate(sl(bad)), /show/, JSON.stringify(bad));
+  }
+  assert.equal(OLUI.validate(sl({ mode: [0, 2.5, -1] })).length, 1);
+});
+
 /* ---- values to control state */
 
 test("values to control state", () => {
   const { OLUI } = load();
-  const [sw, color, , bri, white, cur] = OLUI.validate(SCHEMA);
+  const cs0 = OLUI.validate(SCHEMA);
+  const [sw, color, bri, white, cur] = ["power", "wheel", "brightness", "white", "current"].map((id) => cs0.find((c) => c.id === id));
   assert.deepEqual({ ...OLUI.controlState(sw, VALUES) }, { on: true });
   assert.deepEqual({ ...OLUI.controlState(sw, { on: 1 }) }, { on: false });
   const cs = OLUI.controlState(color, VALUES);
@@ -150,6 +179,17 @@ test("values to control state", () => {
   assert.deepEqual({ ...OLUI.controlState(cur, VALUES) }, { text: "Estimated current: 1.2 A", badge: "Current limit active" });
   assert.equal(OLUI.controlState(cur, { current_ma: 0 }).badge, null);
   assert.equal(OLUI.controlState(cur, { current_ma: 0 }).text, "Estimated current: 0.0 A");
+  const modes = cs0.find((c) => c.id === "mode");
+  const chips = cs0.find((c) => c.id === "chips");
+  assert.deepEqual([...OLUI.controlState(modes, { mode: 3 }).active], ["christmas"]);
+  assert.deepEqual([...OLUI.controlState(modes, {}).active], []);
+  assert.deepEqual([...OLUI.controlState(chips, { on: false, r: 255, g: 170, b: 0, w: 0, mode: 0 }).active], ["yellow"]);
+  assert.deepEqual([...OLUI.controlState(chips, { r: 255, g: 170, b: 0, w: 0, mode: 1 }).active], []);
+  assert.equal(OLUI.presetActive({ key: "x", name: "X", v: { on: true } }, { on: true }), false, "on alone never marks a chip");
+  assert.equal(OLUI.visible(color, { mode: 2 }), false);
+  assert.equal(OLUI.visible(color, { mode: 1 }), true);
+  assert.equal(OLUI.visible(color, {}), true, "a missing field shows the control");
+  assert.equal(OLUI.visible(bri, { mode: 2 }), true);
 });
 
 /* ---- hsv / rgb */
@@ -184,8 +224,13 @@ function mount(opts = {}) {
 
 test("render emits the page's hooks and classes", () => {
   const { box, ui } = mount(() => ({}));
-  for (const id of ["power", "wheel", "chips", "brightness", "white", "current"]) assert.ok(box.control(id), id);
-  for (const k of ["warm", "cozy", "red", "green", "blue", "purple", "off"]) assert.equal(box.preset(k).className, "chip");
+  for (const id of ["power", "mode", "wheel", "wheel2", "chips", "brightness", "white", "speed", "current"]) assert.ok(box.control(id), id);
+  for (const k of ["color", "gradient", "rainbow", "christmas", "warm", "cozy", "red", "yellow", "green", "blue", "purple", "off"]) {
+    assert.equal(box.preset(k).className, "chip", k);
+  }
+  const chipKeys = box.control("chips").children.map((b) => b.dataset.preset);
+  assert.deepEqual(chipKeys.slice(2, 5), ["red", "yellow", "green"], "Yellow sits between Red and Green");
+  assert.equal(box.preset("yellow").children[0].style.background, "#ffd21f");
   assert.equal(box.control("power").className, "switch");
   assert.equal(box.control("power").parentNode.className, "power-row");
   assert.equal(box.control("wheel").className, "wheel-wrap");
@@ -205,6 +250,97 @@ test("render emits the page's hooks and classes", () => {
   assert.equal(box.control("current").textContent, "Estimated current: 1.2 ACurrent limit active");
   ui.destroy();
   assert.equal(box.children.length, 0);
+});
+
+const hidden = (box, id) => box.control(id).hidden === true || (box.control(id).parentNode.className === "slider" && box.control(id).parentNode.hidden === true);
+
+test("show hides and shows controls by mode", () => {
+  const { box, ui, changes } = mount(() => ({}));
+  const state = () => ["wheel", "wheel2", "white", "speed", "brightness", "chips", "mode", "current"].filter((id) => !hidden(box, id)).join(",");
+  ui.update({ ...VALUES, mode: 0 });
+  assert.equal(state(), "wheel,white,brightness,chips,mode,current");
+  ui.update({ mode: 1 });
+  assert.equal(state(), "wheel,wheel2,white,brightness,chips,mode,current");
+  ui.update({ mode: 2 });
+  assert.equal(state(), "brightness,chips,mode,current");
+  ui.update({ mode: 3 });
+  assert.equal(state(), "speed,brightness,chips,mode,current");
+  assert.equal(box.control("power").parentNode.hidden, false);
+  // a mode chip switches at once, locally
+  box.preset("gradient").click();
+  assert.deepEqual(changes, [{ on: true, mode: 1 }]);
+  assert.equal(state(), "wheel,wheel2,white,brightness,chips,mode,current");
+  box.preset("christmas").click();
+  const sp = box.control("speed");
+  sp.value = "200";
+  sp.dispatch("input");
+  assert.deepEqual(changes[2], { on: true, speed: 200 });
+  // a colour chip goes back to mode colour
+  box.preset("yellow").click();
+  assert.deepEqual(changes[3], { on: true, r: 255, g: 170, b: 0, w: 0, mode: 0 });
+  assert.equal(state(), "wheel,white,brightness,chips,mode,current");
+});
+
+test("the active chip follows mode and colour", async () => {
+  const { box, ui, tick } = mount(() => ({}));
+  const on = () => [...box.find((e) => e.dataset.preset && e.className === "chip on").map((e) => e.dataset.preset)].join(",");
+  ui.update({ ...VALUES, mode: 3 });
+  assert.equal(on(), "christmas");
+  assert.equal(box.preset("christmas").getAttribute("aria-pressed"), "true");
+  assert.equal(box.preset("rainbow").getAttribute("aria-pressed"), "false");
+  box.preset("color").click();
+  assert.equal(on(), "color", "red 255,0,0 w 51 is no chip");
+  ui.update({ mode: 0, r: 255, g: 170, b: 0, w: 0 }); // live: waits for the hold time after the click
+  assert.equal(on(), "color");
+  await tick(1600);
+  assert.equal(on(), "color,yellow");
+  ui.update({ mode: 1 });
+  assert.equal(on(), "gradient", "colour chips belong to mode colour");
+  ui.update({ mode: 0, r: 0, g: 0, b: 0, w: 255, on: false });
+  assert.equal(on(), "color,warm,off", "on does not count");
+});
+
+test("an old schema without mode, or values without mode, still render everything", () => {
+  const old = JSON.parse(JSON.stringify(SCHEMA));
+  old.controls = old.controls.filter((c) => !["mode", "wheel2", "speed"].includes(c.id));
+  for (const c of old.controls) {
+    delete c.show;
+    for (const p of c.items || []) delete p.v.mode;
+  }
+  const env = load();
+  const doc = makeDoc();
+  const box = doc.createElement("div");
+  const ui = env.OLUI.render(box, old, {});
+  ui.update({ ...VALUES, mode: 2 }); // a newer light with an older schema
+  for (const id of ["power", "wheel", "chips", "brightness", "white", "current"]) assert.ok(!hidden(box, id), id);
+  assert.equal(box.preset("red").className, "chip");
+  // the new schema with an older light's values (no mode): every control shows, no mode chip is active
+  const m = mount(() => ({}));
+  m.ui.update(VALUES);
+  for (const id of ["mode", "wheel", "wheel2", "chips", "brightness", "white", "speed", "current"]) assert.ok(!hidden(m.box, id), id);
+  assert.equal(m.box.preset("color").className, "chip");
+});
+
+test("a wheel shown again by its mode is drawn again", () => {
+  class ImageData { constructor(w, h) { this.width = w; this.height = h; this.data = new Uint8ClampedArray(w * h * 4); } }
+  const env = load({ ImageData });
+  const doc = makeDoc();
+  let draws = 0;
+  const ctx2d = { clearRect() {}, drawImage() { draws++; }, putImageData() {}, beginPath() {}, arc() {}, fill() {}, stroke() {} };
+  const create = doc.createElement;
+  doc.createElement = (t) => { const e = create(t); e.getContext = () => ctx2d; return e; };
+  const box = doc.createElement("div");
+  const ui = env.OLUI.render(box, SCHEMA, {});
+  const wrap = box.control("wheel2");
+  const canvas = wrap.children[0];
+  Object.defineProperty(canvas, "clientWidth", { get: () => (wrap.hidden ? 0 : 8) }); // no width while hidden
+  ui.update({ ...VALUES, mode: 0, r2: 0, g2: 60, b2: 255 });
+  assert.equal(wrap.hidden, true);
+  assert.equal(draws, 0, "nothing to draw while hidden");
+  ui.update({ mode: 1 });
+  assert.equal(wrap.hidden, false);
+  assert.ok(draws >= 1, "drawn when shown");
+  assert.equal(wrap.dataset.rgb, "0,60,255");
 });
 
 test("switchHost takes the power switch", () => {
@@ -227,8 +363,8 @@ test("user input calls onChange with the schema's fields and sets", () => {
   wheel.dispatch("pointerdown", { clientX: 50, clientY: 100, pointerId: 1 }); // straight down: hue 90
   wheel.dispatch("pointerup");
   assert.deepEqual(changes, [
-    { on: true, r: 255, g: 90, b: 0, w: 60 },
-    { r: 0, g: 0, b: 0 },
+    { on: true, r: 255, g: 90, b: 0, w: 60, mode: 0 },
+    { r: 0, g: 0, b: 0, mode: 0 },
     { on: true, brightness: 200 },
     { on: false },
     { on: true, r: 128, g: 255, b: 0 },

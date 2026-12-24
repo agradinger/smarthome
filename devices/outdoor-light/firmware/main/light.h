@@ -1,7 +1,8 @@
 /*
- * Central light state of the lamp. Every control path (web now, BLE app later) goes through
- * this interface. Brightness and colour are saved in NVS 3 s after the last change (and before a restart via
- * esp_restart) and restored at boot; on/off is not saved, the lamp always starts on.
+ * Central light state of the lamp. Every control path (web page, BLE app) goes through this interface.
+ * Brightness, colour and mode are saved in NVS 3 s after the last change (and before a restart via esp_restart)
+ * and restored at boot; on/off is not saved, the lamp always starts on. A moving mode (christmas) is drawn by the
+ * task light_fx at 25 frames per second on core 1; frames are never saved and never call the listeners.
  */
 #pragma once
 
@@ -24,12 +25,16 @@ esp_err_t light_init(void);
 /** Current light state (default before light_init). Thread-safe (mutex). */
 light_state_t light_get(void);
 
-/** Set a new light state; the LEDs are updated only if the output changes (spares the data line). Saved later. */
+/**
+ * Set a new light state; in mode colour the LEDs are updated only if the output changes (spares the data line).
+ * Saved later. ESP_ERR_INVALID_ARG for an invalid state->mode (see light_mode_valid()).
+ */
 esp_err_t light_set(const light_state_t *state);
 
 /** Partial change of the light state: only fields with has_* set are applied. */
 typedef struct {
     bool has_on, has_brightness, has_r, has_g, has_b, has_w;
+    bool has_mode, has_r2, has_g2, has_b2, has_speed; /**< value.mode must be valid (light_mode_valid()) */
     light_state_t value;
 } light_change_t;
 
@@ -41,7 +46,8 @@ typedef struct {
 esp_err_t light_update(const light_change_t *change, light_state_t *result);
 
 /**
- * Estimated current of the current output (not measured) and whether the current limit (ABL) reduced it.
+ * Estimated current of the current output (not measured; in a moving mode of the last frame) and whether the
+ * current limit (ABL) reduced it.
  * @param est_ma  out: estimate in mA (may be NULL)
  * @param limited out: true if the output was scaled down (may be NULL)
  */

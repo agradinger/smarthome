@@ -1,0 +1,54 @@
+/*
+ * Light modes: the picture of one frame per LED, from the light state and the matrix layout. Pure C, static tables
+ * only, no allocation. The colour of an LED depends only on its column x (0 = the left side, the red side of the
+ * matrix test).
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "lamp_core.h"
+#include "lamp_matrix.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** True for LIGHT_MODE_COLOR .. LIGHT_MODE_CHRISTMAS, false from LIGHT_MODE_COUNT on. */
+bool light_mode_valid(uint8_t mode);
+
+/** True if the picture of this mode changes with time (only christmas); it must be redrawn again and again. */
+bool light_mode_moves(uint8_t mode);
+
+/**
+ * Raw colours of one frame, before on/off, brightness and the current limit (see light_pixels_output()).
+ *
+ * Colour (and an invalid mode): r, g, b, w on every LED. Gradient: per channel linear from r, g, b on column 0 to
+ * r2, g2, b2 on column width-1 (rounded), w uniform. Rainbow: red, yellow, green, cyan, blue, magenta, cyclic
+ * across the full width, column 0 red, w 0, static. Christmas: red, warm white (w only), green, warm white,
+ * cyclic, one cycle per 16 columns, every channel sum at most 255; it scrolls by
+ * (t_ms * speed * 8 / 1000) / 256 columns, i.e. speed / 32 columns per second, towards the higher columns.
+ * LEDs beyond width * height (and every LED of an invalid layout) are off.
+ *
+ * @param s       light state (must not be NULL)
+ * @param layout  matrix layout (must not be NULL)
+ * @param n_leds  number of LEDs on the data line
+ * @param t_ms    animation time; only moving modes use it
+ * @param out     out: n_leds pixels (must not be NULL if n_leds > 0)
+ */
+void light_fx_frame(const light_state_t *s, const matrix_layout_t *layout, uint32_t n_leds, uint32_t t_ms,
+                    light_pixel_t out[]);
+
+/**
+ * Animation time for a new speed that keeps the picture where it is: light_fx_frame() at the returned time with
+ * new_speed shows (to less than 3/256 column) the frame at t_ms with old_speed. Call it when the speed changes, so the
+ * picture does not jump. Modes that do not move, and new_speed 0, return t_ms unchanged (speed 0 always shows the
+ * frame of time 0).
+ */
+uint32_t light_fx_retime(uint8_t mode, const matrix_layout_t *layout, uint32_t t_ms, uint8_t old_speed,
+                         uint8_t new_speed);
+
+#ifdef __cplusplus
+}
+#endif

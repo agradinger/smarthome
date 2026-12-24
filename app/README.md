@@ -8,7 +8,7 @@ published on GitHub Pages, works offline once opened, and needs no Wi-Fi on the 
 
 - Chrome on Android; Chrome or Edge on Windows: works properly. Open the app there and install it.
 - Other browsers (Samsung Internet, Firefox): no Web Bluetooth, the app does not work.
-- iPhone and iPad: no browser there has Web Bluetooth. Using iOS? Really bad luck.
+- iPhone and iPad: no browser there has Web Bluetooth, so the PWA cannot work. Using iOS? Really bad luck ;-)
 
 **Use:**
 
@@ -23,7 +23,8 @@ published on GitHub Pages, works offline once opened, and needs no Wi-Fi on the 
   Settings → Wi-Fi.
 - Afterwards the phone reconnects on its own and shows the same controls as the light's web page.
   The controls come from the light (`schema.json`) and are drawn by `ui.js`, which the light's own
-  page uses as well.
+  page uses as well. Light modes (Colour, Gradient, Rainbow, Christmas) are such controls: a control with
+  `show` appears only in the modes it lists (e.g. Speed only in Christmas).
 - **Settings** below the controls come from the light as well (`settings_schema.json`, drawn by
   `OLUI.renderSettings`). Admin phones: Wi-Fi (status, Search, Connect, Forget Wi-Fi), Name (Rename),
   Phones (status, Open pairing, Forget all phones), Admin password, User password (set, remove), Matrix
