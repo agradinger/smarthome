@@ -18,6 +18,7 @@ light_state_t light_default(void)
         .g2 = 60,
         .b2 = 255,
         .speed = 128,
+        .fade = 0,
     };
     return s;
 }
@@ -34,6 +35,7 @@ void light_to_saved(const light_state_t *s, uint8_t out[LIGHT_SAVED_LEN])
     out[7] = s->g2;
     out[8] = s->b2;
     out[9] = s->speed;
+    out[10] = s->fade;
 }
 
 static uint8_t max_u8(uint8_t a, uint8_t b)
@@ -43,22 +45,25 @@ static uint8_t max_u8(uint8_t a, uint8_t b)
 
 light_state_t light_from_saved(const uint8_t *saved, size_t len)
 {
-    if (saved == NULL || (len != LIGHT_SAVED_LEN && len != LIGHT_SAVED_LEN_V1)) {
+    if (saved == NULL || (len != LIGHT_SAVED_LEN && len != LIGHT_SAVED_LEN_V2 && len != LIGHT_SAVED_LEN_V1)) {
         return light_default();
     }
-    light_state_t s = light_default(); /* V1: mode colour, default end colour and speed */
+    light_state_t s = light_default(); /* V1: mode colour, default end colour, speed and fade */
     s.on = true;
     s.brightness = saved[0];
     s.r = saved[1];
     s.g = saved[2];
     s.b = saved[3];
     s.w = saved[4];
-    if (len == LIGHT_SAVED_LEN) {
+    if (len >= LIGHT_SAVED_LEN_V2) {
         s.mode = light_mode_valid(saved[5]) ? saved[5] : (uint8_t)LIGHT_MODE_COLOR;
         s.r2 = saved[6];
         s.g2 = saved[7];
         s.b2 = saved[8];
         s.speed = saved[9];
+    }
+    if (len >= LIGHT_SAVED_LEN) {
+        s.fade = saved[10] <= 1 ? saved[10] : 0;
     }
     if (s.brightness < LIGHT_BOOT_MIN_BRIGHTNESS) {
         s.brightness = LIGHT_BOOT_MIN_BRIGHTNESS;

@@ -226,11 +226,14 @@ static esp_err_t overlay_start_locked(overlay_owner_t owner, uint32_t ms)
     return err;
 }
 
-/* Caller holds s_lock. Keeps a moving picture where it is when only its speed changes. */
-static void fx_retime_locked(uint8_t old_speed)
+/* Caller holds s_lock. A picture that stood still was the frame of time 0: start moving from it (e.g. rainbow
+ * spread to fade, speed 0 to 1). A moving picture stays where it is when its speed changes. */
+static void fx_retime_locked(const light_state_t *before)
 {
-    if (s_state.speed != old_speed) {
-        s_fx_t_ms = light_fx_retime(s_state.mode, &s_layout, s_fx_t_ms, old_speed, s_state.speed);
+    if (!light_mode_moves(before->mode, before->speed, before->fade)) {
+        s_fx_t_ms = 0;
+    } else if (s_state.speed != before->speed) {
+        s_fx_t_ms = light_fx_retime(s_state.mode, s_state.fade, &s_layout, s_fx_t_ms, before->speed, s_state.speed);
     }
 }
 
@@ -254,7 +257,7 @@ static void fx_task(void *arg)
     bool failed = false;
     for (;;) {
         xSemaphoreTake(s_lock, portMAX_DELAY);
-        const bool moving = s_state.on && light_mode_moves(s_state.mode, s_state.speed);
+        const bool moving = s_state.on && light_mode_moves(s_state.mode, s_state.speed, s_state.fade);
         xSemaphoreGive(s_lock);
         if (!moving) {
             (void)ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
@@ -266,10 +269,11 @@ static void fx_task(void *arg)
         }
         esp_err_t err = ESP_OK;
         xSemaphoreTake(s_lock, portMAX_DELAY);
-        if (s_overlay == OVERLAY_NONE && s_state.on && light_mode_moves(s_state.mode, s_state.speed)) {
+        if (s_overlay == OVERLAY_NONE && s_state.on && light_mode_moves(s_state.mode, s_state.speed, s_state.fade)) {
             s_fx_t_ms += FX_FRAME_MS;
             if (s_fx_t_ms >= 0x80000000u) { /* about 24 days on: fold back into one cycle before it wraps */
-                s_fx_t_ms = light_fx_retime(s_state.mode, &s_layout, s_fx_t_ms, s_state.speed, s_state.speed);
+                s_fx_t_ms = light_fx_retime(s_state.mode, s_state.fade, &s_layout, s_fx_t_ms, s_state.speed,
+                                            s_state.speed);
             }
             err = render_locked();
         }
@@ -307,8 +311,8 @@ static void save_if_changed(void)
         if (err == ESP_OK) {
             memcpy(s_saved, now, sizeof(now));
             s_have_saved = true;
-            ESP_LOGI(TAG, "light saved: bri %u r %u g %u b %u w %u mode %u r2 %u g2 %u b2 %u speed %u", now[0], now[1],
-                     now[2], now[3], now[4], now[5], now[6], now[7], now[8], now[9]);
+            ESP_LOGI(TAG, "light saved: bri %u r %u g %u b %u w %u mode %u r2 %u g2 %u b2 %u speed %u fade %u", now[0],
+                     now[1], now[2], now[3], now[4], now[5], now[6], now[7], now[8], now[9], now[10]);
         } else {
             ESP_LOGE(TAG, "light save: %s", esp_err_to_name(err));
         }
@@ -382,18 +386,19 @@ esp_err_t light_init(void)
 {
     ESP_RETURN_ON_FALSE(s_lock == NULL, ESP_ERR_INVALID_STATE, TAG, "already initialised");
 
-    /* saved light (10 bytes, or 5 from the firmware before the light modes); a read error counts as "nothing
-     * saved" (default) */
+    /* saved light (11 bytes; 10 from the firmware before fade, 5 from the one before the light modes); a read error
+     * counts as "nothing saved" (default) */
     uint8_t saved[LIGHT_SAVED_LEN] = { 0 };
     size_t saved_len = sizeof(saved);
     const esp_err_t lerr = settings_get_blob(SETTINGS_NS_LIGHT, SETTINGS_KEY_LIGHT, saved, &saved_len);
     if (lerr != ESP_OK && lerr != ESP_ERR_NVS_NOT_FOUND) {
         ESP_LOGW(TAG, "saved light: read: %s", esp_err_to_name(lerr));
     }
-    const bool loaded = lerr == ESP_OK && (saved_len == LIGHT_SAVED_LEN || saved_len == LIGHT_SAVED_LEN_V1);
+    const bool loaded = lerr == ESP_OK && (saved_len == LIGHT_SAVED_LEN || saved_len == LIGHT_SAVED_LEN_V2 ||
+                                           saved_len == LIGHT_SAVED_LEN_V1);
     if (loaded && saved_len == LIGHT_SAVED_LEN) {
         memcpy(s_saved, saved, sizeof(saved));
-        s_have_saved = true; /* not for a 5-byte light: its first change writes the 10-byte form */
+        s_have_saved = true; /* not for an older, shorter light: its first change writes the 11-byte form */
     }
     const light_state_t start = light_from_saved(loaded ? saved : NULL, saved_len);
     /* light_from_saved() only raises the brightness (and turns an unknown mode into colour); a different colour
@@ -468,12 +473,13 @@ esp_err_t light_set(const light_state_t *state)
 {
     ESP_RETURN_ON_FALSE(state != NULL, ESP_ERR_INVALID_ARG, TAG, "state NULL");
     ESP_RETURN_ON_FALSE(light_mode_valid(state->mode), ESP_ERR_INVALID_ARG, TAG, "mode");
+    ESP_RETURN_ON_FALSE(state->fade <= 1, ESP_ERR_INVALID_ARG, TAG, "fade");
     ESP_RETURN_ON_FALSE(s_lock != NULL, ESP_ERR_INVALID_STATE, TAG, "not initialised");
 
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    const uint8_t old_speed = s_state.speed;
+    const light_state_t before = s_state;
     s_state = *state;
-    fx_retime_locked(old_speed);
+    fx_retime_locked(&before);
     const esp_err_t err = render_locked();
     const light_state_t now = s_state;
     xSemaphoreGive(s_lock);
@@ -487,10 +493,11 @@ esp_err_t light_update(const light_change_t *change, light_state_t *result)
 {
     ESP_RETURN_ON_FALSE(change != NULL, ESP_ERR_INVALID_ARG, TAG, "change NULL");
     ESP_RETURN_ON_FALSE(!change->has_mode || light_mode_valid(change->value.mode), ESP_ERR_INVALID_ARG, TAG, "mode");
+    ESP_RETURN_ON_FALSE(!change->has_fade || change->value.fade <= 1, ESP_ERR_INVALID_ARG, TAG, "fade");
     ESP_RETURN_ON_FALSE(s_lock != NULL, ESP_ERR_INVALID_STATE, TAG, "not initialised");
 
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    const uint8_t old_speed = s_state.speed;
+    const light_state_t before = s_state;
     if (change->has_on) {
         s_state.on = change->value.on;
     }
@@ -524,7 +531,10 @@ esp_err_t light_update(const light_change_t *change, light_state_t *result)
     if (change->has_speed) {
         s_state.speed = change->value.speed;
     }
-    fx_retime_locked(old_speed);
+    if (change->has_fade) {
+        s_state.fade = change->value.fade;
+    }
+    fx_retime_locked(&before);
     const esp_err_t err = render_locked();
     const light_state_t now = s_state;
     xSemaphoreGive(s_lock);

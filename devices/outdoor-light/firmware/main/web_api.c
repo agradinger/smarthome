@@ -470,7 +470,7 @@ static cJSON *lamp_json(const light_state_t *s)
     cJSON_AddStringToObject(o, "role", "hub");
     cJSON_AddBoolToObject(o, "self", true);
     cJSON_AddBoolToObject(o, "online", true);
-    cmd_state_add(o, s); /* on, brightness, r, g, b, w, mode, r2, g2, b2, speed, current_ma, limited */
+    cmd_state_add(o, s); /* on, brightness, r, g, b, w, mode, r2, g2, b2, speed, fade, current_ma, limited */
     cJSON_AddNumberToObject(o, "limit_ma", CONFIG_OUTDOOR_LIGHT_CURRENT_LIMIT_MA);
     return o;
 }

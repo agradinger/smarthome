@@ -165,14 +165,22 @@ The app and the web page offer four modes (pills on top):
   each colour held for about 3 columns with a short blend, one cycle per 16 columns, scrolling; the speed slider sets
   the rate (full speed: about 8 columns per second, 0 % stands still).
 
+**Spread / Fade** (pills under the modes, for Gradient, Rainbow and Christmas): **Spread** shows the picture across
+the columns (as above). **Fade** shows the whole matrix in one colour that runs through the same picture over time,
+so the change is visible from far away: Gradient A → B → A, Rainbow through all hues, Christmas red → gold → green →
+gold. At 50 % speed one cycle takes about 15 s (Gradient), 8 s (Rainbow) and 4 s (Christmas; lower the speed for a
+calmer change); 0 % stands still. Rainbow gets its speed slider only in Fade; in Spread it stays static.
+
 Moving pictures are drawn at 25 frames per second on core 1.
 
 The mode is saved like the colour (3 s after the last change, never per frame) and restored after a power cut; the
-state (app, web page) carries `mode` (0 colour, 1 gradient, 2 rainbow, 3 christmas), `r2`/`g2`/`b2` (colour B) and
-`speed` (0..255). The current limit covers every frame. Pairing pictures and the matrix test replace any mode while
-they run; the mode comes back afterwards. A light saved by older firmware comes back unchanged in mode Colour.
-**Rollback note:** the saved light now has 10 bytes. If an update is rolled back (see "Rollback"), the older firmware
-cannot read it and starts with the default light (white, 60 %) until the light is set again.
+state (app, web page) carries `mode` (0 colour, 1 gradient, 2 rainbow, 3 christmas), `r2`/`g2`/`b2` (colour B),
+`speed` (0..255) and `fade` (0 spread, 1 fade). The current limit covers every frame. Pairing pictures and the
+matrix test replace any mode while they run; the mode comes back afterwards. A light saved before the modes comes
+back in mode Colour, one saved before Spread / Fade comes back in Spread.
+**Rollback note:** the saved light now has 11 bytes. If an update is rolled back (see "Rollback"), the older firmware
+cannot read it (it expects another length) and starts with the default light (white, 60 %) until the light is set
+again.
 
 ## Reset
 

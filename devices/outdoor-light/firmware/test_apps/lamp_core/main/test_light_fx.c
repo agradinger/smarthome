@@ -68,7 +68,7 @@ static bool px_near(light_pixel_t p, uint8_t r, uint8_t g, uint8_t b, int tol)
     return abs((int)p.r - r) <= tol && abs((int)p.g - g) <= tol && abs((int)p.b - b) <= tol;
 }
 
-TEST_CASE("fx: mode 4 is invalid, gradient and christmas move above speed 0", "[light_fx]")
+TEST_CASE("fx: mode 4 is invalid, gradient and christmas move above speed 0, rainbow only in fade", "[light_fx]")
 {
     TEST_ASSERT_TRUE(light_mode_valid(LIGHT_MODE_COLOR));
     TEST_ASSERT_TRUE(light_mode_valid(LIGHT_MODE_GRADIENT));
@@ -76,13 +76,17 @@ TEST_CASE("fx: mode 4 is invalid, gradient and christmas move above speed 0", "[
     TEST_ASSERT_TRUE(light_mode_valid(LIGHT_MODE_CHRISTMAS));
     TEST_ASSERT_FALSE(light_mode_valid(4));
     TEST_ASSERT_FALSE(light_mode_valid(255));
-    TEST_ASSERT_FALSE(light_mode_moves(LIGHT_MODE_COLOR, 128));
-    TEST_ASSERT_TRUE(light_mode_moves(LIGHT_MODE_GRADIENT, 1));
-    TEST_ASSERT_FALSE(light_mode_moves(LIGHT_MODE_GRADIENT, 0));
-    TEST_ASSERT_FALSE(light_mode_moves(LIGHT_MODE_RAINBOW, 255));
-    TEST_ASSERT_TRUE(light_mode_moves(LIGHT_MODE_CHRISTMAS, 128));
-    TEST_ASSERT_FALSE(light_mode_moves(LIGHT_MODE_CHRISTMAS, 0));
-    TEST_ASSERT_FALSE(light_mode_moves(4, 128));
+    for (uint8_t fade = 0; fade <= 1; fade++) {
+        TEST_ASSERT_FALSE(light_mode_moves(LIGHT_MODE_COLOR, 128, fade));
+        TEST_ASSERT_TRUE(light_mode_moves(LIGHT_MODE_GRADIENT, 1, fade));
+        TEST_ASSERT_FALSE(light_mode_moves(LIGHT_MODE_GRADIENT, 0, fade));
+        TEST_ASSERT_TRUE(light_mode_moves(LIGHT_MODE_CHRISTMAS, 128, fade));
+        TEST_ASSERT_FALSE(light_mode_moves(LIGHT_MODE_CHRISTMAS, 0, fade));
+        TEST_ASSERT_FALSE(light_mode_moves(LIGHT_MODE_RAINBOW, 0, fade));
+        TEST_ASSERT_FALSE(light_mode_moves(4, 128, fade));
+    }
+    TEST_ASSERT_FALSE(light_mode_moves(LIGHT_MODE_RAINBOW, 255, 0)); /* spread: static */
+    TEST_ASSERT_TRUE(light_mode_moves(LIGHT_MODE_RAINBOW, 1, 1));    /* fade: moves */
 }
 
 TEST_CASE("fx: colour is uniform, LEDs beyond the matrix are off", "[light_fx]")
@@ -235,7 +239,7 @@ TEST_CASE("fx: retime keeps the moving gradient where it is", "[light_fx]")
             const uint32_t t = 0xFFFFF000u - 7777u * (uint32_t)a;
             light_state_t s = grad_state(speeds[a]);
             light_fx_frame(&s, &m, FX_LEDS, t, before);
-            const uint32_t t2 = light_fx_retime(LIGHT_MODE_GRADIENT, &m, t, speeds[a], speeds[b]);
+            const uint32_t t2 = light_fx_retime(LIGHT_MODE_GRADIENT, 0, &m, t, speeds[a], speeds[b]);
             TEST_ASSERT_TRUE(t2 <= 62u * 256u * 1000u / 8u); /* one period at speed 1 at most */
             s.speed = speeds[b];
             light_fx_frame(&s, &m, FX_LEDS, t2, after);
@@ -247,7 +251,7 @@ TEST_CASE("fx: retime keeps the moving gradient where it is", "[light_fx]")
         }
     }
     /* from speed 0 (the static picture) to moving: it starts at the static picture */
-    TEST_ASSERT_EQUAL_UINT32(0, light_fx_retime(LIGHT_MODE_GRADIENT, &m, 99999, 0, 64));
+    TEST_ASSERT_EQUAL_UINT32(0, light_fx_retime(LIGHT_MODE_GRADIENT, 0, &m, 99999, 0, 64));
 }
 
 TEST_CASE("fx: christmas has no white, red, gold and green bands hold their colour", "[light_fx]")
@@ -279,6 +283,175 @@ TEST_CASE("fx: christmas has no white, red, gold and green bands hold their colo
             TEST_ASSERT_TRUE(px_equal(want[band], &c));
         }
     }
+}
+
+/* Every LED of the matrix has the same colour; returns it. */
+static light_pixel_t uniform_px(const light_pixel_t *frame)
+{
+    for (uint32_t i = 1; i < FX_LEDS; i++) {
+        TEST_ASSERT_EQUAL_MEMORY(&frame[0], &frame[i], sizeof(frame[0]));
+    }
+    return frame[0];
+}
+
+TEST_CASE("fx: fade shows column 0's colour of the spread picture on the whole matrix", "[light_fx]")
+{
+    const matrix_layout_t m = fx_layout();
+    static light_pixel_t spread[FX_LEDS];
+    static light_pixel_t fade[FX_LEDS];
+    static const uint8_t modes[] = { LIGHT_MODE_GRADIENT, LIGHT_MODE_CHRISTMAS };
+    static const uint32_t times[] = { 0, 40, 777, 4000, 15500, 31000, 123456, 0xFFFFFFFFu };
+    for (size_t k = 0; k < sizeof(modes); k++) {
+        light_state_t s = grad_state(128);
+        s.mode = modes[k];
+        for (size_t j = 0; j < sizeof(times) / sizeof(times[0]); j++) {
+            s.fade = 0;
+            light_fx_frame(&s, &m, FX_LEDS, times[j], spread);
+            s.fade = 1;
+            light_fx_frame(&s, &m, FX_LEDS, times[j], fade);
+            const light_pixel_t want = column_px(&m, spread, 0);
+            const light_pixel_t got = uniform_px(fade);
+            TEST_ASSERT_TRUE(px_equal(&want, &got));
+        }
+    }
+    /* gradient fade: A at time 0, B half a period later (31 columns at 1 column per second) */
+    light_state_t g = grad_state(32);
+    g.fade = 1;
+    const light_pixel_t a = { 255, 10, 0, 77 };
+    const light_pixel_t b = { 0, 200, 255, 77 };
+    light_fx_frame(&g, &m, FX_LEDS, 0, fade);
+    const light_pixel_t g0 = uniform_px(fade);
+    TEST_ASSERT_TRUE(px_equal(&a, &g0));
+    light_fx_frame(&g, &m, FX_LEDS, 31000, fade);
+    const light_pixel_t g31 = uniform_px(fade);
+    TEST_ASSERT_TRUE(px_equal(&b, &g31));
+    /* speed 0: fade stands still on A */
+    g.speed = 0;
+    light_fx_frame(&g, &m, FX_LEDS, 31000, fade);
+    const light_pixel_t gs = uniform_px(fade);
+    TEST_ASSERT_TRUE(px_equal(&a, &gs));
+    /* colour mode ignores fade */
+    light_state_t c = fx_state(LIGHT_MODE_COLOR);
+    c.fade = 1;
+    c.r = 9;
+    light_fx_frame(&c, &m, FX_LEDS, 5000, fade);
+    const light_pixel_t cw = { 9, 0, 0, 255 };
+    const light_pixel_t cg = uniform_px(fade);
+    TEST_ASSERT_TRUE(px_equal(&cw, &cg));
+}
+
+TEST_CASE("fx: rainbow spread is static, rainbow fade runs through the hues", "[light_fx]")
+{
+    const matrix_layout_t m = fx_layout();
+    static light_pixel_t still[FX_LEDS];
+    static light_pixel_t f[FX_LEDS];
+    light_state_t s = fx_state(LIGHT_MODE_RAINBOW);
+    s.speed = 255;
+    light_fx_frame(&s, &m, FX_LEDS, 0, still);
+    light_fx_frame(&s, &m, FX_LEDS, 54321, f);
+    TEST_ASSERT_EQUAL_MEMORY(still, f, sizeof(f));
+    /* fade at 1 column per second: after k seconds the whole matrix shows what spread shows on column 32 - k */
+    s.fade = 1;
+    s.speed = 32;
+    for (uint32_t k = 0; k < FX_W; k++) {
+        light_fx_frame(&s, &m, FX_LEDS, k * 1000u, f);
+        const light_pixel_t want = column_px(&m, still, (uint16_t)((FX_W - k) % FX_W));
+        const light_pixel_t got = uniform_px(f);
+        TEST_ASSERT_TRUE(px_equal(&want, &got));
+    }
+    /* speed 0: red, still */
+    s.speed = 0;
+    light_fx_frame(&s, &m, FX_LEDS, 54321, f);
+    const light_pixel_t red = { 255, 0, 0, 0 };
+    const light_pixel_t r0 = uniform_px(f);
+    TEST_ASSERT_TRUE(px_equal(&red, &r0));
+}
+
+TEST_CASE("fx: fade never jumps, a full cycle of every mode in small steps", "[light_fx]")
+{
+    const matrix_layout_t m = fx_layout();
+    static light_pixel_t f[FX_LEDS];
+    static const uint8_t modes[] = { LIGHT_MODE_GRADIENT, LIGHT_MODE_RAINBOW, LIGHT_MODE_CHRISTMAS };
+    static const uint32_t cycle_cols[] = { 62, 32, 16 };
+    for (size_t k = 0; k < sizeof(modes); k++) {
+        light_state_t s = grad_state(1); /* 1/32 column per second: 8/256 column per 1000 ms step */
+        s.mode = modes[k];
+        s.fade = 1;
+        light_fx_frame(&s, &m, FX_LEDS, 0, f);
+        const light_pixel_t first = uniform_px(f);
+        light_pixel_t prev = first;
+        const uint32_t end = cycle_cols[k] * 32000u; /* one full cycle */
+        for (uint32_t t = 1000; t <= end; t += 1000) {
+            light_fx_frame(&s, &m, FX_LEDS, t, f);
+            const light_pixel_t c = f[0];
+            TEST_ASSERT_TRUE(abs((int)c.r - prev.r) <= 6);
+            TEST_ASSERT_TRUE(abs((int)c.g - prev.g) <= 6);
+            TEST_ASSERT_TRUE(abs((int)c.b - prev.b) <= 6);
+            TEST_ASSERT_TRUE(abs((int)c.w - prev.w) <= 6);
+            prev = c;
+        }
+        TEST_ASSERT_TRUE(px_equal(&first, &prev)); /* back at the start after one cycle: no jump at the wrap */
+    }
+}
+
+TEST_CASE("fx: a fade frame through the current limit equals light_output for its colour", "[light_fx]")
+{
+    const matrix_layout_t m = fx_layout();
+    static light_pixel_t f[FX_LEDS];
+    static const uint8_t modes[] = { LIGHT_MODE_GRADIENT, LIGHT_MODE_RAINBOW, LIGHT_MODE_CHRISTMAS };
+    static const uint8_t bris[] = { 13, 128, 255 };
+    for (size_t k = 0; k < sizeof(modes); k++) {
+        for (size_t j = 0; j < sizeof(bris); j++) {
+            for (uint32_t t = 0; t < 20000; t += 1300) {
+                light_state_t s = grad_state(200);
+                s.mode = modes[k];
+                s.fade = 1;
+                s.w = 255; /* gradient: full white on top, so the limit matters */
+                s.brightness = bris[j];
+                light_fx_frame(&s, &m, FX_LEDS, t, f);
+                const light_pixel_t raw = uniform_px(f);
+                light_state_t u = light_default();
+                u.brightness = s.brightness;
+                u.r = raw.r;
+                u.g = raw.g;
+                u.b = raw.b;
+                u.w = raw.w;
+                uint32_t ma_ref = 0;
+                bool lim_ref = false;
+                const light_pixel_t ref = light_output(&u, &FX_CFG, FX_LEDS, &ma_ref, &lim_ref);
+                uint32_t ma = 0;
+                bool lim = false;
+                light_pixels_output(f, FX_LEDS, true, s.brightness, &FX_CFG, &ma, &lim);
+                TEST_ASSERT_EQUAL_UINT32(ma_ref, ma);
+                TEST_ASSERT_EQUAL(lim_ref, lim);
+                TEST_ASSERT_TRUE(ma <= 10000);
+                const light_pixel_t got = uniform_px(f);
+                TEST_ASSERT_TRUE(px_equal(&ref, &got));
+            }
+        }
+    }
+}
+
+TEST_CASE("fx: retime in fade keeps the colour, rainbow fade too", "[light_fx]")
+{
+    const matrix_layout_t m = fx_layout();
+    static light_pixel_t before[FX_LEDS];
+    static light_pixel_t after[FX_LEDS];
+    static const uint8_t modes[] = { LIGHT_MODE_GRADIENT, LIGHT_MODE_RAINBOW, LIGHT_MODE_CHRISTMAS };
+    for (size_t k = 0; k < sizeof(modes); k++) {
+        light_state_t s = grad_state(255);
+        s.mode = modes[k];
+        s.fade = 1;
+        const uint32_t t = 0x7FFFF000u;
+        light_fx_frame(&s, &m, FX_LEDS, t, before);
+        const uint32_t t2 = light_fx_retime(modes[k], 1, &m, t, 255, 3);
+        s.speed = 3;
+        light_fx_frame(&s, &m, FX_LEDS, t2, after);
+        TEST_ASSERT_TRUE(abs((int)before[0].r - after[0].r) <= 12);
+        TEST_ASSERT_TRUE(abs((int)before[0].g - after[0].g) <= 12);
+        TEST_ASSERT_TRUE(abs((int)before[0].b - after[0].b) <= 12);
+    }
+    TEST_ASSERT_EQUAL_UINT32(777, light_fx_retime(LIGHT_MODE_RAINBOW, 0, &m, 777, 100, 50)); /* spread: still */
 }
 
 TEST_CASE("fx: gradient on the horizontal layout uses the same columns", "[light_fx]")
@@ -388,7 +561,7 @@ TEST_CASE("fx: retime keeps the christmas picture when the speed changes", "[lig
             const uint32_t t = 3600000u + 12345u * (uint32_t)a;
             s.speed = speeds[a];
             light_fx_frame(&s, &m, FX_LEDS, t, before);
-            const uint32_t t2 = light_fx_retime(LIGHT_MODE_CHRISTMAS, &m, t, speeds[a], speeds[b]);
+            const uint32_t t2 = light_fx_retime(LIGHT_MODE_CHRISTMAS, 0, &m, t, speeds[a], speeds[b]);
             s.speed = speeds[b];
             light_fx_frame(&s, &m, FX_LEDS, t2, after);
             for (uint32_t i = 0; i < FX_LEDS; i++) { /* off by less than 3/256 column: a small colour step */
@@ -398,8 +571,8 @@ TEST_CASE("fx: retime keeps the christmas picture when the speed changes", "[lig
             }
         }
     }
-    TEST_ASSERT_EQUAL_UINT32(777, light_fx_retime(LIGHT_MODE_CHRISTMAS, &m, 777, 100, 0));
-    TEST_ASSERT_EQUAL_UINT32(777, light_fx_retime(LIGHT_MODE_RAINBOW, &m, 777, 100, 50));
+    TEST_ASSERT_EQUAL_UINT32(777, light_fx_retime(LIGHT_MODE_CHRISTMAS, 0, &m, 777, 100, 0));
+    TEST_ASSERT_EQUAL_UINT32(777, light_fx_retime(LIGHT_MODE_RAINBOW, 0, &m, 777, 100, 50));
 }
 
 TEST_CASE("fx: frame output equals light_output for uniform frames", "[light_fx]")
@@ -516,7 +689,7 @@ TEST_CASE("fx: retime near the 32-bit time wrap and from speed 0 keeps the pictu
     for (size_t k = 0; k < sizeof(times) / sizeof(times[0]); k++) {
         s.speed = 255;
         light_fx_frame(&s, &m, FX_LEDS, times[k], before);
-        const uint32_t t2 = light_fx_retime(LIGHT_MODE_CHRISTMAS, &m, times[k], 255, 1);
+        const uint32_t t2 = light_fx_retime(LIGHT_MODE_CHRISTMAS, 0, &m, times[k], 255, 1);
         TEST_ASSERT_TRUE(t2 <= 16u * 256u * 1000u / 8u); /* one cycle at speed 1 at most */
         s.speed = 1;
         light_fx_frame(&s, &m, FX_LEDS, t2, after);
@@ -529,12 +702,12 @@ TEST_CASE("fx: retime near the 32-bit time wrap and from speed 0 keeps the pictu
     /* speed 0 shows the frame of time 0; going to any speed keeps it */
     s.speed = 0;
     light_fx_frame(&s, &m, FX_LEDS, 99999, before);
-    const uint32_t t0 = light_fx_retime(LIGHT_MODE_CHRISTMAS, &m, 99999, 0, 200);
+    const uint32_t t0 = light_fx_retime(LIGHT_MODE_CHRISTMAS, 0, &m, 99999, 0, 200);
     TEST_ASSERT_EQUAL_UINT32(0, t0);
     s.speed = 200;
     light_fx_frame(&s, &m, FX_LEDS, t0, after);
     TEST_ASSERT_EQUAL_MEMORY(before, after, sizeof(before));
-    TEST_ASSERT_EQUAL_UINT32(5, light_fx_retime(LIGHT_MODE_CHRISTMAS, NULL, 5, 1, 2));
+    TEST_ASSERT_EQUAL_UINT32(5, light_fx_retime(LIGHT_MODE_CHRISTMAS, 0, NULL, 5, 1, 2));
 }
 
 TEST_CASE("fx: invalid layout gives a dark frame, one column gradient shows A", "[light_fx]")

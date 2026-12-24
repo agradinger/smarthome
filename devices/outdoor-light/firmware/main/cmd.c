@@ -56,6 +56,8 @@ bool cmd_values_to_change(const cJSON *values, light_change_t *change)
     valid = valid && read_channel(values, "g2", &change->has_g2, &change->value.g2);
     valid = valid && read_channel(values, "b2", &change->has_b2, &change->value.b2);
     valid = valid && read_channel(values, "speed", &change->has_speed, &change->value.speed);
+    valid = valid && read_channel(values, "fade", &change->has_fade, &change->value.fade);
+    valid = valid && (!change->has_fade || change->value.fade <= 1);
     if (!valid) {
         memset(change, 0, sizeof(*change));
     }
@@ -81,6 +83,7 @@ void cmd_state_add(cJSON *obj, const light_state_t *s)
     cJSON_AddNumberToObject(obj, "g2", s->g2);
     cJSON_AddNumberToObject(obj, "b2", s->b2);
     cJSON_AddNumberToObject(obj, "speed", s->speed);
+    cJSON_AddNumberToObject(obj, "fade", s->fade);
     cJSON_AddNumberToObject(obj, "current_ma", ma);
     cJSON_AddBoolToObject(obj, "limited", limited);
 }

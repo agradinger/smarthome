@@ -1,9 +1,9 @@
 /*
  * Central light state of the lamp. Every control path (web page, BLE app) goes through this interface.
- * Brightness, colour and mode are saved in NVS 3 s after the last change (and before a restart via esp_restart)
- * and restored at boot; on/off is not saved, the lamp always starts on. A moving mode (gradient or christmas at a
- * speed above 0) is drawn by the task light_fx at 25 frames per second on core 1; frames are never saved and never
- * call the listeners.
+ * Brightness, colour, mode, speed and fade are saved in NVS 3 s after the last change (and before a restart via
+ * esp_restart) and restored at boot; on/off is not saved, the lamp always starts on. A moving picture (gradient or
+ * christmas at a speed above 0, rainbow too in fade) is drawn by the task light_fx at 25 frames per second on
+ * core 1; frames are never saved and never call the listeners.
  */
 #pragma once
 
@@ -36,6 +36,7 @@ esp_err_t light_set(const light_state_t *state);
 typedef struct {
     bool has_on, has_brightness, has_r, has_g, has_b, has_w;
     bool has_mode, has_r2, has_g2, has_b2, has_speed; /**< value.mode must be valid (light_mode_valid()) */
+    bool has_fade;                                    /**< value.fade must be 0 or 1 */
     light_state_t value;
 } light_change_t;
 

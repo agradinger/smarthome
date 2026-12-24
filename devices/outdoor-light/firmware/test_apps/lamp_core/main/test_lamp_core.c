@@ -38,11 +38,11 @@ TEST_CASE("saved light: NULL or wrong length gives the default", "[light_saved]"
 {
     const uint8_t six[6] = { 200, 10, 20, 30, 40, 50 };
     assert_is_default(light_from_saved(NULL, LIGHT_SAVED_LEN));
-    const uint8_t eleven[11] = { 200, 10, 20, 30, 40, 1, 1, 2, 3, 4, 5 };
+    const uint8_t twelve[12] = { 200, 10, 20, 30, 40, 1, 1, 2, 3, 4, 1, 5 };
     assert_is_default(light_from_saved(six, 4));
     assert_is_default(light_from_saved(six, 6));
-    assert_is_default(light_from_saved(eleven, 9));
-    assert_is_default(light_from_saved(eleven, 11));
+    assert_is_default(light_from_saved(twelve, 9));
+    assert_is_default(light_from_saved(twelve, 12));
 }
 
 TEST_CASE("saved light: values are restored and on is true", "[light_saved]")
@@ -91,10 +91,10 @@ TEST_CASE("saved light: dark result gives the default", "[light_saved]")
 TEST_CASE("saved light: roundtrip ignores on", "[light_saved]")
 {
     const light_state_t off = { .on = false, .brightness = 100, .r = 1, .g = 2, .b = 3, .w = 4, .mode = 1,
-                                .r2 = 5, .g2 = 6, .b2 = 7, .speed = 8 };
+                                .r2 = 5, .g2 = 6, .b2 = 7, .speed = 8, .fade = 1 };
     uint8_t saved[LIGHT_SAVED_LEN] = { 0 };
     light_to_saved(&off, saved);
-    static const uint8_t want[LIGHT_SAVED_LEN] = { 100, 1, 2, 3, 4, 1, 5, 6, 7, 8 };
+    static const uint8_t want[LIGHT_SAVED_LEN] = { 100, 1, 2, 3, 4, 1, 5, 6, 7, 8, 1 };
     TEST_ASSERT_EQUAL_UINT8_ARRAY(want, saved, LIGHT_SAVED_LEN);
     light_state_t s = light_from_saved(saved, sizeof(saved));
     TEST_ASSERT_TRUE(s.on);
@@ -108,6 +108,27 @@ TEST_CASE("saved light: roundtrip ignores on", "[light_saved]")
     TEST_ASSERT_EQUAL_UINT8(6, s.g2);
     TEST_ASSERT_EQUAL_UINT8(7, s.b2);
     TEST_ASSERT_EQUAL_UINT8(8, s.speed);
+    TEST_ASSERT_EQUAL_UINT8(1, s.fade);
+}
+
+TEST_CASE("saved light: a 10-byte light (before fade) loads with fade 0, a fade above 1 becomes 0", "[light_saved]")
+{
+    const uint8_t v2[LIGHT_SAVED_LEN_V2] = { 200, 10, 20, 30, 40, LIGHT_MODE_CHRISTMAS, 5, 6, 7, 8 };
+    const light_state_t s = light_from_saved(v2, sizeof(v2));
+    TEST_ASSERT_EQUAL_UINT8(LIGHT_MODE_CHRISTMAS, s.mode);
+    TEST_ASSERT_EQUAL_UINT8(200, s.brightness);
+    TEST_ASSERT_EQUAL_UINT8(40, s.w);
+    TEST_ASSERT_EQUAL_UINT8(7, s.b2);
+    TEST_ASSERT_EQUAL_UINT8(8, s.speed);
+    TEST_ASSERT_EQUAL_UINT8(0, s.fade);
+    const uint8_t bad[LIGHT_SAVED_LEN] = { 200, 10, 20, 30, 40, LIGHT_MODE_RAINBOW, 5, 6, 7, 8, 2 };
+    const light_state_t b = light_from_saved(bad, sizeof(bad));
+    TEST_ASSERT_EQUAL_UINT8(0, b.fade);
+    TEST_ASSERT_EQUAL_UINT8(LIGHT_MODE_RAINBOW, b.mode);
+    TEST_ASSERT_EQUAL_UINT8(8, b.speed);
+    const uint8_t v1[LIGHT_SAVED_LEN_V1] = { 200, 10, 20, 30, 40 };
+    TEST_ASSERT_EQUAL_UINT8(0, light_from_saved(v1, sizeof(v1)).fade);
+    TEST_ASSERT_EQUAL_UINT8(0, light_default().fade);
 }
 
 TEST_CASE("saved light: default has mode colour, end colour 0/60/255, speed 128", "[light_saved]")

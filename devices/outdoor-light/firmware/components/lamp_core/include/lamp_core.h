@@ -16,13 +16,13 @@ extern "C" {
 typedef enum {
     LIGHT_MODE_COLOR = 0,     /**< one colour r, g, b, w on every LED */
     LIGHT_MODE_GRADIENT = 1,  /**< r, g, b on column 0 to r2, g2, b2 on the last, w uniform; scrolls */
-    LIGHT_MODE_RAINBOW = 2,   /**< static rainbow across the width */
+    LIGHT_MODE_RAINBOW = 2,   /**< rainbow across the width; static in spread, moves in fade */
     LIGHT_MODE_CHRISTMAS = 3, /**< red, gold, green, gold bands, scrolling with speed */
     LIGHT_MODE_COUNT = 4,
 } light_mode_t;
 
 /**
- * Light state as set by the user (web or app). Brightness, colour and mode are saved (light_to_saved()) and
+ * Light state as set by the user (web or app). Everything except on is saved (light_to_saved()) and
  * restored at boot (light_from_saved()); on is not saved, the lamp always starts on.
  */
 typedef struct {
@@ -32,6 +32,8 @@ typedef struct {
     uint8_t mode;       /**< light_mode_t, always < LIGHT_MODE_COUNT */
     uint8_t r2, g2, b2; /**< end colour B of the gradient */
     uint8_t speed;      /**< 0..255, moving modes: speed / 32 columns per second */
+    uint8_t fade;       /**< 0 spread (the picture across the columns), 1 fade (the whole matrix in one colour that
+                             moves through the picture over time); gradient, rainbow and christmas only */
 } light_state_t;
 
 /** Channel values actually sent to every LED. */
@@ -48,12 +50,15 @@ typedef struct {
 
 /**
  * Default light when nothing usable is saved: on, brightness 153 (60 %), white 255, RGB off, mode colour,
- * gradient end colour (0, 60, 255), speed 128.
+ * gradient end colour (0, 60, 255), speed 128, spread (fade 0).
  */
 light_state_t light_default(void);
 
-/** Length of the saved light: brightness, r, g, b, w, mode, r2, g2, b2, speed. */
-#define LIGHT_SAVED_LEN 10
+/** Length of the saved light: brightness, r, g, b, w, mode, r2, g2, b2, speed, fade. */
+#define LIGHT_SAVED_LEN 11
+
+/** Length of the saved light of firmware with the light modes but without fade (fade 0). */
+#define LIGHT_SAVED_LEN_V2 10
 
 /** Length of the saved light of firmware before the light modes: brightness, r, g, b, w. */
 #define LIGHT_SAVED_LEN_V1 5
@@ -61,15 +66,16 @@ light_state_t light_default(void);
 /** Lowest brightness at boot: 5 % of 255, rounded up. */
 #define LIGHT_BOOT_MIN_BRIGHTNESS 13
 
-/** Bytes to save, in the order brightness, r, g, b, w, mode, r2, g2, b2, speed. on is not saved. */
+/** Bytes to save, in the order brightness, r, g, b, w, mode, r2, g2, b2, speed, fade. on is not saved. */
 void light_to_saved(const light_state_t *s, uint8_t out[LIGHT_SAVED_LEN]);
 
 /**
  * Light state at boot from the saved bytes (see light_to_saved()).
  *
- * Rules, in this order: saved NULL or len neither LIGHT_SAVED_LEN nor LIGHT_SAVED_LEN_V1 gives light_default();
- * LIGHT_SAVED_LEN_V1 bytes give mode colour with the default r2, g2, b2 and speed; an unknown mode becomes colour
- * (the other bytes are kept); on is always true; brightness is raised to at least LIGHT_BOOT_MIN_BRIGHTNESS; if
+ * Rules, in this order: saved NULL or len not LIGHT_SAVED_LEN, LIGHT_SAVED_LEN_V2 or LIGHT_SAVED_LEN_V1 gives
+ * light_default(); LIGHT_SAVED_LEN_V1 bytes give mode colour with the default r2, g2, b2, speed and fade;
+ * LIGHT_SAVED_LEN_V2 bytes give fade 0; an unknown mode becomes colour and a fade above 1 becomes 0 (the other
+ * bytes are kept); on is always true; brightness is raised to at least LIGHT_BOOT_MIN_BRIGHTNESS; if
  * every channel would still be 0 after the brightness scaling (peak * brightness < 255), light_default() is
  * returned. The peak is max(r, g, b, w) in mode colour, max(r, g, b, w, r2, g2, b2) in mode gradient; the
  * palette modes (rainbow, christmas) always have a full channel, so only the brightness rule applies.

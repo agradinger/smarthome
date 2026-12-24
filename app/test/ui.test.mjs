@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const SRC = readFileSync(new URL("../ui.js", import.meta.url), "utf8");
@@ -95,21 +95,24 @@ const VALUES = { on: true, brightness: 128, r: 255, g: 0, b: 0, w: 51, current_m
 
 /* ---- schema */
 
-// 3.5 KB, as settings_schema.json: the schema.get reply carries the file (as compact JSON, a little shorter) inside one
-// sealed message of at most 4096 bytes, together with {"id":..,"ok":true,"data":..}, the 9-byte header and the 16-byte tag.
-const SCHEMA_MAX = 3584;
+// The binding limit: schema.get sends the schema as compact JSON (cJSON_PrintUnformatted in ble.c) inside one sealed
+// message of at most 4096 bytes, with {"id":..,"ok":true,"data":..}, the 9-byte header and the 16-byte tag. The file's
+// own whitespace and line ends (LF or CRLF) do not count: /api/schema sends the file as it is, without a limit.
+const BLE_MSG_MAX = 4096;
+const OLP1_OVERHEAD = 9 + 16;
+const WORST_ID = -1.2345678901234567e+308; // r->id is a double; cJSON prints at most 17 significant digits
 
-test("schema.json is valid, under 3.5 KB and uses the API field names", () => {
+test("schema.json is valid, its sealed schema.get reply fits one BLE message, it uses the API field names", () => {
   const { OLUI } = load();
   const text = readFileSync(SCHEMA_URL, "utf8");
-  assert.ok(statSync(SCHEMA_URL).size < SCHEMA_MAX, "schema.json must stay under 3.5 KB (BLE messages: 4 KB)");
-  assert.ok(text.replace(/\n/g, "\r\n").length < SCHEMA_MAX, "also with CRLF line ends");
-  const reply = JSON.stringify({ id: 4294967295, ok: true, data: JSON.parse(text) });
-  assert.ok(Buffer.byteLength(reply) + 9 + 16 <= 4096, "the sealed schema.get reply fits one BLE message");
+  const reply = JSON.stringify({ id: WORST_ID, ok: true, data: JSON.parse(text) });
+  assert.ok(String(WORST_ID).length >= 24, "worst-case id as cJSON prints it");
+  assert.ok(Buffer.byteLength(reply) + OLP1_OVERHEAD <= BLE_MSG_MAX,
+    "the sealed schema.get reply (" + (Buffer.byteLength(reply) + OLP1_OVERHEAD) + " B) fits one BLE message");
   const cs = OLUI.validate(SCHEMA);
   assert.deepEqual([...cs.map((c) => c.type + ":" + c.id)], [
-    "switch:power", "presets:mode", "presets:chips", "presets:grads", "color:wheel", "color:wheel2", "slider:brightness",
-    "slider:white", "slider:speed", "readout:current",
+    "switch:power", "presets:mode", "presets:spread", "presets:chips", "presets:grads", "color:wheel", "color:wheel2",
+    "slider:brightness", "slider:white", "slider:speed", "slider:speed2", "readout:current",
   ]);
   const fields = new Set();
   for (const c of cs) {
@@ -119,7 +122,7 @@ test("schema.json is valid, under 3.5 KB and uses the API field names", () => {
     for (const p of c.items || []) Object.keys(p.v || {}).forEach((f) => fields.add(f));
   }
   // cmd_state_add() in cmd.c (lamp_json(), state.get) and the POST body of /api/lamps/state (state.set)
-  const api = ["on", "brightness", "r", "g", "b", "w", "mode", "r2", "g2", "b2", "speed", "current_ma", "limited"];
+  const api = ["on", "brightness", "r", "g", "b", "w", "mode", "r2", "g2", "b2", "speed", "fade", "current_ma", "limited"];
   for (const f of fields) assert.ok(api.includes(f), f);
   const modes = cs.find((c) => c.id === "mode").items;
   assert.deepEqual([...modes.map((p) => p.key)], ["color", "gradient", "rainbow", "christmas"]);
@@ -152,6 +155,14 @@ test("schema.json is valid, under 3.5 KB and uses the API field names", () => {
   assert.deepEqual(show("wheel2"), { mode: [1], custom: [1] });
   assert.deepEqual(show("white"), { mode: [0, 1] });
   assert.deepEqual(show("speed"), { mode: [1, 3] });
+  assert.deepEqual(show("speed2"), { mode: [2], fade: [1] }, "rainbow: speed only in fade");
+  assert.deepEqual(show("spread"), { mode: [1, 2, 3] });
+  const speed2 = cs.find((x) => x.id === "speed2");
+  assert.deepEqual([speed2.field, speed2.min, speed2.max, speed2.display], ["speed", 0, 255, "percent"]);
+  const spread = cs.find((c) => c.id === "spread").items;
+  assert.deepEqual(spread.map((p) => [p.key, p.name, JSON.stringify(p.v)]), [
+    ["spread", "Spread", '{"on":true,"fade":0}'], ["fade", "Fade", '{"on":true,"fade":1}'],
+  ]);
   assert.equal(show("brightness"), null);
   assert.equal(show("mode"), null);
   const speed = cs.find((x) => x.id === "speed");
@@ -312,7 +323,37 @@ test("render emits the page's hooks and classes", () => {
 const hidden = (box, id) => box.control(id).hidden === true || (box.control(id).parentNode.className === "slider" && box.control(id).parentNode.hidden === true);
 
 const SUNSET = { on: true, r: 255, g: 0, b: 0, r2: 255, g2: 110, b2: 0, w: 0, mode: 1 };
-const RED = { on: true, r: 255, g: 0, b: 0, w: 0, mode: 0 };
+const RED = { on: true, r: 255, g: 0, b: 0, w: 0, mode: 0, fade: 0 };
+
+test("Spread / Fade: the row shows in gradient, rainbow and christmas, rainbow gets speed only in fade", () => {
+  const { box, ui, changes } = mount(() => ({}));
+  const state = () => ["spread", "speed", "speed2"].filter((id) => !hidden(box, id)).join(",");
+  ui.update({ ...VALUES, ...RED });
+  assert.equal(state(), "");
+  ui.update({ mode: 1 });
+  assert.equal(state(), "spread,speed");
+  ui.update({ mode: 2 });
+  assert.equal(state(), "spread", "rainbow spread is static: no speed");
+  ui.update({ mode: 2, fade: 1 });
+  assert.equal(state(), "spread,speed2");
+  ui.update({ mode: 3, fade: 1 });
+  assert.equal(state(), "spread,speed");
+  const on = () => ["spread", "fade"].filter((k) => box.preset(k).className === "chip on").join(",");
+  assert.equal(on(), "fade");
+  box.preset("spread").click();
+  assert.deepEqual(changes[0], { on: true, fade: 0 });
+  assert.equal(on(), "spread");
+  ui.update({ mode: 2 }, { response: true });
+  assert.equal(state(), "spread");
+  box.preset("fade").click();
+  assert.deepEqual(changes[1], { on: true, fade: 1 });
+  assert.equal(state(), "spread,speed2", "Fade in rainbow shows its speed at once");
+  const sp = box.control("speed2");
+  sp.value = "64";
+  sp.dispatch("input");
+  assert.deepEqual(changes[2], { on: true, speed: 64 });
+  assert.equal(box.control("speed").value, "64", "both speed sliders show the same field");
+});
 
 test("show hides and shows controls by mode", () => {
   const { box, ui, changes } = mount(() => ({}));
@@ -471,7 +512,7 @@ test("the active chip follows mode and colour", async () => {
 
 test("an old schema without mode, or values without mode, still render everything", () => {
   const old = JSON.parse(JSON.stringify(SCHEMA));
-  old.controls = old.controls.filter((c) => !["mode", "grads", "wheel2", "speed"].includes(c.id));
+  old.controls = old.controls.filter((c) => !["mode", "spread", "grads", "wheel2", "speed", "speed2"].includes(c.id));
   for (const c of old.controls) {
     delete c.show;
     if (c.items) c.items = c.items.filter((p) => p.ui === undefined);
@@ -487,7 +528,9 @@ test("an old schema without mode, or values without mode, still render everythin
   // the new schema with an older light's values (no mode): every control shows, no mode chip is active
   const m = mount(() => ({}));
   m.ui.update(VALUES);
-  for (const id of ["mode", "chips", "grads", "wheel", "wheel2", "brightness", "white", "speed", "current"]) assert.ok(!hidden(m.box, id), id);
+  for (const id of ["mode", "spread", "chips", "grads", "wheel", "wheel2", "brightness", "white", "speed", "speed2", "current"]) {
+    assert.ok(!hidden(m.box, id), id);
+  }
   assert.equal(m.box.preset("color").className, "chip");
 });
 

@@ -2,7 +2,8 @@
  *
  * Classic script, shared by the light's own web page and the Bluetooth app; also loads in Node
  * (vm) for the tests. Emits the same hooks as the light's page: data-control="<control id>" (power,
- * mode, chips, grads, wheel, wheel2, brightness, white, speed, current) and data-preset="<key>", and uses
+ * mode, spread, chips, grads, wheel, wheel2, brightness, white, speed, speed2, current) and
+ * data-preset="<key>", and uses
  * the page's CSS classes.
  *
  *   const s = OLUI.sender((values) => send(values), 150);

@@ -27,7 +27,10 @@ published on GitHub Pages, works offline once opened, and needs no Wi-Fi on the 
   `show` appears only while every field it lists has one of its values (e.g. Speed only in Gradient and Christmas).
   Colours are pills (ten colours in Colour mode, five gradients in Gradient mode); the last pill of each row,
   **Custom**, is a local view switch (never sent) that shows the colour wheel(s). It opens by itself when the light's
-  colour matches no pill and closes when a pill is tapped.
+  colour matches no pill and closes when a pill is tapped. Gradient, Rainbow and Christmas have a **Spread / Fade**
+  row: Spread draws the picture across the matrix, Fade turns the whole matrix into one colour that runs through
+  the picture over time (Rainbow then gets its own speed slider). Over Bluetooth the compact `schema.get` reply
+  must fit one 4 KB message (`test/ui.test.mjs` checks it), which is the limit for the size of `schema.json`.
 - **Settings** below the controls come from the light as well (`settings_schema.json`, drawn by
   `OLUI.renderSettings`). Admin phones: Wi-Fi (status, Search, Connect, Forget Wi-Fi), Name (Rename),
   Phones (status, Open pairing, Forget all phones), Admin password, User password (set, remove), Matrix

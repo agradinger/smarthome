@@ -5,6 +5,9 @@
 {"key":"gradient","name":"Gradient","v":{"on":true,"mode":1}},
 {"key":"rainbow","name":"Rainbow","v":{"on":true,"mode":2}},
 {"key":"christmas","name":"Christmas","v":{"on":true,"mode":3}}]},
+{"type":"presets","id":"spread","show":{"mode":[1,2,3]},"items":[
+{"key":"spread","name":"Spread","v":{"on":true,"fade":0}},
+{"key":"fade","name":"Fade","v":{"on":true,"fade":1}}]},
 {"type":"presets","id":"chips","show":{"mode":[0]},"items":[
 {"key":"warm","name":"Warm white","c":"#ffe6b8","v":{"on":true,"r":0,"g":0,"b":0,"w":255,"mode":0}},
 {"key":"cozy","name":"Cozy","c":"#ffb050","v":{"on":true,"r":255,"g":90,"b":0,"w":60,"mode":0}},
@@ -29,5 +32,6 @@
 {"type":"slider","id":"brightness","field":"brightness","label":"Brightness","min":0,"max":255,"display":"percent","track":"#fff","sets":{"on":true}},
 {"type":"slider","id":"white","field":"w","label":"White","min":0,"max":255,"display":"percent","track":"#fff4dc","sets":{"on":true},"show":{"mode":[0,1]}},
 {"type":"slider","id":"speed","field":"speed","label":"Speed","min":0,"max":255,"display":"percent","sets":{"on":true},"show":{"mode":[1,3]}},
+{"type":"slider","id":"speed2","field":"speed","label":"Speed","min":0,"max":255,"display":"percent","sets":{"on":true},"show":{"mode":[2],"fade":[1]}},
 {"type":"readout","id":"current","field":"current_ma","label":"Estimated current","display":"amps","badge":{"field":"limited","text":"Current limit active"}}
 ]}
