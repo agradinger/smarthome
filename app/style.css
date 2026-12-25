@@ -42,6 +42,8 @@ header.top .sub { color: var(--muted); font-size: .85rem; font-weight: 400; disp
 .btn:active:not(:disabled) { transform: scale(.99); }
 .row { display: flex; gap: 10px; }
 .row > * { flex: 1; }
+.gateway-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.gw-name { flex: 1; background: none; border: 0; color: inherit; font: inherit; text-align: left; padding: 8px 0; cursor: pointer; }
 .hero { text-align: center; padding: 48px 0 24px; }
 .hero img { width: 96px; height: 96px; border-radius: 26px; box-shadow: 0 10px 40px #ff8a5a33; }
 .hero h1 { margin: 18px 0 4px; font-size: 1.6rem; }

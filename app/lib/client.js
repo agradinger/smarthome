@@ -4,15 +4,17 @@
 
 import { b64url, field, hex, randomBytes } from "./bytes.js";
 import { DEFAULT_PACKET, Reassembler, fragment, packetSizeForMtu } from "./frame.js";
-import { KIND_PLAIN, KIND_SEALED, ProtoError, SealedChannel, decodePlain, encodePlain } from "./proto.js";
+import { KIND_GATEWAY, KIND_PLAIN, KIND_SEALED, ProtoError, SealedChannel, decodeGateway, decodePlain, encodeGateway, encodePlain } from "./proto.js";
 import { NONCE_LEN } from "./pairing.js";
 
 export const REQUEST_TIMEOUT_MS = 15000;
 
+// source: "gateway" when the gateway itself (not the light) failed or answered, so the app can word it for the gateway.
 export class LightError extends Error {
-  constructor(code, message) {
+  constructor(code, message, source) {
     super(message || code);
     this.code = code;
+    if (source) this.source = source;
   }
 }
 
@@ -23,6 +25,7 @@ export class Client {
     this.packetSize = DEFAULT_PACKET;
     this.nextId = 1;
     this.pending = new Map(); // id -> {resolve, reject, timer, plain}
+    this.gatewayPending = new Map(); // id -> {resolve, reject, timer}: gateway control requests (kind 0x10)
     this.channel = null;
     this.closed = null;
     this.onEvent = null; // (event object) => void; only sealed events are delivered
@@ -59,10 +62,38 @@ export class Client {
     });
   }
 
+  // Gateway control request [0x10][JSON], answered by the gateway itself (never by the light). Resolves with data.
+  gatewayRequest(op, args) {
+    if (this.closed) return Promise.reject(new LightError("disconnected", this.closed, "gateway"));
+    const id = this.nextId++;
+    const msg = { id, op, args: args || {} };
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.gatewayPending.delete(id);
+        reject(new LightError("timeout", "The gateway did not answer in time", "gateway"));
+      }, this.timeoutMs);
+      this.gatewayPending.set(id, { resolve, reject, timer });
+      this.txQueue = this.txQueue
+        .then(async () => {
+          for (const p of fragment(encodeGateway(msg), this.packetSize)) await this.transport.write(p);
+        })
+        .catch((e) => this.settle(id, null, new LightError("send_failed", "Sending to the gateway failed: " + (e && e.message), "gateway"), this.gatewayPending));
+    });
+  }
+
+  // gateway.hello: the gateway's packet size comes from its ATT MTU (the light's hello over a gateway has none).
+  async gatewayHello() {
+    const h = await this.gatewayRequest("gateway.hello", {});
+    if (!h || h.proto !== 1) throw new LightError("unsupported", "This gateway speaks an unsupported protocol version", "gateway");
+    this.packetSize = packetSizeForMtu(h.mtu);
+    return h;
+  }
+
   async hello() {
     const h = await this.request("hello", {});
     if (!h || h.proto !== 1) throw new LightError("unsupported", "This light speaks an unsupported protocol version");
-    this.packetSize = packetSizeForMtu(h.mtu);
+    // over a gateway the light's hello has no mtu: keep the packet size from gateway.hello
+    if (h.mtu !== undefined) this.packetSize = packetSizeForMtu(h.mtu);
     return h;
   }
 
@@ -83,6 +114,7 @@ export class Client {
   async handle(msg) {
     let obj;
     let sealed = false;
+    if (msg[0] === KIND_GATEWAY) return this.handleGateway(decodeGateway(msg));
     if (msg[0] === KIND_PLAIN) {
       obj = decodePlain(msg);
     } else if (msg[0] === KIND_SEALED) {
@@ -115,10 +147,26 @@ export class Client {
     }
   }
 
-  settle(id, data, err) {
-    const p = this.pending.get(id);
+  handleGateway(obj) {
+    if (typeof obj.ev === "string") return;
+    if (obj.id === undefined) {
+      const e = obj.error || {};
+      this.warn("gateway refused a message: " + String(e.code || "error"));
+      return;
+    }
+    if (!this.gatewayPending.has(obj.id)) throw new ProtoError("bad_message", "gateway response to unknown id " + obj.id);
+    if (obj.ok === true) {
+      this.settle(obj.id, obj.data === undefined ? null : obj.data, null, this.gatewayPending);
+    } else {
+      const e = obj.error || {};
+      this.settle(obj.id, null, new LightError(String(e.code || "error"), String(e.message || e.code || "error"), "gateway"), this.gatewayPending);
+    }
+  }
+
+  settle(id, data, err, map = this.pending) {
+    const p = map.get(id);
     if (!p) return;
-    this.pending.delete(id);
+    map.delete(id);
     clearTimeout(p.timer);
     if (err) p.reject(err);
     else p.resolve(data);
@@ -130,6 +178,7 @@ export class Client {
     this.closed = reason || "Connection to the light lost";
     this.channel = null;
     for (const id of [...this.pending.keys()]) this.settle(id, null, new LightError("disconnected", this.closed));
+    for (const id of [...this.gatewayPending.keys()]) this.settle(id, null, new LightError("disconnected", this.closed, "gateway"), this.gatewayPending);
     if (this.onClose) this.onClose(this.closed);
   }
 }

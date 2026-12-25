@@ -25,6 +25,7 @@
 #include "lamp_core.h"
 #include "lamp_name.h"
 #include "lamp_net_policy.h"
+#include "lan.h"
 
 #define CONNECT_TIMEOUT_MS 20000
 #define SETUP_DONE_DELAY_US (15ULL * 1000 * 1000) /* success page stays readable, then restart */
@@ -147,7 +148,8 @@ static void post_cmd(net_cmd_t cmd)
 
 /* ---------------------------------------------------------------- helpers */
 
-/* mDNS: <slug>.local and the service _outdoor-light._tcp on the HTTPS port (normal mode only). */
+/* mDNS: <slug>.local and the service _outdoor-light._tcp on the HTTPS port (normal mode only); TXT olp is the TCP
+ * port of the gateway links (lan.h). */
 static void start_mdns(void)
 {
     if (s_mdns_started) {
@@ -158,6 +160,7 @@ static void start_mdns(void)
         { "name", s_id.name },
         { "role", "hub" },
         { "version", s_id.version },
+        { "olp", LAN_PORT_TEXT },
     };
     esp_err_t err = mdns_init();
     if (err == ESP_OK) {

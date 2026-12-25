@@ -9,7 +9,8 @@
  * The gate (lamp_pair_gate.h) opens for CONFIG_OUTDOOR_LIGHT_PAIR_WINDOW_MIN minutes after a power-on reset only,
  * or when an admin opens it; CONFIG_OUTDOOR_LIGHT_PAIR_RUNS runs per window. Nothing of the gate is saved.
  *
- * pair_status() and pair_open_window() are thread-safe; the pair_run_* functions belong to ble_worker only.
+ * pair_status() and pair_open_window() are thread-safe; the pair_run_* functions belong to olp_worker only and take a
+ * Bluetooth connection (handle, generation): pairing never runs over a gateway link.
  * Keys and nonces are never logged and are wiped when a run ends.
  */
 #pragma once

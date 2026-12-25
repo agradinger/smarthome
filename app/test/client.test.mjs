@@ -266,3 +266,117 @@ test("an error without id (light busy) fails no pending request, only warns", as
   assert.equal((await first).proto, 1);
   assert.equal((await second).proto, 1);
 });
+
+// A gateway in front of the fake light: answers kind 0x10 itself, forwards everything else to the light, which
+// over a gateway sends hello without mtu. Packets on the phone side use the gateway's ATT MTU.
+function setupGateway({ gatewayMtu = 247, route = null } = {}) {
+  const light = new FakeLight({ mtu: 23 });
+  const reasm = new Reassembler();
+  const toPhone = (msg) => { for (const p of fragment(new Uint8Array(msg), Math.min(gatewayMtu - 3, 512))) client.receivePacket(p); };
+  const seen = { kinds: [], packets: [] };
+  const transport = {
+    write: async (p) => {
+      seen.packets.push(p.length);
+      const msg = reasm.push(p);
+      if (!msg) return;
+      seen.kinds.push(msg[0]);
+      if (msg[0] !== 0x10) {
+        // byte for byte to the light; its packets come back unchanged as one message each
+        queueMicrotask(() => light.onMessage(Buffer.from(msg)));
+        return;
+      }
+      const req = JSON.parse(Buffer.from(msg.subarray(1)).toString());
+      const answer = (body) => queueMicrotask(() => toPhone(Buffer.concat([Buffer.of(0x10), A(JSON.stringify(body))])));
+      if (req.op === "gateway.hello") return answer({ id: req.id, ok: true, data: { proto: 1, mtu: gatewayMtu, name: "Athena Gateway 0A1B", fw: "0.1", wifi: "connected" } });
+      if (req.op === "gateway.route" && route) return answer({ id: req.id, ok: false, error: { code: route, message: route + " message" } });
+      if (req.op === "gateway.route") return answer({ id: req.id, ok: true, data: { dev: req.args.dev, name: "Balcony" } });
+      return answer({ id: req.id, ok: false, error: { code: "bad_request", message: "Unknown op" } });
+    },
+  };
+  const client = new Client(transport, { timeoutMs: 500 });
+  // the light's replies reach the phone through the gateway: reassemble the light's packets, send as gateway packets
+  const lightReasm = new Reassembler();
+  light.client = { receivePacket: (p) => { const m = lightReasm.push(p); if (m) toPhone(m); } };
+  const origHello = light.onPlain.bind(light);
+  light.onPlain = (req) => {
+    if (req.op !== "hello") return origHello(req);
+    return light.reply(req.id, { proto: 1, dev: { id: light.devId, name: "Balcony" }, pairing: { open: false }, ops: [] }, true);
+  };
+  return { light, client, seen };
+}
+
+test("gateway: kind 0x10 request and reply, packet size from gateway.hello, kept by a hello without mtu", async () => {
+  const { client, seen } = setupGateway({ gatewayMtu: 247 });
+  const h = await client.gatewayHello();
+  assert.equal(h.name, "Athena Gateway 0A1B");
+  assert.deepEqual(seen.kinds, [0x10]);
+  assert.ok(seen.packets.every((n) => n <= 20), "gateway.hello goes out in 20-byte packets");
+  assert.equal(client.packetSize, 244);
+  assert.deepEqual(await client.gatewayRequest("gateway.route", { dev: "3c84279a1f60" }), { dev: "3c84279a1f60", name: "Balcony" });
+  const lh = await client.hello();
+  assert.equal(lh.mtu, undefined);
+  assert.equal(client.packetSize, 244, "kept: the light's hello over a gateway has no mtu");
+  assert.deepEqual(seen.kinds, [0x10, 0x10, 0x01]);
+  assert.equal(client.pending.size + client.gatewayPending.size, 0);
+});
+
+test("gateway: MTU is capped at 512 and a tiny one falls back to 20", async () => {
+  const big = setupGateway({ gatewayMtu: 517 });
+  await big.client.gatewayHello();
+  assert.equal(big.client.packetSize, 512);
+  const small = setupGateway({ gatewayMtu: 23 });
+  await small.client.gatewayHello();
+  assert.equal(small.client.packetSize, 20);
+});
+
+test("gateway: a sealed session runs through the gateway byte for byte", async () => {
+  const { light, client } = setupGateway();
+  const { importPhoneKey } = await import("../lib/pairing.js");
+  const raw = new Uint8Array(32).fill(7);
+  light.phones.set("0011223344556677", Buffer.from(raw));
+  await client.gatewayHello();
+  await client.gatewayRequest("gateway.route", { dev: light.devId });
+  await client.hello();
+  await client.startSession("0011223344556677", await importPhoneKey(raw));
+  assert.equal((await client.request("state.get")).w, 255);
+});
+
+test("gateway: an error reply rejects with its code; replies never cross between gateway and light", async () => {
+  const { client } = setupGateway({ route: "not_found" });
+  await assert.rejects(client.gatewayRequest("gateway.route", { dev: "x" }), { code: "not_found", message: "not_found message" });
+
+  const transport = { write: async () => {} };
+  const c = new Client(transport, { timeoutMs: 60000 });
+  const warnings = [];
+  c.onWarning = (w) => warnings.push(w);
+  const send = (kind, o) => { for (const p of fragment(new Uint8Array(Buffer.concat([Buffer.of(kind), A(JSON.stringify(o))])))) c.receivePacket(p); };
+  const lightReq = c.request("hello"); // id 1
+  const gatewayReq = c.gatewayRequest("gateway.hello"); // id 2
+  send(0x10, { id: 1, ok: true, data: {} }); // a gateway reply for the light's request id
+  send(0x01, { id: 2, ok: true, data: {} }); // a light reply for the gateway's request id
+  send(0x10, { ok: false, error: { code: "bad_request", message: "Invalid request" } }); // without id
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(warnings.length, 3);
+  assert.equal(c.pending.size, 1);
+  assert.equal(c.gatewayPending.size, 1);
+  c.close("gone");
+  await assert.rejects(lightReq, { code: "disconnected" });
+  await assert.rejects(gatewayReq, { code: "disconnected" });
+  await assert.rejects(c.gatewayRequest("gateway.hello"), { code: "disconnected" });
+});
+
+test("gateway: a gateway request times out on its own", async () => {
+  const c = new Client({ write: async () => {} }, { timeoutMs: 20 });
+  await assert.rejects(c.gatewayRequest("gateway.hello"), { code: "timeout", message: "The gateway did not answer in time" });
+  assert.equal(c.gatewayPending.size, 0);
+});
+
+test("gateway: errors of the gateway carry source \"gateway\", the light's do not", async () => {
+  const { client } = setupGateway({ route: "busy" });
+  await assert.rejects(client.gatewayRequest("gateway.route", { dev: "x" }), { code: "busy", source: "gateway" });
+  const t = new Client({ write: async () => {} }, { timeoutMs: 20 });
+  await assert.rejects(t.gatewayRequest("gateway.hello"), { code: "timeout", source: "gateway" });
+  await assert.rejects(t.request("hello"), (e) => e.code === "timeout" && e.source === undefined);
+  const f = new Client({ write: async () => { throw new Error("gone"); } }, { timeoutMs: 1000 });
+  await assert.rejects(f.gatewayRequest("gateway.hello"), { code: "send_failed", source: "gateway" });
+});

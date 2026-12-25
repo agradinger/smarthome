@@ -23,9 +23,11 @@ Generated, do not edit by hand: `build/`, `managed_components/`, `sdkconfig`, `s
 
 ## Tests
 
-- **Host tests** (logic in `components/lamp_core`, without a device, MSVC): `test_apps\host\build.bat` – builds all
-  `components/lamp_core/*.c` and all `test_apps/lamp_core/main/test_*.c`, exit code 0 = all green. Among them:
-  BLE framing, pairing gate (window, runs, proximity, roles), phone table, op table and replay counter, the log tail of
+- **Host tests** (logic in `components/lamp_core` and `shared/components/olp_frame`, without a device, MSVC):
+  `test_apps\host\build.bat` – builds all `components/lamp_core/*.c`, all `shared/components/olp_frame/*.c` and all
+  `test_apps/lamp_core/main/test_*.c`, exit code 0 = all green. Among them:
+  BLE framing, LAN framing (`test_lan_frame.c`: round trip in any chunks, length 0 and 4097, two messages in one
+  chunk, a split header, end of stream mid-message, reset), pairing gate (window, runs, proximity, roles), phone table, op table and replay counter, the log tail of
   `diag.log` (`test_log_tail.c`: line start, plain text, valid UTF-8, size budget), the comparison
   pictures (`test_pair_matrix.c`), the light modes and their frame current (`test_light_fx.c`) and the OLP1 byte layouts against the app's vectors `app/test/vectors/pair-v1.json`
   (`test_olp1.c`: commitment, SAS, transcript, keys, MACs, session keys, both sealed frames, b64url).
@@ -35,6 +37,10 @@ Generated, do not edit by hand: `build/`, `managed_components/`, `sdkconfig`, `s
   **Build only** for the built-in light: its partition table differs, flashing it onto the light could damage the
   settings. Run it only on a spare XIAO.
 - The app's own tests: `node --test "app/test/*.test.mjs"` in the repo root (pairing against the same vectors).
+- **LAN link on the running light** (standard library only): `python tools/lan_probe.py <host>` checks that `hello`
+  has `proto` 1 and no `mtu`, that `pair.start` answers `ble_only`, that a length of 0 closes the connection, that a
+  third connection is not served while 2 are open, and that a link without an authenticated session closes after
+  about 10 s. Exit code 0 = all passed.
 
 ## Flashing (first time only, afterwards by update)
 
@@ -141,6 +147,50 @@ The app in [`app/`](../../../app/README.md) (on GitHub Pages) controls the light
 - Every message after pairing is encrypted and protected against replay (OLP1, see `components/lamp_core/include/lamp_olp1.h`).
   Settings in menuconfig: pairing window, runs per window, minimum RSSI (-100 switches the proximity check off).
 
+## Gateway link (LAN)
+
+Where Bluetooth does not reach the light, the app can use it through a [BLE gateway](../../gateway/README.md): the
+gateway forwards the app's messages over the home Wi-Fi to the light's LAN link. The gateway holds no keys; the light
+treats a gateway link like a Bluetooth connection, with the rules below.
+
+To use it, the light needs nothing but the **same Wi-Fi as the gateway** (Settings → Wi-Fi in the app) and a phone
+paired with it next to the light. Setting up the gateway itself: see its README. A light without Wi-Fi (Bluetooth only
+or in the setup hotspot) cannot be reached through a gateway, and a new phone cannot be paired through one.
+
+- **Port and framing:** TCP port **4280**. Each message is `[len u16 big-endian][message]` with len 1–4096; the
+  message is exactly an OLP1 message as over Bluetooth (`0x01` plain or `0x02` sealed), with no extra header. A length
+  of 0 or above 4096, or the end of the stream in the middle of a message, closes the connection.
+- **When:** only in station mode (saved Wi-Fi), and only after HTTPS runs; never in the setup hotspot. The LAN link
+  never delays HTTPS, so an update is still confirmed by HTTPS alone (see Rollback). Until HTTPS runs (also in
+  Bluetooth-only mode) the LAN link takes no memory.
+- **Links:** at most 2 at a time; while 2 are open the light accepts no further connection (it waits unanswered).
+- **Authenticated:** a link is authenticated while it has a session whose phone sent a sealed request that passed
+  the tag, counter and phone checks (`session.start` alone does not count: a phone id is no secret). A link that is
+  not authenticated for 10 s is closed: 10 s after it was accepted, or 10 s after its session ended (e.g. the phone
+  was forgotten).
+- **Connection:** TCP_NODELAY, keepalive after 30 s idle (every 10 s, 3 probes). A link that is not authenticated
+  must take every answer at once, otherwise it is closed; an authenticated link gets at most 1 s per message, otherwise
+  it is closed. So only a paired phone can make the light wait, once per session.
+- **Queue:** each link has at most 2 messages waiting for the light (counted per link slot, also for messages of a
+  link that already closed), so Bluetooth always keeps its own 6 places; a further one is dropped and answered with a
+  plain `busy` (without id), as over Bluetooth when the light is busy. A dropped message is logged once per `busy`.
+- **Sessions:** a session belongs to its link (link, connection, generation): it ends and its keys are wiped when the
+  link closes, counters are per session, and a late answer never reaches a later link. The light keeps at most 4
+  sessions (2 Bluetooth, 2 gateway links).
+- **hello** over a gateway link has no `mtu` (the gateway has its own packet size).
+- **Pairing only over Bluetooth:** `pair.start`, `pair.nonce`, `pair.confirm` and `pair.cancel` over a gateway link
+  answer `ble_only` ("Pairing works only over Bluetooth, next to the light"); the RSSI check needs the phone at the
+  light. `pair.open` (admin), `auth.elevate` and every other sealed op work over a gateway link with the same roles as
+  over Bluetooth.
+- **Not affected:** boot modes, the hotspot, the 60 s Bluetooth check, the OTA confirmation and the "busy" rules of an
+  unconfirmed update stay as they are; a gateway link does not count as a Bluetooth request.
+- **mDNS:** the service `_outdoor-light._tcp` carries TXT `olp=4280`; a light without it has no LAN link. The TXT is
+  published as soon as the light has an IP, a few seconds before the port listens: a gateway may get `unreachable`
+  for a few seconds after the light starts.
+- **Sockets:** HTTPS 8 (6 connections, listener, control), redirect 5, LAN 3 (listener, 2 links) = 16 of 20
+  (`CONFIG_LWIP_MAX_SOCKETS`); mDNS and SNTP use none.
+- Check from a PC on the same network: `python tools/lan_probe.py <host>` (see Tests).
+
 ## Matrix
 
 Menuconfig: `OUTDOOR_LIGHT_MATRIX_WIDTH`/`HEIGHT` (32 × 8), `OUTDOOR_LIGHT_MATRIX_VERTICAL` (data line runs by columns),
@@ -207,7 +257,7 @@ A new firmware confirms itself only if the light started **and** HTTPS runs with
 setup hotspot and Bluetooth-only mode do not count). Otherwise the old firmware runs again automatically; also after
 a crash or a power cut before the confirmation. The light is built in without USB, so the web update is the only way
 to install a fix: an image must prove that HTTPS works before it is kept. Only HTTPS confirms an update, a Bluetooth
-connection does not. A failed Bluetooth start does not stop Wi-Fi and HTTPS (it is only logged). Install updates at
+connection or a gateway link does not. A failed Bluetooth start does not stop Wi-Fi and HTTPS (it is only logged). Install updates at
 home: the light confirms the update as soon as HTTPS runs (usually within 30 seconds), so once its web page loads
 again, the update is kept. Until then the app cannot change or forget the Wi-Fi, rename or reset the light ("busy").
 
@@ -215,9 +265,10 @@ again, the update is kept. Until then the app cannot change or forget the Wi-Fi,
 
 In the app (admin phone): Settings → **Diagnostics**. **Show diagnostics**: firmware version, partition, uptime,
 reason of the last restart, clock, Wi-Fi address and signal, name and host names, free internal RAM and largest
-block, free PSRAM, saved-settings (NVS) entries, Bluetooth connections and the signal strength (RSSI) of the last
-pairing step. **Show log**: the last part of the log in RAM (about 3 KB, starting at a line; the newest lines last).
+block, free PSRAM, saved-settings (NVS) entries, Bluetooth connections, gateway links ("Gateway links: n", open LAN
+links, see "Gateway link (LAN)") and the signal strength (RSSI) of the last pairing step. **Show log**: the last part
+of the log in RAM (about 3 KB, starting at a line; the newest lines last).
 
-On the web page: Admin area → "Diagnostics" (collapsed) shows the same values, and **Show log** the last 16 KB of the
+On the web page: Admin area → "Diagnostics" (collapsed) shows the same values (without the gateway links), and **Show log** the last 16 KB of the
 log (the full log stays web-only). The log is lost on every restart. Keys, passwords, tokens, op arguments and message
 contents are never logged.

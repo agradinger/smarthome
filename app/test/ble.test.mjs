@@ -3,7 +3,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cachedLight, chooseLight, connect, findLight, forgetLight, knownLight, rememberLight, waitForAdvertisement } from "../lib/ble.js";
+import { GATEWAY_RX, GATEWAY_SERVICE, GATEWAY_TX, RX, SERVICE, TX, cachedLight, chooseGateway, chooseLight, chooseLightOrGateway, connect, findLight, forgetLight, knownLight, rememberLight, waitForAdvertisement } from "../lib/ble.js";
 
 // Counts its registered listeners per event type, to see whether reconnects pile them up.
 class Target extends EventTarget {
@@ -245,4 +245,113 @@ test("ble: connect takes a shorter connect timeout, the default stays 20 s", asy
   assert.equal(done, false, "default does not end at 8 s");
   t.mock.timers.tick(12000);
   await assert.rejects(q, /did not answer/);
+});
+
+// A device offering only the given services; records which characteristics were taken.
+class ServiceDevice extends FakeDevice {
+  constructor(id, services) {
+    super(id);
+    const dev = this;
+    this.used = [];
+    const svcFor = (uuid) => ({
+      getCharacteristic: async (c) => {
+        dev.used.push(c);
+        return c === RX || c === GATEWAY_RX ? { writeValueWithResponse: async () => {} } : dev.tx;
+      },
+      uuid,
+    });
+    const server = {
+      getPrimaryService: async (uuid) => {
+        if (!services.includes(uuid)) throw Object.assign(new Error("no such service"), { name: "NotFoundError" });
+        return svcFor(uuid);
+      },
+    };
+    const connectOrig = this.gatt.connect.bind(this.gatt);
+    this.gatt.connect = function () {
+      return connectOrig().then(() => server);
+    };
+  }
+}
+
+test("ble: the choosers ask for the light, the gateway, or both", async () => {
+  const filters = [];
+  const dev = new FakeDevice("pick-1");
+  const nav = { bluetooth: { requestDevice: async (o) => { filters.push(o); return dev; } } };
+  assert.equal(await chooseLight(nav), dev);
+  assert.equal(await chooseGateway(nav), dev);
+  assert.equal(await chooseLightOrGateway(nav), dev);
+  assert.deepEqual(filters[0], { filters: [{ services: [SERVICE] }] });
+  assert.deepEqual(filters[1], { filters: [{ services: [GATEWAY_SERVICE] }] });
+  assert.deepEqual(filters[2].filters, [{ services: [SERVICE] }, { services: [GATEWAY_SERVICE] }]);
+  assert.deepEqual(filters[2].optionalServices.sort(), [SERVICE, GATEWAY_SERVICE].sort());
+  assert.equal(cachedLight("pick-1"), dev, "kept for the session like a light");
+});
+
+test("ble: connect with the gateway profile uses the gateway characteristics", async () => {
+  const dev = new ServiceDevice("gateway-p", [GATEWAY_SERVICE]);
+  const c = await connect(dev, { profile: "gateway" });
+  assert.equal(c.profile, "gateway");
+  assert.deepEqual(dev.used, [GATEWAY_RX, GATEWAY_TX]);
+  c.disconnect();
+  await assert.rejects(connect(new ServiceDevice("light-only", [SERVICE]), { profile: "gateway" }), /no such service/);
+});
+
+test("ble: the default profile is the light; auto reports which kind was picked", async () => {
+  const light = new ServiceDevice("light-p", [SERVICE]);
+  const a = await connect(light);
+  assert.equal(a.profile, "light");
+  assert.deepEqual(light.used, [RX, TX]);
+  a.disconnect();
+  await nextTask();
+
+  const l2 = new ServiceDevice("light-auto", [SERVICE]);
+  const b = await connect(l2, { profile: "auto" });
+  assert.equal(b.profile, "light");
+  b.disconnect();
+
+  const br = new ServiceDevice("gateway-auto", [GATEWAY_SERVICE]);
+  const c = await connect(br, { profile: "auto" });
+  assert.equal(c.profile, "gateway");
+  assert.deepEqual(br.used, [GATEWAY_RX, GATEWAY_TX]);
+  c.disconnect();
+
+  const none = new ServiceDevice("nothing", []);
+  await assert.rejects(connect(none, { profile: "auto" }), /no such service/);
+  assert.equal(none.gatt.connected, false, "a failed setup disconnects");
+  await assert.rejects(connect(new FakeDevice("x"), { profile: "hub" }), TypeError);
+});
+
+test("ble: a gateway connect timeout names the gateway", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const dev = new FakeDevice("hang-gateway", { hang: true });
+  const p = connect(dev, { profile: "gateway", connectTimeoutMs: 8000 });
+  t.mock.timers.tick(8000);
+  await assert.rejects(p, /The gateway did not answer/);
+});
+
+// A stale flow's gateway link must not be shared with the next flow: the gateway keeps its route per connection.
+test("ble: a gateway connect always starts on a fresh link and closes the old client", async () => {
+  const dev = new ServiceDevice("gateway-fresh", [GATEWAY_SERVICE]);
+  const stale = await connect(dev, { profile: "gateway" });
+  let staleClosed = null;
+  stale.onClose = (r) => { staleClosed = r; };
+  const pending = stale.gatewayRequest("gateway.route", { dev: "x" });
+  const fresh = await connect(dev, { profile: "gateway" });
+  assert.equal(dev.disconnects, 1, "the old link was ended");
+  assert.equal(dev.connects, 2);
+  assert.ok(staleClosed, "the old client is closed");
+  await assert.rejects(pending, { code: "disconnected" });
+  await nextTask(); // the late disconnect event of the old link
+  assert.equal(fresh.closed, null, "the fresh client stays open");
+  assert.equal(dev.gatt.connected, true);
+  stale.disconnect(); // the stale flow hangs up: must not end the fresh link
+  assert.equal(dev.gatt.connected, true);
+  fresh.disconnect();
+  assert.equal(dev.gatt.connected, false);
+
+  // the light profile keeps sharing the link (newestConnect guarantee unchanged)
+  const light = new ServiceDevice("light-share", [SERVICE]);
+  await connect(light);
+  await connect(light);
+  assert.equal(light.disconnects, 0);
 });

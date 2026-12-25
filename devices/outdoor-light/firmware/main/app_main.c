@@ -16,8 +16,10 @@
 #include "auth.h"
 #include "ble.h"
 #include "hub.h"
+#include "lan.h"
 #include "light.h"
 #include "net.h"
+#include "olp_link.h"
 #include "ops.h"
 #include "pair.h"
 #include "phones.h"
@@ -111,8 +113,12 @@ void app_main(void)
         ESP_LOGE(TAG, "ops init: %s", esp_err_to_name(err)); /* not fatal: only settings events are missing */
     }
 
-    /* after light, hub, auth, phones and pairing (and so after a factory reset), before Wi-Fi */
-    err = ble_start();
+    /* after light, hub, auth, phones and pairing (and so after a factory reset), before Wi-Fi; the app protocol
+       (olp_worker) first, Bluetooth hands it every message */
+    err = olp_link_start();
+    if (err == ESP_OK) {
+        err = ble_start();
+    }
     const bool ble_ok = err == ESP_OK;
     if (err != ESP_OK) {
         /* keep going: Wi-Fi, HTTPS and OTA are the only way back in (without saved Wi-Fi: the setup hotspot) */
@@ -138,6 +144,14 @@ void app_main(void)
     err = web_start();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "web start: %s", esp_err_to_name(err));
+    }
+    /* gateway links: normal mode only; the task opens its port only once HTTPS runs, so it never delays HTTPS or the
+       confirmation below. A failure is only logged: Bluetooth, HTTPS and OTA work without it */
+    if (!net_in_setup()) {
+        err = lan_start();
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "gateway link start: %s", esp_err_to_name(err));
+        }
     }
     err = status_led_start();
     if (err != ESP_OK) {

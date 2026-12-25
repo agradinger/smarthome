@@ -10,7 +10,8 @@ CONFIG_SPIRAM_USE_MALLOC=y
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 # 240 MHz: PBKDF2 for the login is CPU bound (see CONFIG_OUTDOOR_LIGHT_PBKDF2_ITERATIONS)
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
-# Two web servers (HTTPS 443 with 6 sockets, redirect on 80) plus DNS/mDNS
+# Two web servers plus the gateway links: HTTPS 6 + listener + control = 8, redirect 3 + 2 = 5, LAN listener + 2 links
+# = 3 (main/lan.h): 16 of 20; mDNS and SNTP use raw PCBs
 CONFIG_LWIP_MAX_SOCKETS=20
 # Fallback DHCP host name; net.c sets the device slug (outdoor-light-xxxx) before Wi-Fi starts
 CONFIG_LWIP_LOCAL_HOSTNAME="outdoor-light"

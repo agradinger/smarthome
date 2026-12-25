@@ -41,8 +41,16 @@
     <h2>No light yet</h2>
     <div class="muted">Plug the light in, then tap "Add a light" within a few minutes and hold the phone close to it. You compare a picture on the light with the one here once.</div>
   </div>
-  <button class="btn" type="button" id="add_btn">Add a light</button>
+  <div class="row">
+    <button class="btn" type="button" id="add_btn">Add a light</button>
+    <button class="btn sec" type="button" id="add_gateway_btn">Add a gateway</button>
+  </div>
   <div class="msg" id="home_msg" role="alert"></div>
+  <div class="card" id="gateways" hidden>
+    <h2>Gateways</h2>
+    <div class="muted">Reach a light over the home Wi-Fi where Bluetooth does not reach it. Pair the light next to it first; it must be on the same Wi-Fi. Tap a gateway to set its Wi-Fi.</div>
+    <div id="gateway_list"></div>
+  </div>
 </section>
 
 <!-- busy -->
@@ -81,6 +89,17 @@
   <div class="card" id="light_card"></div>
   <div id="settings_box" hidden></div>
   <button class="btn sec" type="button" id="light_forget">Forget this light</button>
+</section>
+
+<!-- one gateway -->
+<section data-view="gateway" hidden>
+  <header class="top">
+    <button class="icon-btn" type="button" id="gateway_back" aria-label="Back">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <h1><span id="gateway_title"></span><span class="sub" id="gateway_sub"></span></h1>
+  </header>
+  <div id="gateway_box"></div>
 </section>
 
 </main>

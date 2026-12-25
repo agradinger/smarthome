@@ -30,7 +30,7 @@ typedef enum {
     STAGE_NONCE,   /* n_d revealed, patterns shown, keys derived */
 } stage_t;
 
-/* The active run. ble_worker only. */
+/* The active run. olp_worker only (Bluetooth connections). */
 typedef struct {
     stage_t stage;
     uint16_t conn;
@@ -155,7 +155,7 @@ void pair_open_window(void)
     ESP_LOGI(TAG, "pairing window opened by an admin (%d min)", CONFIG_OUTDOOR_LIGHT_PAIR_WINDOW_MIN);
 }
 
-/* ---------------------------------------------------------------- run (ble_worker) */
+/* ---------------------------------------------------------------- run (olp_worker) */
 
 /* Wipe the run, end the gate run and the patterns. */
 static void run_end(const char *why)

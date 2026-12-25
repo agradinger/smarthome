@@ -22,6 +22,7 @@
 #include "lamp_log_tail.h"
 #include "lamp_name.h"
 #include "lamp_olp1.h"
+#include "lan.h"
 #include "light.h"
 #include "net.h"
 #include "pair.h"
@@ -218,7 +219,15 @@ const char *ops_reset_reason_name(esp_reset_reason_t r)
 
 static const char *via(const ops_ctx_t *ctx)
 {
-    return ctx->transport == OPS_VIA_HTTPS ? "HTTPS" : "Bluetooth";
+    switch (ctx->transport) {
+    case OPS_VIA_HTTPS:
+        return "HTTPS";
+    case OPS_VIA_LAN:
+        return "gateway";
+    case OPS_VIA_BLE:
+    default:
+        return "Bluetooth";
+    }
 }
 
 static bool fail(ops_error_t *err, const char *code, const char *message)
@@ -716,6 +725,7 @@ static bool op_diag_get(const cJSON *args, ops_ctx_t *ctx, cJSON **data, ops_err
         add_line(text, DIAG_TEXT_MAX, &used, "Saved settings (NVS): unknown\n");
     }
     add_line(text, DIAG_TEXT_MAX, &used, "Bluetooth connections: %d\n", ble_connection_count());
+    add_line(text, DIAG_TEXT_MAX, &used, "Gateway links: %d\n", lan_link_count());
     if (have_pair_rssi) {
         add_line(text, DIAG_TEXT_MAX, &used, "Last pairing signal: %d dBm", pair_rssi);
     } else {

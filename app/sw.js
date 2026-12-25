@@ -20,6 +20,8 @@ const FILES = [
   "./lib/pairing.js",
   "./lib/patterns.js",
   "./lib/proto.js",
+  "./lib/gateway.js",
+  "./lib/route.js",
   "./lib/store.js",
 ];
 

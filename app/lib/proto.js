@@ -3,12 +3,14 @@
 // Plain:  [0x01][JSON]
 // Sealed: [0x02][ctr u64 BE][AES-256-GCM ciphertext || tag(16)]
 //         nonce = 4 zero bytes || ctr (8 bytes), AAD = the first 9 bytes, plaintext = JSON.
+// Gateway: [0x10][JSON], control messages answered by a BLE gateway itself, never forwarded to the light.
 
 import { concat, fromUtf8, readU64be, u64be, utf8, wipe } from "./bytes.js";
 import { hkdfKey } from "./pairing.js";
 
 export const KIND_PLAIN = 0x01;
 export const KIND_SEALED = 0x02;
+export const KIND_GATEWAY = 0x10;
 export const HEADER_LEN = 9;
 export const TAG_LEN = 16;
 export const L_P2D = "OLP1 p2d";
@@ -25,10 +27,17 @@ export class ProtoError extends Error {
 }
 
 export const encodePlain = (obj) => concat(Uint8Array.of(KIND_PLAIN), utf8(JSON.stringify(obj)));
+export const encodeGateway = (obj) => concat(Uint8Array.of(KIND_GATEWAY), utf8(JSON.stringify(obj)));
 
 // Parses a plain message; throws ProtoError on anything that is not [0x01][JSON object].
 export function decodePlain(msg) {
   if (!msg || msg.length < 2 || msg[0] !== KIND_PLAIN) throw new ProtoError("bad_message", "not a plain message");
+  return parseJson(msg.subarray(1));
+}
+
+// Parses a gateway control message; throws ProtoError on anything that is not [0x10][JSON object].
+export function decodeGateway(msg) {
+  if (!msg || msg.length < 2 || msg[0] !== KIND_GATEWAY) throw new ProtoError("bad_message", "not a gateway message");
   return parseJson(msg.subarray(1));
 }
 

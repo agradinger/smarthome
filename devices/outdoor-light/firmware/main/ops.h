@@ -1,8 +1,9 @@
 /*
- * Operations of the app, independent of the transport (Bluetooth now, HTTPS with the same sealed protocol later).
+ * Operations of the app, independent of the transport (Bluetooth and gateway links via olp_link.c; HTTPS with the same
+ * sealed protocol later).
  *
  * ops_run() executes one op of the op table (lamp_cmd_ops.h) for a caller whose role the transport has already
- * established (session of a paired phone). It is stateless and may be called from any task (ble_worker, httpd);
+ * established (session of a paired phone). It is stateless and may be called from any task (olp_worker, httpd);
  * the modules it uses lock themselves. The transport owns the request tree and wipes it (ops_delete_wiped()), sends
  * the reply and only then acts on ctx->restart_after_reply (ops_restart_later()).
  *
@@ -11,8 +12,8 @@
  * reset.accounts. Pairing, session start, hello and auth.elevate stay with the transport (they need its session).
  *
  * Settings events: ops_notify(ids) tells every listener which info items of the settings description changed
- * (OPS_EV_*); the Bluetooth worker and the web page's event stream send them on. Nothing here logs op arguments,
- * passwords or message contents.
+ * (OPS_EV_*); olp_worker (Bluetooth, gateway links) and the web page's event stream send them on. Nothing here logs op
+ * arguments, passwords or message contents.
  */
 #pragma once
 
@@ -41,6 +42,7 @@ extern "C" {
 typedef enum {
     OPS_VIA_BLE,
     OPS_VIA_HTTPS,
+    OPS_VIA_LAN, /**< a gateway link (lan.h) */
 } ops_transport_t;
 
 /** Per-request context: set by the transport, read and updated by ops_run(). */
@@ -56,7 +58,7 @@ typedef struct {
     const char *message; /**< plain-language text for the user (static) */
 } ops_error_t;
 
-/** Restart timer and Wi-Fi listener. Call once in app_main() before ble_start() and web_start(). */
+/** Restart timer and Wi-Fi listener. Call once in app_main() before olp_link_start(), ble_start() and web_start(). */
 esp_err_t ops_init(void);
 
 /**

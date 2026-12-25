@@ -2,7 +2,7 @@
 
 **Athena Home** is the one app for the devices of the home: the devices only offer an API, the app shows
 everything. Today it is a web app (PWA) that controls the outdoor light over Bluetooth Low Energy. It is
-published on GitHub Pages, works offline once opened, and needs no Wi-Fi on the light.
+published on GitHub Pages, works offline once opened, and needs no Wi-Fi on the light (gateways: see below).
 
 **Supported** (the app needs Web Bluetooth):
 
@@ -37,6 +37,25 @@ published on GitHub Pages, works offline once opened, and needs no Wi-Fi on the 
   test, Diagnostics (Show diagnostics, Show log) and Reset (Reset accounts & settings). User phones:
   Become admin. Everything except the firmware update works in the app; the update stays on the
   light's web page. Shown only if the light lists `settings.schema` in `hello.ops`.
+- **Gateways** ([BLE gateway](../devices/gateway/README.md)): where Bluetooth does not reach a paired light, the
+  app reaches it through a gateway over the home Wi-Fi. To set one up: flash the gateway once over USB and plug it
+  in; home → **Add a gateway**; set its Wi-Fi in its card (it opens by itself while the gateway has none); the light
+  must be paired with this phone (next to the light) and on the same Wi-Fi. **Not possible through a gateway:**
+  pairing a phone, and lights without Wi-Fi. A gateway is a route, not a light: it is kept in a list with
+  **Forget**. Opening a light tries it directly, then each gateway in turn; a gateway that worked is tried first
+  again for the rest of the page session. With gateways saved, a light
+  whose advertisement does not come within 6 s is not tried directly; where the browser cannot watch advertisements
+  at all (nothing known), it is tried directly for at most 8 s. If nothing works, the browser's Bluetooth chooser
+  offers lights and gateways. Over a gateway everything works as directly (the light is shown "· via gateway"), also
+  changing or forgetting the light's Wi-Fi (the reply comes first, then the link drops), except pairing: pair a
+  phone next to the light first.
+- **Gateway card**: tap a gateway on the home screen. It shows the gateway's Wi-Fi (state, network, address, the
+  last failure), whether its setup window is open (and for how many minutes), and offers Search (networks seen by
+  the gateway), a password field, **Save**, **Forget network** and **Forget gateway** (on this phone only). Save
+  and Forget network work only in the gateway's setup window (no Wi-Fi saved yet, or the first 10 minutes after
+  plugging it in) and with the phone near the gateway; after Save the card reads the gateway's state for up to
+  30 s and shows connecting, connected (with its address) or the failure. The password is sealed for the gateway
+  (`box`, see the [gateway README](../devices/gateway/README.md#wi-fi-from-the-app-box)) and never stored.
 
 ## Files
 
@@ -51,8 +70,10 @@ published on GitHub Pages, works offline once opened, and needs no Wi-Fi on the 
 | `lib/proto.js`                      | Plain and sealed messages, session keys, counters                          |
 | `lib/pairing.js`                    | OLP1 pairing (ECDH P-256, HKDF, HMAC, SHA-256 via Web Crypto)              |
 | `lib/patterns.js`                   | Comparison pictures                                                        |
-| `lib/store.js`                      | IndexedDB `lights` (key stored as a non-extractable CryptoKey)             |
-| `test/`                             | Node tests, test vectors (`vectors/pair-v1.json`) and their generator      |
+| `lib/route.js`                      | Direct or via a gateway: `gateway.hello`, `gateway.route`, page-session memory |
+| `lib/gateway.js`                    | Gateway card: settings description, status text, Wi-Fi `box` (ECDH, HKDF, AES-GCM via Web Crypto), polling |
+| `lib/store.js`                      | IndexedDB `lights` (key stored as a non-extractable CryptoKey); `gateways` `{ble_id, name}` (DB_VERSION 2) |
+| `test/`                             | Node tests, test vectors (`vectors/pair-v1.json`, `vectors/gw-wifi-v1.json`) and their generators |
 
 No dependencies, no build step.
 
@@ -75,6 +96,7 @@ cache: while editing, tick *DevTools → Application → Service workers → Upd
 
 Test vectors: `node app/test/gen-vectors.mjs --write` regenerates `test/vectors/pair-v1.json`
 from fixed inputs with `node:crypto` (independent of `lib/`). The firmware tests use the same file.
+`node app/test/gen-gw-vectors.mjs --write` does the same for the gateway's Wi-Fi box (`test/vectors/gw-wifi-v1.json`).
 
 ## Protocol overview
 
@@ -106,7 +128,7 @@ request except `hello` is sealed.
 
 | Op                                             | Role         | Args → reply                                                                                                                           |
 | ---------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `hello`                                        | none (plain) | → `{proto, mtu, dev, pairing{open, runs_left, window_min}, ops}`                                                                       |
+| `hello`                                        | none (plain) | → `{proto, mtu, dev, pairing{open, runs_left, window_min}, ops}`; no `mtu` over a gateway link                                         |
 | `schema.get`, `state.get`, `state.set{values}` | user         | light controls and values                                                                                                              |
 | `auth.elevate`                                 | user         | `{password}` → `{role:"admin"}`; a wrong one counts toward the login block                                                             |
 | `settings.schema`                              | user         | → the settings description (below)                                                                                                     |
@@ -135,6 +157,18 @@ While a restart is pending (after `name.set` or `reset.accounts`) every request 
 `auth.set_user` and `auth.clear_user` answer `no_admin` ("Set the admin password first") without an
 admin password. The log tail over Bluetooth is cut so the whole sealed answer fits into 4096 bytes;
 the full 16 KB log stays on the web page (`/api/log`).
+
+**Gateway and LAN link** (see the [BLE gateway](../devices/gateway/README.md)). The gateway has its own GATT service
+`e42c0011-3a56-4cf2-afc4-d02c9b039f77` (RX `…0012…`, TX `…0013…`) with the same packet framing. Message kind
+`0x10` + plain JSON is a gateway control message (`gateway.hello`, `gateway.route{dev}` → `{dev, name}`,
+`gateway.wifi.scan`, `gateway.wifi.set{ssid, box}`, `gateway.wifi.forget`; see the gateway README), answered by the
+gateway and never forwarded; kinds `0x01` and `0x02` go byte for byte to the routed light and back. Errors of the
+gateway itself carry `source: "gateway"` in the app and have their own wording (e.g. `busy`: this gateway connection
+is already routed; `timeout`: the gateway did not answer). Between gateway and light each message travels over TCP (port 4280, TXT `olp` of
+the light's mDNS service) as `[len u16 BE][message]`, len 1–4096. Over a gateway the light's `hello` has no `mtu`
+(the client keeps the gateway's packet size from `gateway.hello`), and `pair.start`, `pair.nonce`, `pair.confirm`
+and `pair.cancel` answer `ble_only` ("Pairing works only over Bluetooth, next to the light"); `pair.open`,
+`auth.elevate` and every sealed op work as over Bluetooth.
 
 The event `{"ev":"settings","ids":[...]}` tells the app to read the info items with these ids again.
 Ids: `wifi` (Wi-Fi connected, lost, test result, forgotten), `phones` (pairing opened, a phone paired,
