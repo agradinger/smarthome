@@ -369,6 +369,42 @@ static phone_rec_t make_phone(uint8_t n, uint8_t role)
     return r;
 }
 
+TEST_CASE("phones: sign out as admin, refused for the last admin phone without an admin password", "[ble]")
+{
+    phone_table_t t;
+    phone_table_clear(&t);
+    phone_rec_t a = make_phone(1, PHONE_ROLE_ADMIN);
+    phone_rec_t u = make_phone(2, PHONE_ROLE_USER);
+    TEST_ASSERT_EQUAL(PHONE_OK, phone_table_add(&t, &a));
+    TEST_ASSERT_EQUAL(PHONE_OK, phone_table_add(&t, &u));
+
+    /* last admin phone, no admin password: nobody could become admin again */
+    TEST_ASSERT_EQUAL(PHONE_ERR_LAST_ADMIN, phone_table_drop_admin(&t, a.id, false));
+    TEST_ASSERT_EQUAL_UINT8(PHONE_ROLE_ADMIN, t.rec[0].role);
+    /* with an admin password: allowed */
+    TEST_ASSERT_EQUAL(PHONE_OK, phone_table_drop_admin(&t, a.id, true));
+    TEST_ASSERT_EQUAL_UINT8(PHONE_ROLE_USER, t.rec[0].role);
+    TEST_ASSERT_FALSE(phone_table_has_admin(&t));
+    /* a user phone stays a user phone, also without a password */
+    TEST_ASSERT_EQUAL(PHONE_OK, phone_table_drop_admin(&t, u.id, false));
+    TEST_ASSERT_EQUAL_UINT8(PHONE_ROLE_USER, t.rec[1].role);
+
+    /* another admin phone: allowed without a password, then that one is the last */
+    phone_rec_t b = make_phone(3, PHONE_ROLE_ADMIN);
+    TEST_ASSERT_EQUAL(PHONE_OK, phone_table_add(&t, &b));
+    t.rec[0].role = PHONE_ROLE_ADMIN;
+    TEST_ASSERT_EQUAL(PHONE_OK, phone_table_drop_admin(&t, a.id, false));
+    TEST_ASSERT_EQUAL_UINT8(PHONE_ROLE_USER, t.rec[0].role);
+    TEST_ASSERT_EQUAL(PHONE_ERR_LAST_ADMIN, phone_table_drop_admin(&t, b.id, false));
+    TEST_ASSERT_EQUAL_UINT8(PHONE_ROLE_ADMIN, t.rec[2].role);
+    TEST_ASSERT_EQUAL_MEMORY(b.key, t.rec[2].key, PHONE_KEY_LEN); /* only the role changes */
+
+    phone_rec_t x = make_phone(9, PHONE_ROLE_ADMIN);
+    TEST_ASSERT_EQUAL(PHONE_ERR_NOT_FOUND, phone_table_drop_admin(&t, x.id, true));
+    TEST_ASSERT_EQUAL(PHONE_ERR_INVALID, phone_table_drop_admin(NULL, a.id, true));
+    TEST_ASSERT_EQUAL(PHONE_ERR_INVALID, phone_table_drop_admin(&t, NULL, true));
+}
+
 TEST_CASE("phones: add, find, full at 8, duplicates, has_admin, clear", "[ble]")
 {
     phone_table_t t;
@@ -480,7 +516,7 @@ TEST_CASE("ops: plain, sealed, roles, unknown", "[ble]")
                             "wifi.forget",    "auth.set_admin",    "device.get",    "name.set",
                             "auth.user_get",  "auth.set_user",     "auth.clear_user", "phones.get",
                             "phones.forget_all", "matrix.test",    "diag.get",      "diag.log",
-                            "reset.accounts" };
+                            "reset.accounts", "auth.drop" };
     for (size_t i = 0; i < sizeof(admin) / sizeof(admin[0]); i++) {
         TEST_ASSERT_EQUAL(CMD_OP_AUTH_REQUIRED, cmd_op_check(admin[i], false, CMD_ROLE_NONE, NULL));
         TEST_ASSERT_EQUAL(CMD_OP_AUTH_REQUIRED, cmd_op_check(admin[i], false, CMD_ROLE_ADMIN, NULL));
@@ -504,7 +540,7 @@ TEST_CASE("ops: plain, sealed, roles, unknown", "[ble]")
     TEST_ASSERT_EQUAL_STRING("forbidden", cmd_op_error(CMD_OP_FORBIDDEN));
     TEST_ASSERT_NULL(cmd_op_error(CMD_OP_OK));
 
-    TEST_ASSERT_EQUAL_UINT32(28, cmd_op_count());
+    TEST_ASSERT_EQUAL_UINT32(29, cmd_op_count());
     /* every op of the table is in exactly one of the lists above */
     TEST_ASSERT_EQUAL_UINT32(sizeof(plain) / sizeof(plain[0]) + sizeof(user) / sizeof(user[0]) +
                                  sizeof(admin) / sizeof(admin[0]),

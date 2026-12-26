@@ -5,7 +5,7 @@
  * Sealed ops need a session (encrypted message of a paired phone):
  *   schema.get, state.get, state.set   any paired phone (user or admin)
  *   auth.elevate, settings.schema      any paired phone
- *   pair.open                          admin phones only
+ *   pair.open, auth.drop               admin phones only
  *   wifi.get, wifi.scan, wifi.set,     admin phones only
  *   wifi.forget, auth.set_admin,
  *   device.get, name.set,

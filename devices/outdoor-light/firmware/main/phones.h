@@ -32,6 +32,13 @@ phone_result_t phones_add(const phone_rec_t *rec);
 /** Change the role of a phone and save. @return ESP_ERR_NOT_FOUND if unknown */
 esp_err_t phones_set_role(const uint8_t id[PHONE_ID_LEN], uint8_t role);
 
+/**
+ * "Sign out as admin": the phone becomes a user phone and is saved (phone_table_drop_admin(): refused while no admin
+ * password is set and it is the only admin phone). Check and change happen under one lock.
+ * @return PHONE_OK, PHONE_ERR_LAST_ADMIN, PHONE_ERR_NOT_FOUND, or PHONE_ERR_INVALID (also if saving failed, logged)
+ */
+phone_result_t phones_drop_admin(const uint8_t id[PHONE_ID_LEN], bool admin_password_set);
+
 /** True if a phone with this id exists. */
 bool phones_exists(const uint8_t id[PHONE_ID_LEN]);
 

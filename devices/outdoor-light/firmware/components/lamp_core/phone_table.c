@@ -109,3 +109,28 @@ bool phone_table_has_admin(const phone_table_t *t)
     }
     return false;
 }
+
+phone_result_t phone_table_drop_admin(phone_table_t *t, const uint8_t id[PHONE_ID_LEN], bool admin_password_set)
+{
+    if (t == NULL || id == NULL) {
+        return PHONE_ERR_INVALID;
+    }
+    const int me = phone_table_find(t, id);
+    if (me < 0) {
+        return PHONE_ERR_NOT_FOUND;
+    }
+    if (t->rec[me].role != PHONE_ROLE_ADMIN) {
+        return PHONE_OK;
+    }
+    bool other_admin = false;
+    for (uint8_t i = 0; i < t->count && i < PHONE_MAX; i++) {
+        if ((int)i != me && t->rec[i].role == PHONE_ROLE_ADMIN) {
+            other_admin = true;
+        }
+    }
+    if (!admin_password_set && !other_admin) {
+        return PHONE_ERR_LAST_ADMIN;
+    }
+    t->rec[me].role = PHONE_ROLE_USER;
+    return PHONE_OK;
+}

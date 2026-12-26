@@ -126,6 +126,23 @@ phone_result_t phones_add(const phone_rec_t *rec)
     return res;
 }
 
+phone_result_t phones_drop_admin(const uint8_t id[PHONE_ID_LEN], bool admin_password_set)
+{
+    if (s_lock == NULL || id == NULL) {
+        return PHONE_ERR_INVALID;
+    }
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    const int i = phone_table_find(&s_table, id);
+    const uint8_t old = i >= 0 ? s_table.rec[i].role : 0;
+    phone_result_t res = phone_table_drop_admin(&s_table, id, admin_password_set);
+    if (res == PHONE_OK && i >= 0 && s_table.rec[i].role != old && save_locked() != ESP_OK) {
+        s_table.rec[i].role = old; /* not saved: stays admin */
+        res = PHONE_ERR_INVALID;
+    }
+    xSemaphoreGive(s_lock);
+    return res;
+}
+
 esp_err_t phones_set_role(const uint8_t id[PHONE_ID_LEN], uint8_t role)
 {
     ESP_RETURN_ON_FALSE(s_lock != NULL && id != NULL, ESP_ERR_INVALID_STATE, TAG, "not initialised");

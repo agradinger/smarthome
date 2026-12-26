@@ -42,6 +42,8 @@ typedef enum {
     PHONE_ERR_FULL,    /**< PHONE_MAX phones already */
     PHONE_ERR_EXISTS,  /**< id already in the table */
     PHONE_ERR_INVALID, /**< NULL or unknown role */
+    PHONE_ERR_NOT_FOUND,  /**< no phone with this id */
+    PHONE_ERR_LAST_ADMIN, /**< the only admin phone, and no admin password to become admin again */
 } phone_result_t;
 
 /** Remove all phones (keys are overwritten with zeros). */
@@ -67,6 +69,14 @@ int phone_table_find(const phone_table_t *t, const uint8_t id[PHONE_ID_LEN]);
 
 /** True if at least one admin phone is paired. */
 bool phone_table_has_admin(const phone_table_t *t);
+
+/**
+ * The phone with this id gives up its admin role ("Sign out as admin"): it becomes a user phone. Refused while no
+ * admin password is set and it is the only admin phone, since then nobody could become admin again with a password.
+ * A user phone stays as it is (PHONE_OK, nothing changes).
+ * @return PHONE_OK, PHONE_ERR_LAST_ADMIN, PHONE_ERR_NOT_FOUND, or PHONE_ERR_INVALID for NULL
+ */
+phone_result_t phone_table_drop_admin(phone_table_t *t, const uint8_t id[PHONE_ID_LEN], bool admin_password_set);
 
 #ifdef __cplusplus
 }

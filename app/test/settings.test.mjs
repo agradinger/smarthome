@@ -119,7 +119,7 @@ test("settings_schema.json is valid, under 3.5 KB, and every op exists with a fi
   assert.deepEqual(groups.flatMap((g) => g.items.map((i) => i.type + ":" + i.id)), [
     "info:wifi", "form:wifi_set", "action:wifi_forget",
     "info:device", "form:name_set",
-    "info:phones", "action:pair_open", "action:phones_forget",
+    "info:phones", "action:pair_open", "action:phones_forget", "action:admin_drop",
     "form:admin_pw",
     "info:user_pw", "form:user_pw_set", "action:user_pw_clear",
     "action:matrix",
@@ -129,12 +129,14 @@ test("settings_schema.json is valid, under 3.5 KB, and every op exists with a fi
   ]);
   // what changes the name, forgets phones or erases accounts asks first
   const items = Object.fromEntries(groups.flatMap((g) => g.items.map((i) => [i.id, i])));
-  for (const id of ["wifi_forget", "name_set", "phones_forget", "user_pw_clear", "reset_accounts"]) {
+  for (const id of ["wifi_forget", "name_set", "phones_forget", "admin_drop", "user_pw_clear", "reset_accounts"]) {
     assert.equal(typeof items[id].confirm, "string", id + " needs a confirm");
   }
   assert.match(items.phones_forget.confirm, /this phone too/);
   assert.match(items.phones_forget.confirm, /no admin until the next pairing/);
   assert.match(items.reset_accounts.confirm, /unplug it and plug it in again, then pair/);
+  assert.equal(items.admin_drop.label, "Sign out as admin");
+  assert.equal(items.admin_drop.confirm, "Sign out as admin on this phone? You can become admin again with the admin password.");
   // info ids are the settings event ids of the light (ops.h): wifi, phones, user_pw (device: no event, rename restarts)
   assert.deepEqual(groups.flatMap((g) => g.items.filter((i) => i.type === "info").map((i) => i.id)), ["wifi", "device", "phones", "user_pw"]);
   assert.equal(OPS["settings.schema"], "user");
@@ -438,8 +440,38 @@ test("forget reply: onForget gets the reply and wins over restart", async () => 
 
 test("every new op of the settings is admin only in the light's op table", () => {
   for (const op of ["device.get", "name.set", "auth.user_get", "auth.set_user", "auth.clear_user", "phones.get",
-    "phones.forget_all", "matrix.test", "diag.get", "diag.log", "reset.accounts"]) {
+    "phones.forget_all", "matrix.test", "diag.get", "diag.log", "reset.accounts", "auth.drop"]) {
     assert.equal(OPS[op], "admin", op);
   }
-  assert.equal(Object.keys(OPS).length, 28);
+  assert.equal(Object.keys(OPS).length, 29);
+});
+
+test("Sign out as admin: admin phones only, asks first, the user role reaches the app, last_admin is shown", async () => {
+  const user = mount("user", {});
+  assert.equal(user.box.control("admin_drop"), null, "a user phone has nothing to sign out of");
+  assert.ok(user.box.control("elevate"));
+
+  const answers = { "phones.get": { text: "" }, "auth.drop": { role: "user", message: "This phone is a user phone now." } };
+  const no = mount("admin", answers, {}, false);
+  no.box.control("admin_drop").click();
+  await settle();
+  assert.deepEqual(no.doc.defaultView.asked, ["Sign out as admin on this phone? You can become admin again with the admin password."]);
+  assert.equal(no.light.calls.some((c) => c.op === "auth.drop"), false, "cancelled");
+  assert.deepEqual(no.events.roles, []);
+
+  const yes = mount("admin", answers);
+  yes.box.control("admin_drop").click();
+  await settle();
+  assert.deepEqual(yes.light.calls.filter((c) => c.op === "auth.drop"), [{ op: "auth.drop", args: {} }]);
+  assert.deepEqual(yes.events.roles, ["user"]);
+
+  const msg = "Set an admin password first, so you can become admin again.";
+  const last = mount("admin", { "phones.get": { text: "" }, "auth.drop": Object.assign(new Error(msg), { code: "last_admin" }) });
+  last.box.control("admin_drop").click();
+  await settle();
+  const btn = last.box.control("admin_drop");
+  const m = btn.parentNode.children[btn.parentNode.children.indexOf(btn) + 1]; // the action's own message
+  assert.equal(m.className, "msg err");
+  assert.equal(m.textContent, msg);
+  assert.deepEqual(last.events.roles, []);
 });

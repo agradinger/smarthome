@@ -124,10 +124,12 @@ The app in [`app/`](../../../app/README.md) (on GitHub Pages) controls the light
 - **Phones and roles**: at most 8 phones. The first phone becomes an **admin phone** if the light has neither an
   admin password nor an admin phone yet; every other phone is a **user phone** (light only). A user phone becomes an
   admin phone with the admin password (app: Settings → "Become admin"; a wrong one counts toward the login block like
-  a wrong login).
+  a wrong login). An admin phone can give up its admin role (app: Settings → Phones → **Sign out as admin**): it is
+  saved as a user phone and its very next request is a user request. Refused ("Set an admin password first, so you
+  can become admin again.") while no admin password is set and this is the only admin phone.
 - **Settings in the app**: everything except the firmware update works in the app. An admin phone sees **Wi-Fi**
   (status, Search, Connect, Forget Wi-Fi), **Name** (name, host names and addresses; Rename), **Phones** (number of
-  phones and admin phones, pairing state, Open pairing, Forget all phones), **Admin password** (set or change it,
+  phones and admin phones, pairing state, Open pairing, Forget all phones, Sign out as admin), **Admin password** (set or change it,
   without the 30-minute window; web logins as admin end), **User password** (whether one is set; set, change or
   remove it), **Matrix test**, **Diagnostics** (Show diagnostics, Show log) and **Reset** (Reset accounts &
   settings). A user phone sees only **Become admin**.

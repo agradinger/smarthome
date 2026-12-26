@@ -11,8 +11,8 @@
  * it ends and its keys are wiped when the peer leaves (olp_link_peer_close()) or its phone is forgotten; counters
  * are per session. At most OLP_LINK_PEERS_MAX peers per link, so at most 4 sessions.
  *
- * hello, session.start, pair.* and auth.elevate are answered here; every other op runs in ops.c (OPS_VIA_BLE or
- * OPS_VIA_LAN). Over a gateway link hello has no mtu and pair.start/nonce/confirm/cancel answer "ble_only": pairing
+ * hello, session.start, pair.*, auth.elevate and auth.drop are answered here; every other op runs in ops.c
+ * (OPS_VIA_BLE or OPS_VIA_LAN). Over a gateway link hello has no mtu and pair.start/nonce/confirm/cancel answer "ble_only": pairing
  * needs the phone next to the light (RSSI measured by ble.c). Sessions get sealed state events
  * {"ev":"state","values":{...}} and settings events {"ev":"settings","ids":[...]} (ops_notify()), each at most every
  * 100 ms. A message dropped because its link's queue is full is answered with a plain "busy" without id: Bluetooth

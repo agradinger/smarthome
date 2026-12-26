@@ -9,7 +9,8 @@
  *
  * Ops here: schema.get, state.get, state.set, settings.schema, wifi.*, auth.set_admin, device.get, name.set,
  * auth.user_get, auth.set_user, auth.clear_user, phones.get, phones.forget_all, matrix.test, diag.get, diag.log,
- * reset.accounts. Pairing, session start, hello and auth.elevate stay with the transport (they need its session).
+ * reset.accounts. Pairing, session start, hello, auth.elevate and auth.drop stay with the transport (they need its
+ * session).
  *
  * Settings events: ops_notify(ids) tells every listener which info items of the settings description changed
  * (OPS_EV_*); olp_worker (Bluetooth, gateway links) and the web page's event stream send them on. Nothing here logs op

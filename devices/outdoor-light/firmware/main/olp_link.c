@@ -742,6 +742,41 @@ static void op_auth_elevate(req_t *r, cJSON *args)
     }
 }
 
+/* {}: "Sign out as admin". This phone becomes a user phone (saved); its session is a user session from the next
+ * request on. Refused while no admin password is set and this is the only admin phone. */
+static void op_auth_drop(req_t *r, cJSON *args)
+{
+    (void)args;
+    session_t *s = r->sess; /* sealed admin op: set by the op table check */
+    if (s == NULL) {
+        reply_err(r, "auth_required", "A paired session is required");
+        return;
+    }
+    /* only a valid admin password counts: a damaged one (auth_has_admin() true) could not be used to become admin
+     * again, so the last admin phone must stay */
+    switch (phones_drop_admin(s->phone_id, auth_setup_state() == AUTH_SETUP_DONE)) {
+    case PHONE_OK: {
+        s->role = CMD_ROLE_USER;
+        ESP_LOGI(TAG, "%s %u: phone is a user phone now", link_name(r->link), r->conn);
+        ops_notify(OPS_EV_PHONES);
+        cJSON *data = role_data("user");
+        cJSON_AddStringToObject(data, "message",
+                                "This phone is a user phone now. You can become admin again with the admin password.");
+        reply_ok(r, data);
+        return;
+    }
+    case PHONE_ERR_LAST_ADMIN:
+        reply_err(r, "last_admin", "Set an admin password first, so you can become admin again.");
+        return;
+    case PHONE_ERR_NOT_FOUND:
+        reply_err(r, "auth_required", "This light no longer knows this phone. Pair it again");
+        return;
+    default:
+        reply_err(r, "internal", "Saving failed. Please try again");
+        return;
+    }
+}
+
 typedef void (*op_fn_t)(req_t *r, cJSON *args);
 
 static const struct {
@@ -756,6 +791,7 @@ static const struct {
     { "pair.confirm", op_pair_confirm, true },
     { "pair.cancel", op_pair_cancel, true },
     { "auth.elevate", op_auth_elevate, false },
+    { "auth.drop", op_auth_drop, false },
     { "pair.open", op_pair_open, false },
 };
 

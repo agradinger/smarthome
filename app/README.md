@@ -33,9 +33,11 @@ published on GitHub Pages, works offline once opened, and needs no Wi-Fi on the 
   must fit one 4 KB message (`test/ui.test.mjs` checks it), which is the limit for the size of `schema.json`.
 - **Settings** below the controls come from the light as well (`settings_schema.json`, drawn by
   `OLUI.renderSettings`). Admin phones: Wi-Fi (status, Search, Connect, Forget Wi-Fi), Name (Rename),
-  Phones (status, Open pairing, Forget all phones), Admin password, User password (set, remove), Matrix
+  Phones (status, Open pairing, Forget all phones, Sign out as admin), Admin password, User password (set, remove), Matrix
   test, Diagnostics (Show diagnostics, Show log) and Reset (Reset accounts & settings). User phones:
-  Become admin. Everything except the firmware update works in the app; the update stays on the
+  Become admin. **Sign out as admin** asks first ("Sign out as admin on this phone? You can become admin again with
+  the admin password."), then the phone is stored as a user phone, the light screen reads "User · …" and the
+  settings show only Become admin. Everything except the firmware update works in the app; the update stays on the
   light's web page. Shown only if the light lists `settings.schema` in `hello.ops`.
 - **Gateways** ([BLE gateway](../devices/gateway/README.md)): where Bluetooth does not reach a paired light, the
   app reaches it through a gateway over the home Wi-Fi. To set one up: flash the gateway once over USB and plug it
@@ -131,6 +133,7 @@ request except `hello` is sealed.
 | `hello`                                        | none (plain) | → `{proto, mtu, dev, pairing{open, runs_left, window_min}, ops}`; no `mtu` over a gateway link                                         |
 | `schema.get`, `state.get`, `state.set{values}` | user         | light controls and values                                                                                                              |
 | `auth.elevate`                                 | user         | `{password}` → `{role:"admin"}`; a wrong one counts toward the login block                                                             |
+| `auth.drop`                                    | admin        | → `{role:"user", message}`; this phone becomes a user phone (saved); `last_admin` without an admin password while it is the only admin phone |
 | `settings.schema`                              | user         | → the settings description (below)                                                                                                     |
 | `pair.open`                                    | admin        | → `{open, runs_left, window_min, message}`                                                                                             |
 | `phones.get`                                   | admin        | → `{text}`: number of phones and admin phones, pairing open or closed                                                                  |
@@ -155,7 +158,8 @@ for the settings are admin only. `wifi.set`, `wifi.forget`, `name.set` and `rese
 `busy` while a new firmware is not yet confirmed (nothing may restart it before HTTPS confirmed it).
 While a restart is pending (after `name.set` or `reset.accounts`) every request answers `busy`.
 `auth.set_user` and `auth.clear_user` answer `no_admin` ("Set the admin password first") without an
-admin password. The log tail over Bluetooth is cut so the whole sealed answer fits into 4096 bytes;
+admin password. `auth.drop` answers `last_admin` ("Set an admin password first, so you can become admin again.")
+when no admin password is set and this phone is the only admin phone. The log tail over Bluetooth is cut so the whole sealed answer fits into 4096 bytes;
 the full 16 KB log stays on the web page (`/api/log`).
 
 **Gateway and LAN link** (see the [BLE gateway](../devices/gateway/README.md)). The gateway has its own GATT service

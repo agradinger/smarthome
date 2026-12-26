@@ -13,6 +13,7 @@ static const cmd_op_t s_ops[] = {
     { "state.get", CMD_ROLE_USER, true },
     { "state.set", CMD_ROLE_USER, true },
     { "auth.elevate", CMD_ROLE_USER, true },
+    { "auth.drop", CMD_ROLE_ADMIN, true },
     { "pair.open", CMD_ROLE_ADMIN, true },
     { "settings.schema", CMD_ROLE_USER, true },
     { "wifi.get", CMD_ROLE_ADMIN, true },

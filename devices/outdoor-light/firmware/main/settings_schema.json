@@ -12,7 +12,8 @@
 {"id":"phones","label":"Phones","role":"admin","items":[
 {"type":"info","id":"phones","op":"phones.get"},
 {"type":"action","id":"pair_open","op":"pair.open","label":"Open pairing"},
-{"type":"action","id":"phones_forget","op":"phones.forget_all","label":"Forget all phones","confirm":"Forget all phones, this phone too? Every phone must pair again. Without an admin password there is no admin until the next pairing."}]},
+{"type":"action","id":"phones_forget","op":"phones.forget_all","label":"Forget all phones","confirm":"Forget all phones, this phone too? Every phone must pair again. Without an admin password there is no admin until the next pairing."},
+{"type":"action","id":"admin_drop","op":"auth.drop","label":"Sign out as admin","confirm":"Sign out as admin on this phone? You can become admin again with the admin password."}]},
 {"id":"admin","label":"Admin password","role":"admin","items":[
 {"type":"form","id":"admin_pw","op":"auth.set_admin","submit":"Save","inputs":[
 {"name":"password","label":"New admin password (for the light's web page)","kind":"password","repeat":true}]}]},
